@@ -250,14 +250,21 @@ namespace WebApplication3.Data
         static Depo_ Yukle()
         {
             if (_d != null) return _d;
-            _d = new Depo_();
-            try { var f = Dosya; if (f != null && File.Exists(f)) _d = JsonSerializer.Deserialize<Depo_>(File.ReadAllText(f), Secenek) ?? new Depo_(); }
+            _d = new Depo_(); bool ilkKurulum = false;
+            try { var f = Dosya; if (f != null && File.Exists(f)) _d = JsonSerializer.Deserialize<Depo_>(File.ReadAllText(f), Secenek) ?? new Depo_(); else ilkKurulum = f != null; }
             catch (Exception ex) { Console.WriteLine($"[Kalıcı] Vergi raporu kayıtları okunamadı: {ex.Message}"); }
             _d.Kayitlar ??= new List<Kayit>(); _d.Gunluk ??= new List<Olay>(); _d.Durumlar ??= new List<DurumAyar>(); _d.Tatiller ??= VarsayilanTatiller();
             foreach (var k in _d.Kayitlar) { k.Odemeler ??= new List<Odeme>(); k.Dayanaklar ??= new List<Dayanak>(); k.Belgeler ??= new List<Belge>(); }
             _d.Sorumlular ??= new List<SorumluAyar>(); _d.Butceler ??= new List<ButceSatir>(); _d.Mutabakatlar ??= new List<Mutabakat>();
             _d.Yetkiler ??= new List<YetkiAyar>(); _d.Kilitler ??= new List<DonemKilit>(); _d.SirketAyarlari ??= new List<SirketAyar>(); _d.Oranlar ??= new List<OranDonem>(); _d.Gorevler ??= new List<Gorev>(); _d.NakitTahminler ??= new List<NakitTahmin>(); _d.MaliVeriler ??= new List<MaliVeri>(); _d.Simulasyonlar ??= new List<SimDuzeltme>();
             _d.Hesaplar ??= new List<HesapAyar>(); _d.OzelHesaplar ??= new List<Hesap>(); _d.Yapilandirmalar ??= new List<Yapilandirma>(); foreach (var y in _d.Yapilandirmalar) y.Belgeler ??= new List<Belge>();
+            // 2 Ara 2026 (kullanıcı: "grafikler gözükmemiş" — depodan alınan kopyada veri dosyası olmadığından rapor boş açılıyordu): veri dosyası HİÇ YOKSA
+            // (yeni kurulum) "Örnek" işaretli veri bir kez üretilir. Dosya varsa — içi boş ya da okunamaz olsa bile — dokunulmaz; gerçek kayıt üretilmez.
+            if (ilkKurulum)
+            {
+                try { OrnekYukle("Sistem"); Console.WriteLine($"[Kalıcı] Vergi raporu: veri dosyası yok, {_d.Kayitlar.Count} örnek kayıt üretildi."); }
+                catch (Exception ex) { Console.WriteLine($"[Kalıcı] Vergi raporu örnek verisi üretilemedi: {ex.Message}"); }
+            }
             return _d;
         }
 
