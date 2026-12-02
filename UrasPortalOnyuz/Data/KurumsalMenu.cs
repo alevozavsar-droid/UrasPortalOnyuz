@@ -269,7 +269,7 @@ namespace WebApplication3.Data
                     // 28 Eki 2026: muhasebe çek raporları Finans › Finansal Araçlar'dan buraya taşındı (muhasebe kayıtları / ibraz kontrolü muhasebenin işi)
                     G("cek-senet-muhasebesi", "Çek ve Senet Muhasebesi", R("Muhasebe Çek Akıbeti Raporu"), R("Muhasebe Çek İbraz Kontrolü")),
                     G("alis-satis-muhasebesi", "Alış ve Satış Muhasebesi", R("Aylık Alım Onay Ekranı", "AlimOnay", "Index"), R("Alış Raporu"), R("Alım Raporu"), R("Muhasebe Satış Raporu"), R("Muhasebe Belge Bazlı Satış Raporu"), R("Muhasebe Satış Raporu (İhracat)")),
-                    G("vergi-kdv", "Vergi ve KDV", R("İndirilecek KDV Listesi"), R("KDV Durum Raporu"), R("Satış Alış İade KDV Raporu")),
+                    G("vergi-kdv", "Vergi ve KDV", R("Vergi ve SGK Raporu", "VergiRaporu", "Index"), R("İndirilecek KDV Listesi"), R("KDV Durum Raporu"), R("Satış Alış İade KDV Raporu")),
                     G("fatura-belge", "Fatura ve Belge Yönetimi", R("E-Belge"), R("Fatura İnceleme"), R("Fatura Mutabakat Raporu - QNB"), R("İrsaliye Mutabakat Raporu - QNB"), R("Taslak Satıcı Faturaları Raporu"), R("Yansıtma Faturası")),
                     G("gider-gelir", "Gider ve Gelir Yönetimi", R("Gider / Gelir Seçim Ekranı"), R("Gider / Gelir Kod Yönetimi"), R("Gider / Gelir Analizi"), R("Gider Seçim Raporu"), R("Genel Gider Raporu Muavin"), R("Aylık Gider Raporu")),
                     G("stok-maliyet", "Stok ve Maliyet Muhasebesi", R("Stok Maliyeti"), R("Denge Malzeme Raporu")),

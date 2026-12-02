@@ -95,16 +95,20 @@ namespace WebApplication3.Controllers
 
         [AcceptVerbs("GET", "HEAD")] public IActionResult Ping() => Json(new { ok = true, zaman = DateTime.Now });   // kabuk nabzı HEAD atar; yalnız GET olunca 405 dönüyordu
         [HttpGet] public IActionResult CheckMaintenance() => Json(new { active = false });
-        [HttpGet] public IActionResult Bildirimler() => Json(new
+        [HttpGet] public IActionResult Bildirimler()
         {
-            okunmamis = 2,
-            liste = new object[]
+            // 1 Ara 2026: Vergi ve SGK Raporu uyarilari (vadesi gecmis / 7 gun icinde vadesi gelen GERCEK kayitlar) zilin basinda
+            var vergi = VergiRaporKayit.Uyarilar().Select((u, i) => (object)new { id = 900 + i, baslik = u.Baslik, mesaj = u.Mesaj, zaman = u.Zaman, okundu = false, url = u.Url }).ToList();
+            // kullaniciya atanmis acik vergi / SGK gorevleri (Kontrol Listesi > Gorevler) zilin en basinda
+            try { var (adet, termin) = VergiRaporKayit.AcikGorevOzet(OrnekVeri.KullaniciAdi(User?.Identity?.Name ?? "")); if (adet > 0) vergi.Insert(0, new { id = 899, baslik = "Size atanmış vergi / SGK görevi", mesaj = $"{adet} açık görev" + (DateTime.TryParse(termin, out var t) ? $" · en yakın termin {t:dd.MM.yyyy}" : ""), zaman = DateTime.Now, okundu = false, url = "/VergiRaporu?sekme=kontrol" }); } catch { /* gorev ozeti alinamazsa zil yalniz uyarilari gosterir */ }
+            var sabit = new object[]
             {
                 new { id = 1, baslik = "Mutabakat onayı", mesaj = "AKSA TEKSTİL Ağustos mutabakatı onaylandı.", zaman = DateTime.Now.AddMinutes(-35), okundu = false, url = "/Rapor20" },
                 new { id = 2, baslik = "Aktarım servisi", mesaj = "5 belge aktarım hatasında; denetim ekranına bakın.", zaman = DateTime.Now.AddHours(-2), okundu = false, url = "/Rapor145" },
                 new { id = 3, baslik = "Sürüm notu", mesaj = "Mesajlaşma ve WhatsApp ekstre asistanı yayında.", zaman = DateTime.Now.AddDays(-1), okundu = true, url = "/Mesaj" }
-            }
-        });
+            };
+            return Json(new { okunmamis = 2 + vergi.Count, liste = vergi.Concat(sabit).ToArray() });
+        }
         [HttpPost] public IActionResult BildirimleriGordum() => Json(new { success = true });
         [HttpPost] public IActionResult BildirimOkundu() => Json(new { success = true });
         [HttpGet] public IActionResult EkranRozetleri() => Json(new { success = true, rozetler = new object[0] });

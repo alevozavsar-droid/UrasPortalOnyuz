@@ -1,0 +1,59 @@
+@{
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    string sekme = (string)ViewBag.Sekme ?? "ozet";
+    // sekmeler hepsi açık, tek satır; adlarda sayaç yok. Ayraç: rapor | hesaplama · takvim · geçmiş | ayar · günlük
+    var sekmeler = new[] { ("ozet", "Yönetim Özeti", "fa-chart-pie"), ("aylik", "Ödemeler", "fa-calendar-check"), ("detay", "Vergi Detayı", "fa-table-list"), ("kontrol", "Kontrol Listesi", "fa-clipboard-check"), ("sim", "Simülasyon", "fa-flask"), ("ceyrek", "Çeyreklik Analiz", "fa-chart-simple"), ("yilsonu", "Yıl Sonu Projeksiyonu", "fa-flag-checkered"),
+        ("hesap", "Hesaplama", "fa-calculator"), ("kdv", "KDV Durumu", "fa-percent"), ("plan", "Vergi Planlama", "fa-lightbulb"), ("butce", "Bütçe", "fa-chart-column"), ("mutabakat", "Mutabakat", "fa-scale-balanced"), ("takvim", "Vade Takvimi", "fa-calendar-days"), ("gecmis", "Geçmiş Dönem", "fa-clock-rotate-left"), ("yap", "Yapılandırmalar", "fa-handshake"),
+        ("ayar", "Ayarlar", "fa-sliders"), ("gunluk", "İşlem Günlüğü", "fa-receipt") };
+    var ayrac = new[] { "hesap", "ayar" };
+}
+@*
+    VERGİ VE SGK RAPORU (/VergiRaporu, 1 Ara 2026) — kullanıcının Excel şablonunun (Şirket Vergi SGK Raporu 2026) portal karşılığı; şablon boş olduğu için örnek kayıt yoktur.
+    Veri /VergiRaporu/Veri (Data/VergiRaporKayit.cs → App_Data/vergi-rapor.json), betik wwwroot/js/vergi-raporu.js (takvim, durum, özet ve hesaplama tarayıcıda).
+    Tasarım kuralları (kullanıcı tercihleri): sade tema, sekmelerin hepsi görünür, süzgeçler tek satır ve çoklu seçim (ortak SuzgecCubuk), her tabloda alt toplam, tutar + ₺ bölünmez,
+    açıklama paragrafı yok, tek tablolu sekmede tablo ekranın dibine kadar uzar, her tutar tıklanır (ayrıntı penceresi: kim girdi, ne zaman, tutar nasıl oluştu, ödendi mi).
+*@
+<link rel="stylesheet" href="/css/nakit-avans.css?v=1" />
+<link rel="stylesheet" href="/css/suzgec-cubuk.css?v=2" />
+<link rel="stylesheet" href="/css/vergi-raporu.css?v=29" />
+
+<div class="container-fluid py-2 na vgr" id="vr" data-sekme="@sekme" data-dinamik="kapali">
+    <div class="vr-ust">
+        <h4><span class="vr-ikon"><i class="fas fa-landmark"></i></span>Vergi ve SGK Raporu</h4>
+        <span class="vr-yil" id="vrYil" title="Rapor yılı"></span>
+        <span class="vr-hap" id="vrBilgi"></span>
+        <span class="vr-sag">
+            <button type="button" class="vr-dgm" id="vrOrnek" style="display:none"></button>
+            <button type="button" class="vr-dgm" id="vrSunum" title="Yönetim Özeti'nin tek sayfalık sunumu: yazdırma penceresinden PDF olarak kaydedilir"><i class="fas fa-file-powerpoint"></i>Yönetim Sunumu</button>
+            <button type="button" class="vr-dgm" id="vrDolu" title="Yalnız tutar ya da ödeme girilmiş satırları göster"><i class="fas fa-filter"></i>Yalnız Kayıtlı Satırlar</button>
+            <button type="button" class="vr-dgm" id="vrEkle" title="Takvimde olmayan bir tahakkuk satırı ekle (ör. aynı ayda ikinci gümrük ödemesi)"><i class="fas fa-plus"></i>Satır Ekle</button>
+            <button type="button" class="vr-dgm" id="vrExcel" title="Açık sekmeyi Excel olarak indir (.xlsx)"><i class="fas fa-file-excel"></i>Excel</button>
+            <button type="button" class="vr-dgm" id="vrPdf" title="Açık sekmeyi PDF olarak indir"><i class="fas fa-file-pdf"></i>PDF</button>
+        </span>
+    </div>
+    <div id="vrSonuc" class="alert py-2 px-3 mb-2" style="display:none"></div>
+
+    @* 2 Ara 2026 (kullanıcı: "tahsilat raporunda olduğu gibi süzgeçleri yukarı al, sekmeler aşağıda olsun"): sıra başlık → süzgeç çubuğu → sekme şeridi → gösterge şeridi.
+       Süzgeç çubuğu hiçbir sekmede gizlenmez (Ayarlar'da yalnız soluk / kapalı) → sekme değiştirince sekme şeridi yer değiştirmez. *@
+    <div id="vrSuzgec" data-dinamik="kapali"></div>
+    <div class="vr-sekme" id="vrSekmeler" data-dinamik="kapali">
+        @foreach (var s in sekmeler) { if (ayrac.Contains(s.Item1)) { <span class="cizgi"></span> } <button type="button" data-p="@s.Item1"><i class="fas @s.Item3"></i>@s.Item2</button> }
+    </div>
+    <div class="na-kpi" id="vrKpi" data-dinamik="kapali"></div>
+
+    @foreach (var s in sekmeler)
+    {
+        <div class="vr-panel" data-p="@s.Item1"><div id="@("vrP-" + s.Item1)"></div></div>
+    }
+</div>
+
+@* ayrıntı penceresi (tutara / satıra tıklayınca): içerik vergi-raporu.js'te kurulur; gövde <section> (kabuğun div:has(table) yükseklik kuralı ezmesin) *@
+<div class="vr-perde" id="vrPen" hidden><section class="vr-pencere" role="dialog" aria-modal="true"><div class="ust"><div><div class="ad" id="vrPenAd"></div><div class="alt" id="vrPenAlt"></div></div><span class="dgm" id="vrPenDgm"></span><button type="button" id="vrPenKapat" title="Kapat (Esc)"><i class="fas fa-xmark"></i></button></div><section class="govde" id="vrPenGovde"></section></section></div>
+
+<script src="/js/suzgec-cubuk.js?v=2"></script>
+<script src="/js/tablo-excel.js?v=3"></script>
+<script src="/js/vergi-raporu.js?v=26"></script>
+<script src="/js/vergi-raporu-ek.js?v=12"></script>
+<script src="/js/vergi-raporu-pano.js?v=9"></script>
+<script src="/js/vergi-raporu-yonetim.js?v=4"></script>
+<script src="/js/vergi-raporu-analiz.js?v=4"></script>

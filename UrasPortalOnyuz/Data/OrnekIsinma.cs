@@ -29,6 +29,7 @@ namespace WebApplication3.Data
                 D("Nakit Akış Planlama", () => { foreach (var s in CekAkibetOrnek.Sirketler) NakitAkisOrnek.Odemeler(s.DbName); });   // düzenli ödemeler + çek planları da burada tohumlanır
                 D("Planlı Düzenli Ödemeler", () => { var _ = DuzenliOdemeOrnek.Listele(); });
                 D("Kredi Yapılandırma", KrediYapilandirmaOrnek.Yukle);   // kalıcı kredi kayıtları (App_Data/kredi-yapilandirma.json) + taksit satırları Nakit Akış Planlama ve düzenli ödemelere (9 Kas 2026); Kasa ve Düzenli tohumundan SONRA
+                D("Vergi Raporu", () => { VergiRaporKayit.AcilisSenkron(); VergiRaporKayit.AcilisSenkronKayit(); VergiRaporKayit.AcilisSenkronTahmin(); });   // 1 Ara 2026: Nakit Akisa gonderilen yapilandirma taksitleri yeniden yazilir (Nakit Akis kalici gunlugunden ONCE)
                 D("Konkordato", KonkordatoOrnek.Yukle);
                 D("İBKB", IbkbOrnek.Yukle);   // İBKB Beyanname Takibi kalıcı dosyalar (App_Data/ibkb.json; ilk açılışta Excel tohumu) — 11 Kas 2026   // Kredi Raporu konkordato kümesi (App_Data/konkordato.json; ilk açılışta bilirkişi raporu tohumu, ipotekler Rehin · İpotek Takibi'ne) — Kredi Yapılandırma'dan SONRA (10 Kas 2026)
                 D("Nakit Avans", () => { var _ = NakitAvansOrnek.Talepler.Count; });

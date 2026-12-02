@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -954,7 +954,7 @@ namespace WebApplication3.Data
             if (n.StartsWith("Çek Akıbeti'nden gönderildi")) return "İbraz";
             if (m.U_KayitTipi == "Düzenli Ödeme") return "Planlı Ödemeler";
             if (!string.IsNullOrEmpty(m.U_PersonelOdeme)) return "Personel Ödemesi (İK)";
-            if (!string.IsNullOrEmpty(m.U_KrediTaksit)) return "Kredi Raporu";
+            if (!string.IsNullOrEmpty(m.U_KrediTaksit)) return m.U_KrediTaksit.StartsWith("VRG-") ? "Vergi ve SGK Raporu" : "Kredi Raporu";   // 1 Ara 2026: VRG- = Vergi ve SGK Raporu yapilandirma taksidi (ayni planli odeme onay yolu)
             if (!string.IsNullOrEmpty(m.U_AvansNo)) return "Nakit Avans";
             if ((m.U_TalepEden ?? "").StartsWith("Finekra") || n.StartsWith("Banka hareketinden alındı")) return "Gerçekleşen Ödemeler";
             if (n.StartsWith("Departman talebi")) return "Ödeme Talebi";

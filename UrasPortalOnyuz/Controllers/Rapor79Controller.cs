@@ -299,7 +299,7 @@ namespace WebApplication3.Controllers
             docEntry = m.DocEntry, dbName = m.U_KaynakFirma, sirket = NakitAkisOrnek.SirketAdi(m.U_KaynakFirma), kaynak = NakitAkisOrnek.KaynakAdi(m), belgeNo = m.U_FaturaSiparisNo, kurum = m.U_Kurum, urun = m.U_UrunHizmet,
             planlanan = m.U_PlanlananTarih?.ToString("yyyy-MM-dd"), gecikme = m.U_PlanlananTarih == null ? 0 : (DateTime.Today - m.U_PlanlananTarih.Value.Date).Days, yontem = m.U_OdemeYontemi,
             pb = string.IsNullOrEmpty(m.U_ParaBirimi) ? "TRY" : m.U_ParaBirimi, kur = m.U_Kur ?? 1, tutar = m.U_Tutar ?? 0, tutarTL = m.U_TutarTL ?? m.U_Tutar ?? 0, planTutar = m.U_TalepPlanTutari ?? m.U_Tutar ?? 0, not = m.U_Notlar,
-            kaynakLink = !string.IsNullOrEmpty(m.U_KrediTaksit) ? "/KrediYapilandirma" : m.U_KayitTipi == "Düzenli Ödeme" ? "/Rapor123?sekme=duzenli" : (string)null,
+            kaynakLink = !string.IsNullOrEmpty(m.U_KrediTaksit) ? (m.U_KrediTaksit.StartsWith("VRG-") ? "/VergiRaporu?sekme=yap" : "/KrediYapilandirma") : m.U_KayitTipi == "Düzenli Ödeme" ? "/Rapor123?sekme=duzenli" : (string)null,
             // Departman Talepleri sekmesindeki satır için
             belgeTarihi = m.BelgeTarihi?.ToString("yyyy-MM-dd"), sonOdeme = (m.U_SonOdemeTarihi ?? m.U_PlanlananTarih)?.ToString("yyyy-MM-dd"), belgeTipi = string.IsNullOrEmpty(m.U_BagliBelgeTipi) ? "Diğer" : m.U_BagliBelgeTipi,
             talepEden = m.U_TalepEden, mutabakat = m.U_MutabakatDurumu, silinebilir = NakitAkisOrnek.TalepAnahtari(m) == "", nakitOnay = m.U_OdemeYontemi == "Nakit" && m.U_OnayDurumu == "Onay Bekliyor"

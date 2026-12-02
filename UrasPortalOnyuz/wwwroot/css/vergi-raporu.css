@@ -1,0 +1,332 @@
+/* TEMA DEGISKENLERI (1 Ara 2026): renkler --vr-* degiskenlerinden gelir; koyu tema (<html data-theme="dark">) yalniz degiskenleri degistirir.
+   Kart zemini ile vurgu birbirinin tersidir (acikta beyaz kart + grafit vurgu, koyuda koyu kart + acik vurgu): vurgu zeminli dugmede yazi rengi = kart rengi. */
+html { --vr-kart: #ffffff; --vr-yazi: #0f172a; --vr-yazi2: #475569; --vr-soluk: #64748b; --vr-vurgu: #1f2937; --vr-cizgi: #e2e8f0; --vr-cizgi0: #eef2f7; --vr-cizgi2: #cbd5e1; --vr-cizgi3: #94a3b8; --vr-zemin: #f8fafc; --vr-zemin2: #f1f5f9;
+  --vr-ok: #15803d; --vr-ok-z: #dcfce7; --vr-ok-c: #bbf7d0; --vr-kotu: #b91c1c; --vr-kotu-z: #fee2e2; --vr-kotu-c: #fecaca; --vr-uyari: #b45309; --vr-uyari-z: #fef3c7; --vr-uyari-z2: #fffbeb; --vr-uyari-c: #fcd34d; --vr-gecen: #b4bdca; --vr-cubuk: #334155; }
+html[data-theme="dark"] { --vr-kart: #131a28; --vr-yazi: #e8edf7; --vr-yazi2: #b6c2d6; --vr-soluk: #8b98ad; --vr-vurgu: #e2e8f0; --vr-cizgi: #263247; --vr-cizgi0: #1c2638; --vr-cizgi2: #33415a; --vr-cizgi3: #51607a; --vr-zemin: #0f1521; --vr-zemin2: #182132;
+  --vr-ok: #4ade80; --vr-ok-z: rgba(21,128,61,.26); --vr-ok-c: rgba(74,222,128,.38); --vr-kotu: #f87171; --vr-kotu-z: rgba(185,28,28,.28); --vr-kotu-c: rgba(248,113,113,.42); --vr-uyari: #fbbf24; --vr-uyari-z: rgba(180,83,9,.28); --vr-uyari-z2: rgba(180,83,9,.16); --vr-uyari-c: rgba(251,191,36,.42); --vr-gecen: #5b6b85; --vr-cubuk: #94a3b8; }
+html[data-theme="dark"] .vgr, html[data-theme="dark"] .vr-pencere { color-scheme: dark; color: var(--vr-yazi); }
+html.vr-acik-zorla, html.vr-acik-zorla * { transition: none !important; }   /* disa aktarma: renkler ekrandan okunurken gecis animasyonu araya girmesin */
+/* ============================================================
+   VERGİ VE SGK RAPORU (/VergiRaporu, 1 Ara 2026) — sade tema: grafit vurgu, renk yalnız durumlarda.
+   Kullanıcı tercihleri: sekmelerin hepsi görünür, süzgeç tek satır, her tabloda alt toplam (yapışkan), her hücre ortada, tutar + ₺ bölünmez,
+   tablo ekranın dibine kadar, küçük punto yok (gövde .78rem, başlık .7rem), tutarlar tıklanır.
+   ============================================================ */
+.vgr { --sz-vurgu: var(--vr-vurgu); color: var(--vr-yazi); }
+.vgr .vr-ust { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.vgr .vr-ust h4 { margin: 0; font-size: 1.05rem; font-weight: 800; display: flex; align-items: center; gap: 8px; }
+.vgr .vr-ikon { width: 30px; height: 30px; border-radius: 8px; background: var(--vr-vurgu); color: var(--vr-kart); display: inline-flex; align-items: center; justify-content: center; font-size: .85rem; }
+.vgr .vr-hap { font-size: .74rem; font-weight: 700; color: var(--vr-yazi2); background: var(--vr-zemin2); border: 1px solid var(--vr-cizgi); border-radius: 999px; padding: 2px 10px; white-space: nowrap; }
+.vgr .vr-hap:empty { display: none; }
+.vgr .vr-sag { margin-left: auto; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.vgr .vr-dgm, .vr-pencere .vr-dgm { display: inline-flex; align-items: center; gap: 6px; font-size: .78rem; font-weight: 700; color: var(--vr-yazi); background: var(--vr-kart); border: 1px solid var(--vr-cizgi2); border-radius: 8px; padding: 4px 11px; cursor: pointer; margin: 0; white-space: nowrap; }
+.vgr .vr-dgm:hover, .vr-pencere .vr-dgm:hover { border-color: var(--vr-vurgu); background: var(--vr-zemin); }
+.vgr .vr-dgm.acik, .vr-pencere .vr-dgm.ana { background: var(--vr-vurgu); border-color: var(--vr-vurgu); color: var(--vr-kart); }
+.vr-pencere .vr-dgm.sil { color: var(--vr-kotu); border-color: var(--vr-kotu-c); }
+.vgr .vr-yil { display: inline-flex; gap: 3px; } .vgr .vr-yil button { border: 1px solid var(--vr-cizgi2); background: var(--vr-kart); border-radius: 6px; font-size: .78rem; font-weight: 700; color: var(--vr-yazi2); padding: 2px 9px; }
+.vgr .vr-yil button.aktif { background: var(--vr-vurgu); border-color: var(--vr-vurgu); color: var(--vr-kart); }
+.vgr #vrSuzgec { margin-bottom: 8px; }
+.vgr #vrKpi > div.secili { border-color: var(--vr-vurgu); }
+
+/* sekme şeridi: hepsi görünür, tek satır; dar ekranda alt satıra iner (gizlenmez) */
+.vgr .vr-sekme { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; border-bottom: 1px solid var(--vr-cizgi); margin-bottom: 8px; }
+.vgr .vr-sekme button { border: 0; background: none; font-size: .84rem; font-weight: 600; color: var(--vr-yazi2); padding: 7px 10px; border-bottom: 2px solid transparent; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+.vgr .vr-sekme button i { font-size: .76rem; opacity: .8; }
+.vgr .vr-sekme button:hover { color: var(--vr-yazi); }
+.vgr .vr-sekme button.aktif { color: var(--vr-yazi); font-weight: 800; border-bottom-color: var(--vr-vurgu); }
+.vgr .vr-sekme .cizgi { width: 1px; height: 18px; background: var(--vr-cizgi2); margin: 0 4px; }
+.vgr .vr-panel { display: none; } .vgr .vr-panel.aktif { display: block; }
+
+/* kart + tablo (rapor ve pencere ortak) */
+.vgr .vr-kart, .vr-pencere .vr-kart { background: var(--vr-kart); border: 1px solid var(--vr-cizgi); border-radius: 10px; overflow: hidden; margin-bottom: 8px; }
+.vgr .vr-kart-b, .vr-pencere .vr-kart-b { display: flex; align-items: center; gap: 10px; padding: 6px 12px; border-bottom: 1px solid var(--vr-cizgi); background: var(--vr-zemin); flex-wrap: wrap; }
+.vgr .vr-kart-b .b, .vr-pencere .vr-kart-b .b { font-size: .8rem; font-weight: 800; text-transform: uppercase; letter-spacing: .03em; color: var(--vr-yazi); }
+.vgr .vr-kart-b .say, .vr-pencere .vr-kart-b .say { font-size: .76rem; color: var(--vr-yazi2); }
+.vgr .vr-kart-b .sag, .vr-pencere .vr-kart-b .sag { margin-left: auto; display: inline-flex; gap: 6px; align-items: center; }
+.vgr .vr-kaydir, .vr-pencere .vr-kaydir { display: block; overflow: auto; scrollbar-gutter: stable; }
+.vgr .vr-izgara { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: start; }
+.vgr .vr-izgara .genis { grid-column: 1 / -1; } .vgr .vr-izgara .vr-kart { margin-bottom: 0; }
+@media (max-width: 1200px) { .vgr .vr-izgara { grid-template-columns: 1fr; } }
+
+table.vr-tablo { width: 100%; border-collapse: separate; border-spacing: 0; font-size: .78rem; margin: 0; }
+table.vr-tablo thead th { position: sticky; top: 0; z-index: 3; background: var(--vr-zemin2); color: var(--vr-yazi2); font-size: .7rem; font-weight: 800; text-transform: uppercase; letter-spacing: .02em; padding: 6px 5px; border-bottom: 1px solid var(--vr-cizgi2); border-right: 1px solid var(--vr-cizgi); text-align: center; vertical-align: bottom; white-space: normal; line-height: 1.2; user-select: none; }
+table.vr-tablo thead th[data-k] { cursor: pointer; }
+table.vr-tablo thead th.sirali::after { content: " ▲"; font-size: .6rem; } table.vr-tablo thead th.sirali.azalan::after { content: " ▼"; }
+table.vr-tablo td { padding: 5px 5px; border-bottom: 1px solid var(--vr-cizgi0); border-right: 1px solid var(--vr-zemin2); text-align: center; vertical-align: baseline; white-space: nowrap; font-variant-numeric: tabular-nums; }
+table.vr-tablo td.kir { white-space: normal; min-width: 100px; max-width: 420px; } table.vr-tablo td.hs { white-space: normal; min-width: 72px; }
+table.vr-tablo td.ad { font-weight: 700; }
+table.vr-tablo tbody tr[data-rid] { cursor: pointer; }
+table.vr-tablo tbody tr:hover td { background: var(--vr-zemin); }
+table.vr-tablo tbody tr.pasif td { color: var(--vr-cizgi3); }
+table.vr-tablo tbody tr.toplam td { background: var(--vr-zemin2); font-weight: 800; border-top: 1px solid var(--vr-cizgi2); }
+table.vr-tablo tfoot td { position: sticky; bottom: 0; z-index: 2; background: var(--vr-cizgi); font-weight: 800; padding: 6px 8px; text-align: center; border-top: 2px solid var(--vr-cizgi3); white-space: nowrap; font-variant-numeric: tabular-nums; }
+table.vr-tablo td.buay, table.vr-tablo th.buay { background-image: linear-gradient(rgba(31,41,55,.05), rgba(31,41,55,.05)); }
+.vr-bos { text-align: center; color: var(--vr-soluk); padding: 18px; white-space: normal; }
+.vgr .eksi, .vr-pencere .eksi { color: var(--vr-kotu); }
+.vgr a.vr-git, .vr-pencere a.vr-git { color: inherit !important; text-decoration: none !important; border-bottom: 1px dotted var(--vr-cizgi3); cursor: pointer; font-weight: 700; } .vgr a.vr-git:hover, .vr-pencere a.vr-git:hover { border-bottom-style: solid; }
+small.vr-alt { display: block; font-size: .7rem; font-weight: 500; color: var(--vr-soluk); white-space: nowrap; }
+
+/* durum rozetleri (renk yalnız burada) */
+.vr-rz { display: inline-block; font-size: .7rem; font-weight: 700; border-radius: 999px; padding: 1px 9px; background: var(--vr-zemin2); color: var(--vr-yazi2); border: 1px solid var(--vr-cizgi); white-space: nowrap; }
+.vr-rz.kapandi { background: var(--vr-ok-z); color: var(--vr-ok); border-color: var(--vr-ok-c); } .vr-rz.gecikmis { background: var(--vr-kotu-z); color: var(--vr-kotu); border-color: var(--vr-kotu-c); }
+.vr-rz.acik { background: var(--vr-uyari-z); color: var(--vr-uyari); border-color: var(--vr-uyari-c); } .vr-rz.kismi { background: #dbeafe; color: #1e40af; border-color: #bfdbfe; }
+.vr-rz.fazla { background: #ccfbf1; color: #115e59; border-color: #99f6e4; } .vr-rz.kontrol { background: #ede9fe; color: #5b21b6; border-color: #ddd6fe; }
+.vr-rz.yok { background: var(--vr-zemin); color: var(--vr-cizgi3); }
+
+/* form öğeleri (Hesaplama, Ayarlar, pencere formları) */
+.vr-form { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 12px; padding: 10px 12px; }
+.vr-form.uc { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.vr-form label { display: flex; flex-direction: column; gap: 2px; font-size: .7rem; font-weight: 800; text-transform: uppercase; letter-spacing: .03em; color: var(--vr-soluk); margin: 0; }
+.vr-form label.genis { grid-column: span 2; } .vr-form label.tam { grid-column: 1 / -1; }
+.vr-gir, .vr-form input, .vr-form select, .vr-form textarea { font-size: .82rem; font-weight: 600; color: var(--vr-yazi); border: 1px solid var(--vr-cizgi2); border-radius: 7px; padding: 4px 8px; background: var(--vr-kart); width: 100%; text-transform: none; letter-spacing: 0; }
+.vr-gir:focus, .vr-form input:focus, .vr-form select:focus { outline: 2px solid var(--vr-cizgi3); outline-offset: 0; border-color: var(--vr-vurgu); }
+.vr-gir.sayi { text-align: right; font-variant-numeric: tabular-nums; }
+.vr-form .salt { font-size: .82rem; font-weight: 700; color: var(--vr-yazi); padding: 4px 0; text-transform: none; letter-spacing: 0; }
+.vr-form-alt { display: flex; gap: 8px; align-items: center; padding: 0 12px 10px; flex-wrap: wrap; }
+.vr-form-alt .sonuc { margin-left: auto; font-size: .8rem; color: var(--vr-yazi2); }
+table.vr-tablo td .vr-gir { min-width: 110px; } table.vr-tablo td.kalem-ad .vr-gir { min-width: 320px; text-align: left; }
+table.vr-tablo select.vr-gir { min-width: 0; padding: 3px 2px; }
+.vr-sonuc-kutu { display: flex; gap: 18px; align-items: baseline; flex-wrap: wrap; padding: 8px 12px; border-top: 1px solid var(--vr-cizgi); background: var(--vr-zemin); font-size: .82rem; }
+.vr-sonuc-kutu b { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.vr-sil { border: 1px solid var(--vr-kotu-c); background: var(--vr-kart); color: var(--vr-kotu); border-radius: 6px; width: 26px; height: 24px; line-height: 1; }
+
+/* ayrıntı penceresi (fatura incelemesi düzeni: başlık + rozet + düğmeler, KPI şeridi, solda bilgiler, sağda kayıt geçmişi) */
+.vr-perde { position: fixed; inset: 0; z-index: 1080; background: rgba(15,23,42,.45); display: flex; align-items: center; justify-content: center; padding: 16px; } .vr-perde[hidden] { display: none; }
+.vr-pencere { display: flex; flex-direction: column; width: min(1500px, 97vw); max-height: 94vh; background: var(--vr-zemin); border-radius: 12px; box-shadow: 0 20px 60px rgba(15,23,42,.3); overflow: hidden; color: var(--vr-yazi); }
+.vr-pencere > .ust { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--vr-cizgi); background: var(--vr-kart); flex-wrap: wrap; }
+.vr-pencere > .ust .ad { font-size: .98rem; font-weight: 800; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; } .vr-pencere > .ust .alt { font-size: .8rem; color: var(--vr-yazi2); }
+.vr-pencere > .ust .dgm { margin-left: auto; display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.vr-pencere > .ust > button { border: 1px solid var(--vr-cizgi2); background: var(--vr-kart); border-radius: 8px; width: 30px; height: 30px; }
+.vr-pencere .govde { display: block; overflow: auto; padding: 10px 12px; }
+.vr-pencere .vr-kpi { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-bottom: 8px; }
+.vr-pencere .vr-kpi > div { background: var(--vr-kart); border: 1px solid var(--vr-cizgi); border-left: 3px solid var(--k, var(--vr-cizgi3)); border-radius: 8px; padding: 6px 9px; }
+.vr-pencere .vr-kpi .l { font-size: .62rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--vr-soluk); }
+.vr-pencere .vr-kpi .v { font-size: 1.02rem; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.vr-pencere .vr-kpi .s { font-size: .7rem; color: var(--vr-soluk); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vr-pencere .vr-iki { display: grid; grid-template-columns: 1.5fr 1fr; gap: 8px; align-items: start; }
+@media (max-width: 1200px) { .vr-pencere .vr-iki { grid-template-columns: 1fr; } .vr-pencere .vr-kpi { grid-template-columns: repeat(3, 1fr); } }
+.vr-kv { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px 12px; padding: 8px 12px; }
+.vr-kv > div { display: flex; flex-direction: column; border-bottom: 1px dashed var(--vr-cizgi); padding: 2px 0; min-width: 0; }
+.vr-kv .k { font-size: .62rem; text-transform: uppercase; letter-spacing: .03em; color: var(--vr-cizgi3); font-weight: 800; } .vr-kv .v { font-weight: 700; font-size: .8rem; overflow-wrap: anywhere; }
+.vr-kv > div.tam { grid-column: 1 / -1; }
+.vr-formul { padding: 8px 12px; border-top: 1px solid var(--vr-cizgi); font-size: .82rem; font-variant-numeric: tabular-nums; display: flex; gap: 8px; flex-wrap: wrap; align-items: baseline; }
+.vr-formul b { font-weight: 800; } .vr-formul .op { color: var(--vr-soluk); font-weight: 800; } .vr-formul small { display: block; font-size: .66rem; text-transform: uppercase; letter-spacing: .03em; color: var(--vr-cizgi3); font-weight: 800; }
+.vr-akis { list-style: none; margin: 0; padding: 8px 12px; }
+.vr-akis li { position: relative; padding: 0 0 10px 18px; border-left: 2px solid var(--vr-cizgi); margin-left: 5px; font-size: .78rem; }
+.vr-akis li:last-child { border-left-color: transparent; padding-bottom: 0; }
+.vr-akis li::before { content: ""; position: absolute; left: -6px; top: 3px; width: 10px; height: 10px; border-radius: 50%; background: var(--vr-vurgu); border: 2px solid var(--vr-kart); }
+.vr-akis .kim { font-weight: 800; } .vr-akis .zaman { color: var(--vr-soluk); margin-left: 6px; } .vr-akis .islem { display: inline-block; margin-left: 6px; }
+.vr-akis .detay { color: var(--vr-yazi2); overflow-wrap: anywhere; }
+
+/* hesap secici acilir listesi inceleme penceresinin (z-index 1080) ustunde acilsin */
+.sz-pop { z-index: 1100; }
+
+.vgr .arti, .vr-pencere .arti { color: var(--vr-ok); }
+
+table.vr-tablo.vr-matris td, table.vr-tablo.vr-matris th { padding-left: 3px; padding-right: 3px; } table.vr-tablo.vr-matris td.ad { white-space: normal; padding-left: 8px; }
+
+
+/* PANO (1 Ara 2026): kartlar + grafikler. Grafik rengi seriye sabit; yazilar murekkep renginde (seri rengi yalniz isaretlerde). */
+.vgr .vr-hero { display: grid; grid-template-columns: 1.25fr repeat(4, 1fr); gap: 8px; margin-bottom: 8px; }
+.vgr .vr-hero > div { background: var(--vr-kart); border: 1px solid var(--vr-cizgi); border-radius: 12px; padding: 10px 14px; cursor: pointer; min-width: 0; }
+.vgr .vr-hero > div:hover { border-color: var(--vr-cizgi3); }
+.vgr .vr-hero .l { font-size: .68rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--vr-soluk); display: flex; align-items: center; gap: 7px; }
+.vgr .vr-hero .l i { width: 24px; height: 24px; border-radius: 7px; background: var(--vr-zemin2); color: var(--vr-yazi2); display: inline-flex; align-items: center; justify-content: center; font-size: .72rem; }
+.vgr .vr-hero .v { font-size: 1.45rem; font-weight: 800; line-height: 1.25; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.vgr .vr-hero .s { font-size: .74rem; color: var(--vr-soluk); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vgr .vr-hero .pay { height: 4px; border-radius: 4px; background: var(--vr-cizgi0); margin-top: 7px; overflow: hidden; } .vgr .vr-hero .pay i { display: block; height: 100%; border-radius: 4px; }
+.vgr .vr-hero .ana { background: var(--vr-vurgu); border-color: var(--vr-vurgu); } .vgr .vr-hero .ana .l, .vgr .vr-hero .ana .s { color: var(--vr-cizgi2); } .vgr .vr-hero .ana .v { color: var(--vr-kart); } .vgr .vr-hero .ana .l i { background: rgba(255,255,255,.14); color: var(--vr-kart); }
+.vgr .vr-hero .uyari .l i { background: var(--vr-kotu-z); color: var(--vr-kotu); } .vgr .vr-hero .uyari .v { color: var(--vr-kotu); }
+.vgr .vr-pano { display: grid; grid-template-columns: 2.1fr 1fr 1fr; gap: 8px; margin-bottom: 8px; align-items: stretch; } .vgr .vr-pano.iki { grid-template-columns: 1.6fr 1fr; }
+.vgr .vr-pano .vr-kart { margin-bottom: 0; display: flex; flex-direction: column; } .vgr .vr-grafik { padding: 8px 12px 10px; flex: 1; display: flex; flex-direction: column; justify-content: center; }
+.vgr .vr-svg { width: 100%; height: auto; display: block; } .vgr .vr-svg .iz { stroke: var(--vr-cizgi0); stroke-width: 1; } .vgr .vr-svg .ek { font-size: 11px; fill: var(--vr-soluk); } .vgr .vr-svg .deger { font-size: 11px; font-weight: 700; fill: var(--vr-yazi); } .vgr .vr-svg .orta { font-size: 15px; font-weight: 800; fill: var(--vr-yazi); }
+.vgr .vr-svg .sutun { cursor: pointer; } .vgr .vr-svg .sutun:hover path { opacity: .82; } .vgr .vr-svg circle[stroke-dasharray]:hover { opacity: .82; }
+.vgr .vr-halka svg { max-width: 190px; margin: 0 auto; }
+.vgr .vr-lejant { display: flex; flex-wrap: wrap; gap: 3px 12px; justify-content: center; margin-top: 6px; font-size: .74rem; color: var(--vr-yazi2); } .vgr .vr-lejant span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; } .vgr .vr-lejant i { width: 9px; height: 9px; border-radius: 3px; display: inline-block; } .vgr .vr-lejant b { color: var(--vr-yazi); }
+.vgr .vr-cubuk { display: flex; flex-direction: column; gap: 5px; } .vgr .vr-cubuk > div { display: grid; grid-template-columns: 120px 1fr 78px; gap: 8px; align-items: center; font-size: .76rem; }
+.vgr .vr-cubuk .ad { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .vgr .vr-cubuk .iz { height: 12px; background: var(--vr-zemin2); border-radius: 0 4px 4px 0; overflow: hidden; } .vgr .vr-cubuk .iz i { display: block; height: 100%; border-radius: 0 4px 4px 0; } .vgr .vr-cubuk .dg { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; }
+@media (max-width: 1300px) { .vgr .vr-hero { grid-template-columns: repeat(3, 1fr); } .vgr .vr-pano, .vgr .vr-pano.iki { grid-template-columns: 1fr 1fr; } .vgr .vr-pano .genis { grid-column: 1 / -1; } }
+.vgr .vr-alt-sekme { margin-top: -2px; } .vgr .vr-alt-sekme button { font-size: .8rem; padding: 5px 9px; }
+.vgr .vr-kisiler { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 8px; }
+.vgr .vr-kisi { background: var(--vr-kart); border: 1px solid var(--vr-cizgi); border-radius: 12px; padding: 10px 12px; }
+.vgr .vr-kisi .ust { display: flex; align-items: center; gap: 10px; } .vgr .vr-kisi .av { width: 32px; height: 32px; border-radius: 50%; background: var(--vr-vurgu); color: var(--vr-kart); font-weight: 800; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; }
+.vgr .vr-kisi .ad { font-weight: 800; font-size: .88rem; } .vgr .vr-kisi .alt { font-size: .74rem; color: var(--vr-soluk); } .vgr .vr-kisi .top { margin-left: auto; font-size: 1.02rem; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.vgr .vr-kisi .cubuk { display: flex; gap: 2px; height: 6px; margin: 8px 0 3px; border-radius: 4px; overflow: hidden; background: var(--vr-zemin2); } .vgr .vr-kisi .cubuk i { display: block; height: 100%; }
+.vgr .vr-kisi .pay { font-size: .72rem; color: var(--vr-soluk); } .vgr .vr-kisi .turler { display: flex; flex-wrap: wrap; gap: 3px 12px; margin-top: 4px; font-size: .76rem; }
+.vgr .vr-kisi .turler a { border-bottom: 0 !important; font-weight: 600; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; } .vgr .vr-kisi .turler i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+/* 1 Ara 2026 (kullanici: "Yapilandirma sutunu sola kaymis ortala; devreden KDV sutunlarini da ortala"): kabuk temasi metin hucrelerini sola, sayi kutularini saga yasliyor -> her hucre ve giris kutusu ortada */
+.vgr table.vr-tablo th, .vgr table.vr-tablo td, .vr-pencere table.vr-tablo th, .vr-pencere table.vr-tablo td { text-align: center !important; }
+.vgr #vrP-kdv input.vr-gir, .vgr #vrP-hesap input.vr-gir.sayi { text-align: center; }
+body.rapor-sayfasi .vgr table.vr-tablo td.ad, body.rapor-sayfasi .vgr table.vr-tablo th.ad, body.rapor-sayfasi .vgr table.vr-tablo td, body.rapor-sayfasi .vr-pencere table.vr-tablo td.ad, body.rapor-sayfasi .vr-pencere table.vr-tablo td, body .vr-pencere table.vr-tablo td.ad { text-align: center !important; }
+
+table.vr-tablo tbody tr.secili td { background: var(--vr-uyari-z2); } table.vr-tablo tfoot tr.vr-secili td { background: var(--vr-uyari-z); border-top: 1px solid var(--vr-uyari-c); } table.vr-tablo input[type=checkbox] { width: 16px; height: 16px; cursor: pointer; vertical-align: middle; }
+
+.vgr #vrP-plan input.vr-gir { text-align: center; min-width: 120px; }
+
+
+/* YONETIM OZETI (1 Ara 2026: "kurumsallastir, sadelestir"): beyaz kartlar, sade basliklar, renk yalniz durumda ve grafik serilerinde */
+.vgr #vrP-ozet .vr-kart { border-radius: 12px; margin-bottom: 0; } .vgr #vrP-ozet .vr-kart-b { background: var(--vr-kart); padding: 9px 14px; border-bottom-color: var(--vr-cizgi0); }
+.vgr #vrP-ozet .vr-kart-b .b { text-transform: none; letter-spacing: 0; font-size: .92rem; font-weight: 700; } .vgr #vrP-ozet .vr-kart-b .say { font-size: .78rem; color: var(--vr-soluk); }
+.vgr .vr-oz-kpi { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin-bottom: 10px; }
+.vgr .vr-oz-k { background: var(--vr-kart); border: 1px solid var(--vr-cizgi); border-radius: 12px; padding: 12px 14px 10px; cursor: pointer; min-width: 0; transition: border-color .12s, box-shadow .12s; }
+.vgr .vr-oz-k:hover { border-color: var(--vr-cizgi3); box-shadow: 0 1px 6px rgba(15,23,42,.06); }
+.vgr .vr-oz-k .l { font-size: .74rem; font-weight: 600; color: var(--vr-soluk); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vgr .vr-oz-k .v { font-size: 1.5rem; font-weight: 800; line-height: 1.3; letter-spacing: -.01em; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--vr-yazi); }
+.vgr .vr-oz-k .t { font-size: .74rem; color: var(--vr-yazi2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.vgr .vr-oz-k .s { font-size: .72rem; color: var(--vr-soluk); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 5px; }
+.vgr .vr-oz-k .cub { display: flex; gap: 2px; height: 4px; border-radius: 4px; background: var(--vr-cizgi0); overflow: hidden; margin-top: 7px; } .vgr .vr-oz-k .cub i { display: block; height: 100%; }
+.vgr .vr-oz-k.kotu { border-color: var(--vr-kotu-c); } .vgr .vr-oz-k.kotu .v { color: var(--vr-kotu); }
+.vgr .vr-oz-iki { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 10px; margin-bottom: 10px; align-items: stretch; } .vgr .vr-oz-iki > .vr-kart { display: flex; flex-direction: column; }
+.vgr .vr-oz-bas { display: flex; align-items: center; gap: 12px; margin: 4px 2px 8px; } .vgr .vr-oz-bas .b { font-size: .92rem; font-weight: 700; } .vgr .vr-oz-alt { font-size: .74rem; font-weight: 700; color: var(--vr-soluk); margin-bottom: 6px; }
+.vgr .vr-oz-oran { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; } .vgr .vr-oz-oran i { width: 70px; height: 6px; border-radius: 4px; background: var(--vr-cizgi0); display: inline-block; overflow: hidden; } .vgr .vr-oz-oran b { display: block; height: 100%; background: var(--vr-vurgu); border-radius: 4px; }
+.vgr #vrP-ozet a.vr-dgm { text-decoration: none; }
+@media (max-width: 1400px) { .vgr .vr-oz-kpi { grid-template-columns: repeat(3, minmax(0, 1fr)); } .vgr .vr-oz-iki { grid-template-columns: 1fr; } }
+.vgr #vrP-ozet .vr-grafik { justify-content: flex-start; padding: 12px 14px; }
+
+@media (min-width: 1401px) { .vgr .vr-oz-kpi { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; } .vgr .vr-oz-k { padding: 11px 12px 9px; } .vgr .vr-oz-k .v { font-size: 1.36rem; } }
+
+
+/* ============ 1 Ara 2026: BUTUN SEKMELERDE YONETIM OZETI TASARIMI ("kusursuz, kurumsal, modern") ============
+   beyaz kartlar, sade basliklar (buyuk harf yok), ince cizgiler; renk yalniz durumda ve grafik serilerinde */
+.vgr .vr-kart, .vr-pencere .vr-kart { border-radius: 12px; }
+.vgr .vr-kart-b, .vr-pencere .vr-kart-b { background: var(--vr-kart); padding: 9px 14px; border-bottom-color: var(--vr-cizgi0); }
+.vgr .vr-kart-b .b, .vr-pencere .vr-kart-b .b { text-transform: none; letter-spacing: 0; font-size: .92rem; font-weight: 700; }
+.vgr .vr-kart-b .say, .vr-pencere .vr-kart-b .say { font-size: .78rem; color: var(--vr-soluk); }
+.vgr .vr-kart-b .sag, .vr-pencere .vr-kart-b .sag { flex-wrap: wrap; justify-content: flex-end; }
+table.vr-tablo thead th { text-transform: none; letter-spacing: 0; font-size: .76rem; font-weight: 700; background: var(--vr-zemin); color: var(--vr-yazi2); border-right-color: var(--vr-cizgi0); }
+table.vr-tablo tfoot td { background: var(--vr-zemin2); border-top: 1px solid var(--vr-cizgi2); }
+table.vr-tablo tbody tr:hover td { background: var(--vr-zemin); }
+.vgr .vr-ust { margin-bottom: 10px; } .vgr .vr-ust h4 { font-size: 1.12rem; letter-spacing: -.01em; }
+.vgr .vr-sekme { gap: 0 2px; border-bottom-color: var(--vr-cizgi); margin-bottom: 10px; } .vgr .vr-sekme button { padding: 8px 9px; font-size: .84rem; gap: 5px; border-radius: 8px 8px 0 0; } .vgr .vr-sekme button:hover { background: var(--vr-zemin); }
+.vgr .vr-sekme button.aktif { background: var(--vr-kart); }
+.vgr .vr-dgm, .vr-pencere .vr-dgm { border-radius: 9px; padding: 5px 12px; transition: border-color .12s, background .12s; }
+.vgr #vrKpi.vr-oz-kpi { margin-bottom: 10px; }
+.vgr .vr-oz-kpi.alti { grid-template-columns: repeat(6, minmax(0, 1fr)); } .vgr .vr-oz-kpi.bes { grid-template-columns: repeat(5, minmax(0, 1fr)); } .vgr .vr-oz-kpi.dort { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.vgr .vr-oz-k[data-kf] .t { color: var(--vr-soluk); }
+@media (max-width: 1400px) { .vgr .vr-oz-kpi.alti, .vgr .vr-oz-kpi.bes, .vgr .vr-oz-kpi.dort { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.vr-pencere { border-radius: 14px; } .vr-pencere > .ust { padding: 12px 18px; } .vr-pencere .vr-kpi > div { border-radius: 10px; border-left-width: 1px; border-top: 3px solid var(--k, var(--vr-cizgi3)); }
+
+/* kontrol listesi adim isaretleri, secim kutusu etiketi, satir ici etiket, onay ikonlari */
+.vr-adim { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; font-size: .95rem; }
+.vr-adim.ok { color: var(--vr-ok); background: var(--vr-ok-z); } .vr-adim.yok { color: var(--vr-kotu); background: var(--vr-kotu-z); } .vr-adim.kismi { color: var(--vr-uyari); background: var(--vr-uyari-z); } .vr-adim.na { color: var(--vr-cizgi3); background: var(--vr-zemin2); font-size: .7rem; }
+.vr-adim[data-is], .vr-adim[data-ac] { cursor: pointer; } .vr-adim[data-is]:hover, .vr-adim[data-ac]:hover { outline: 2px solid currentColor; outline-offset: 1px; }
+.vgr label.vr-tum { display: inline-flex; gap: 5px; align-items: center; margin: 0; cursor: pointer; font-weight: 700; }
+.vgr label.vr-satirici { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: .78rem; font-weight: 600; color: var(--vr-yazi2); white-space: nowrap; } .vgr label.vr-satirici input { width: 84px; text-align: center; }
+.vgr .vr-ok, .vr-pencere .vr-ok { color: var(--vr-ok); } .vgr .vr-bek, .vr-pencere .vr-bek { color: var(--vr-uyari); }
+.vr-kv.iki { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.vgr #vrP-butce input.vr-gir { text-align: center; min-width: 120px; } .vgr #vrP-butce table.vr-tablo td { padding-top: 4px; padding-bottom: 4px; }
+.vgr #vrP-mutabakat .vr-dgm, .vgr #vrP-kontrol .vr-dgm { padding: 3px 9px; }
+.vgr .vr-sekme button i { display: none; } .vgr .vr-alt-sekme button i { display: inline-block; } .vgr .vr-sekme button { padding: 8px 10px; }
+
+body.rapor-sayfasi .vgr table.vr-tablo thead th, body .vr-pencere table.vr-tablo thead th, body.rapor-sayfasi .vgr table.vr-tablo tfoot td { text-transform: none !important; letter-spacing: 0 !important; }
+.vgr a.vr-dgm, .vr-pencere a.vr-dgm { text-decoration: none !important; } table.vr-tablo td.kir.g2 { min-width: 118px; }
+
+/* 1 Ara 2026 (kullanici: "bu grafigi duzelt, kocaman, hic modern ve kurumsal degil"): Butce sekmesi grafikleri. Ekran pikseliyle birebir cizilir (svg genisligi = kabin genisligi, yukseklik sabit);
+   Gerceklesen = mavi sutun (Ozet'teki "Tahakkuk" ile ayni renk), Gecen Yil = gri sutun, Butce = koyu hedef cizgisi (altinda beyaz hale), sapma = durum renkleri (ustu kirmizi, alti yesil). Yazi her yerde metin renginde. */
+.vgr .vr-cz { padding: 10px 14px 8px; min-height: 234px; }
+.vgr .vr-cz-svg { display: block; overflow: visible; }
+.vgr .vr-cz-svg .iz { stroke: var(--vr-cizgi0); stroke-width: 1; shape-rendering: crispEdges; } .vgr .vr-cz-svg .eksen { stroke: var(--vr-cizgi2); stroke-width: 1; shape-rendering: crispEdges; }
+.vgr .vr-cz-svg .ek { font-size: 11px; fill: var(--vr-soluk); font-variant-numeric: tabular-nums; } .vgr .vr-cz-svg .ek.koyu { fill: var(--vr-yazi); font-weight: 700; }
+.vgr .vr-cz-svg .deger { font-size: 11px; font-weight: 700; fill: var(--vr-yazi); paint-order: stroke; stroke: var(--vr-kart); stroke-width: 3px; stroke-linejoin: round; }
+.vgr .vr-cz-svg .gercek { fill: #2a78d6; } .vgr .vr-cz-svg .gecen { fill: var(--vr-gecen); }
+.vgr .vr-cz-svg .hedef { stroke: var(--vr-yazi); stroke-width: 2; stroke-linecap: round; } .vgr .vr-cz-svg .hedef-h { stroke: var(--vr-kart); stroke-width: 4; stroke-linecap: round; }
+.vgr .vr-cz-svg .ustu { fill: #d03b3b; } .vgr .vr-cz-svg .alti { fill: #0ca30c; }
+.vgr .vr-cz-svg .alan { fill: transparent; pointer-events: all; } .vgr .vr-cz-svg .alan[data-ac] { cursor: pointer; } .vgr .vr-cz-svg .alan:hover { fill: rgba(15, 23, 42, .045); }
+.vgr .vr-cz-lej { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 3px 14px; font-size: .74rem; color: var(--vr-yazi2); }
+.vgr .vr-cz-lej span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; } .vgr .vr-cz-lej i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+.vgr .vr-cz-lej i.g { background: #2a78d6; } .vgr .vr-cz-lej i.y { background: var(--vr-gecen); } .vgr .vr-cz-lej i.u { background: #d03b3b; } .vgr .vr-cz-lej i.a { background: #0ca30c; }
+.vgr .vr-cz-lej i.b { width: 14px; height: 2px; border-radius: 1px; background: var(--vr-yazi); }
+.vr-ipucu { position: fixed; z-index: 1200; pointer-events: none; background: var(--vr-kart); border: 1px solid var(--vr-cizgi); border-radius: 10px; box-shadow: 0 8px 28px rgba(15, 23, 42, .14); padding: 8px 11px 7px; font-size: 12px; color: var(--vr-yazi2); min-width: 200px; }
+.vr-ipucu b { display: block; color: var(--vr-yazi); font-weight: 700; margin-bottom: 3px; }
+.vr-ipucu span { display: flex; align-items: center; gap: 7px; line-height: 1.75; white-space: nowrap; }
+.vr-ipucu em { margin-left: auto; padding-left: 16px; font-style: normal; font-weight: 700; color: var(--vr-yazi); font-variant-numeric: tabular-nums; }
+.vr-ipucu i.k { width: 10px; height: 3px; border-radius: 2px; display: inline-block; flex: 0 0 auto; }
+.vr-ipucu i.k.g { background: #2a78d6; } .vr-ipucu i.k.b { background: var(--vr-yazi); } .vr-ipucu i.k.y { background: var(--vr-gecen); } .vr-ipucu i.k.u { background: #d03b3b; } .vr-ipucu i.k.a { background: #0ca30c; }
+
+/* ============ 1 Ara 2026: YONETIM PANOSU (vergi-raporu-pano.js) ============ */
+.vgr .vr-oz-tek { margin-bottom: 10px; } .vgr .vr-oz-tek > .vr-kart { margin-bottom: 0; }
+.vgr #vrP-ozet > .vr-kart { margin-bottom: 10px; }
+.vgr .vr-cz-svg .alan.tikla { cursor: pointer; }
+.vr-ipucu i.k.cz { height: 2px; }
+.vgr .vr-cz-lej + .vr-yil { margin-left: 4px; }
+/* sirket x yukumluluk durum matrisi: hucre = durum (ikon / kalan tutar / vade); renk yalniz durumda */
+.vgr table.vr-dmt td { padding: 5px 6px; }
+.vgr .vr-dm { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; min-width: 54px; min-height: 30px; padding: 2px 8px; border-radius: 8px; font-size: .78rem; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.vgr .vr-dm[data-ac] { cursor: pointer; } .vgr .vr-dm[data-ac]:hover { outline: 2px solid var(--vr-cizgi3); outline-offset: 1px; }
+.vgr .vr-dm small.vr-alt { font-weight: 500; font-size: .66rem; margin: 0; }
+.vgr .vr-dm.ok { color: var(--vr-ok); background: var(--vr-ok-z); font-size: .95rem; } .vgr .vr-dm.gec { color: var(--vr-kotu); background: var(--vr-kotu-z); } .vgr .vr-dm.gec small.vr-alt { color: var(--vr-kotu); }
+.vgr .vr-dm.kis { color: var(--vr-uyari); background: var(--vr-uyari-z); } .vgr .vr-dm.acik { color: var(--vr-yazi); background: var(--vr-zemin2); } .vgr .vr-dm.eksik { color: var(--vr-uyari); background: var(--vr-kart); border: 1px dashed var(--vr-uyari-c); font-size: .7rem; }
+.vgr .vr-dm.bek { color: var(--vr-soluk); font-weight: 500; } .vgr .vr-dm.bos { color: var(--vr-cizgi2); font-weight: 500; }
+/* yaslandirma: tek butunun dilimleri (kalin parcali cubuk) */
+.vgr .vr-yas-cubuk { display: flex; gap: 2px; height: 28px; margin: 12px 14px 4px; } .vgr .vr-yas-cubuk span { display: flex; align-items: center; padding-left: 8px; border-radius: 4px; font-size: .74rem; font-weight: 700; min-width: 3px; overflow: hidden; white-space: nowrap; cursor: pointer; }
+.vgr .vr-yas-cubuk span:hover { filter: brightness(1.06); } .vgr i.vr-yas-i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+.vgr a.vr-git.tahmin { border-bottom-style: dashed; font-weight: 600; } .vgr table.vr-tablo tfoot tr.vr-ara td { font-weight: 600; color: var(--vr-yazi2); background: var(--vr-zemin); border-top: 0; }
+.vgr table.vr-proj td, .vgr table.vr-proj th { padding-left: 5px; padding-right: 5px; }
+/* baslik dugmeleri: veri kalitesi (hata varsa kirmizi kenar), ornek veri dahil (kehribar) */
+.vgr .vr-dgm.uyari { border-color: var(--vr-kotu-c); color: var(--vr-kotu); } .vgr #vrOrnek.ornekli { border-color: var(--vr-uyari-c); background: var(--vr-uyari-z2); color: var(--vr-uyari); }
+/* yetki: sunucu her islemde denetler; ekranda yapilamayacak dugmeler gizlenir */
+body.vr-gir-yok [data-is="form-tah"], body.vr-gir-yok [data-is="form-ode"], body.vr-gir-yok [data-is="form-bel"], body.vr-gir-yok [data-is="hesaba-git"], body.vr-gir-yok [data-is="p-beyan"], body.vr-gir-yok [data-is="kb-yukle"], body.vr-gir-yok [data-is="k-beyan"], body.vr-gir-yok [data-is="k-belge"],
+body.vr-gir-yok [data-is="det-nakit"], body.vr-gir-yok [data-is="yap-nakit"], body.vr-gir-yok [data-is="ekle-yap"], body.vr-gir-yok [data-is="ekle-gecmis"], body.vr-gir-yok [data-is="duzelt-yap"], body.vr-gir-yok [data-is="bel-yukle"], body.vr-gir-yok [data-is="hesap-kaydet"], body.vr-gir-yok [data-is="kdv-kaydet"],
+body.vr-gir-yok [data-is="butce-kaydet"], body.vr-gir-yok [data-is="mut-gir"], body.vr-gir-yok [data-is="mut-sil"], body.vr-gir-yok [data-is="bordro-getir"], body.vr-gir-yok [data-is="odeme-sil"], body.vr-gir-yok [data-is="bel-sil"], body.vr-gir-yok [data-is="toplu-odeme"], body.vr-gir-yok [data-is="gorev-ata"], body.vr-gir-yok #vrEkle,
+body.vr-onay-yok [data-is="p-onay"], body.vr-onay-yok [data-is="k-onay"], body.vr-onay-yok [data-is="kb-islem"][data-i^="onay"], body.vr-onay-yok [data-is="bel-islem"][data-i^="onay"],
+body.vr-yonet-yok [data-is="kayit-sil"], body.vr-yonet-yok [data-is="sil-yap"], body.vr-yonet-yok [data-is="ornek-yukle"], body.vr-yonet-yok [data-is="ornek-sil"], body.vr-yonet-yok [data-is="ayar-kaydet"], body.vr-yonet-yok [data-is="tanim-kaydet"], body.vr-yonet-yok [data-is="gz-kaydet"],
+body.vr-yonet-yok [data-is="yetki-kaydet"], body.vr-yonet-yok [data-is="sirket-kaydet"], body.vr-yonet-yok [data-is="oran-kaydet"], body.vr-yonet-yok [data-is="donem-kilit"] { display: none !important; }
+
+/* ============ 1 Ara 2026: YONETIM EKRANLARI (vergi-raporu-yonetim.js) ============ */
+.vgr .vr-sekme { margin-top: 0; } .vgr #vrSuzgec { margin-bottom: 6px; }
+/* süzgeç çubuğu sekme şeridinin ÜSTÜNDE (2 Ara 2026): Ayarlar'da gizlenmez, yalnız soluklaşır → sekme şeridi yerinden oynamaz */
+.vgr #vrSuzgec.pasif { opacity: .45; pointer-events: none; }
+.vgr .vr-oz-iki > .vr-kart > .vr-cz { flex: 1; }
+.vgr .vr-sayac { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--vr-vurgu); color: var(--vr-kart); font-size: .68rem; font-weight: 700; margin-left: 4px; }
+.vgr .vr-rol-bilgi { display: flex; flex-wrap: wrap; gap: 4px 18px; padding: 10px 14px; font-size: .76rem; color: var(--vr-yazi2); border-top: 1px solid var(--vr-cizgi0); } .vgr .vr-rol-bilgi b { color: var(--vr-yazi); margin-right: 4px; }
+.vgr #vrP-ayar select.vr-gir, .vgr #vrP-ayar input[type=date].vr-gir { min-width: 190px; text-align: center; text-align-last: center; }
+.vgr #vrP-kontrol select.vr-gir { max-width: 420px; }
+
+/* ============ 1 Ara 2026: KOYU TEMA EKLERI, KUCUK EKRAN, INCELEME PENCERESI, KLAVYE ============ */
+/* ortak suzgec cubugu (suzgec-cubuk.css acik renklidir): bu raporda koyu temaya uyar */
+html[data-theme="dark"] .vgr .sz-cubuk, html[data-theme="dark"] .vgr .sz-cubuk .sz-panel, html[data-theme="dark"] .sz-pop { background: var(--vr-kart); border-color: var(--vr-cizgi); color: var(--vr-yazi); }
+html[data-theme="dark"] .vgr .sz-cubuk .sz-ara, html[data-theme="dark"] .vgr .sz-cubuk .sz-cs, html[data-theme="dark"] .vgr .sz-cubuk .sz-tum, html[data-theme="dark"] .vgr .sz-cubuk .sz-cip { background: var(--vr-zemin); border-color: var(--vr-cizgi); color: var(--vr-yazi2); }
+html[data-theme="dark"] .vgr .sz-cubuk .sz-ara input { background: transparent; color: var(--vr-yazi); } html[data-theme="dark"] .vgr .sz-cubuk .sz-cs .e, html[data-theme="dark"] .vgr .sz-cubuk .sz-temizle { color: var(--vr-yazi2); } html[data-theme="dark"] .vgr .sz-cubuk .sz-cs .d { color: var(--vr-soluk); }
+html[data-theme="dark"] .sz-pop * { color: inherit; } html[data-theme="dark"] .sz-pop input { background: var(--vr-zemin); color: var(--vr-yazi); border-color: var(--vr-cizgi); } html[data-theme="dark"] .sz-pop label:hover, html[data-theme="dark"] .sz-pop li:hover { background: var(--vr-zemin2); }
+html[data-theme="dark"] .vgr .vr-sekme button { color: var(--vr-yazi2); } html[data-theme="dark"] .vgr .vr-sekme button.aktif { color: var(--vr-yazi); background: transparent; } html[data-theme="dark"] .vgr .vr-sekme button:hover { background: var(--vr-zemin2); }
+html[data-theme="dark"] .vgr .vr-rz, html[data-theme="dark"] .vr-pencere .vr-rz { filter: saturate(.9) brightness(.92); }
+html[data-theme="dark"] .vgr #vrSonuc { border-color: var(--vr-cizgi); }
+/* inceleme penceresi: ana sayfayla ayni sade dil (renkli ust cizgi ve buyuk harf etiket yok) */
+.vr-pencere .vr-kpi > div { border: 1px solid var(--vr-cizgi); border-top: 1px solid var(--vr-cizgi); border-left-width: 1px; border-radius: 12px; padding: 9px 12px; }
+.vr-pencere .vr-kpi .l, .vr-kv .k, .vr-form label, .vr-formul small { text-transform: none; letter-spacing: 0; font-weight: 600; font-size: .74rem; color: var(--vr-soluk); }
+.vr-pencere .vr-kpi .v { font-size: 1.12rem; } .vr-pencere > .ust { background: var(--vr-kart); border-bottom: 1px solid var(--vr-cizgi0); }
+/* klavye: tiklanan her oge odaklanabilir (vergi-raporu-pano.js etiketler); Enter / Bosluk tiklar */
+.vgr [tabindex]:focus-visible, .vr-pencere [tabindex]:focus-visible, .vgr button:focus-visible, .vr-pencere button:focus-visible { outline: 2px solid #2563eb; outline-offset: 1px; border-radius: 4px; }
+.vgr tr[tabindex]:focus-visible td { background: var(--vr-zemin2); }
+/* gosterge seridi: 7 kart; dar ekranda 4 + 3, telefonda 2'ser */
+.vgr #vrKpi .vr-oz-k { padding: 9px 12px 8px; } .vgr #vrKpi .vr-oz-k .v { font-size: 1.3rem; line-height: 1.25; } .vgr #vrKpi .vr-oz-k .s { margin-top: 3px; }
+.vgr .vr-oz-k .cub i + i { margin-left: 0; }
+@media (max-width: 1700px) { .vgr .vr-sekme button { padding: 8px 7px; } }
+@media (max-width: 1400px) { .vgr .vr-oz-kpi.alti, .vgr .vr-oz-kpi.bes { grid-template-columns: repeat(4, minmax(0, 1fr)); } .vgr #vrKpi.vr-oz-kpi { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; } .vgr #vrKpi .vr-oz-k { padding: 8px 9px 7px; } .vgr #vrKpi .vr-oz-k .v { font-size: 1.16rem; } }
+@media (max-width: 1250px) { .vgr #vrKpi.vr-oz-kpi { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 1650px) { .vgr .vr-tek .vr-dm { min-width: 30px; padding: 1px 4px; } .vgr .vr-tek table.vr-dmt td, .vgr .vr-tek table.vr-dmt th { padding-left: 2px; padding-right: 2px; } }
+@media (max-width: 900px) { .vgr .vr-oz-kpi, .vgr .vr-oz-kpi.alti, .vgr .vr-oz-kpi.bes, .vgr .vr-oz-kpi.dort { grid-template-columns: repeat(2, minmax(0, 1fr)); } .vgr .vr-ust { flex-wrap: wrap; } }
+/* tablo sigdirma (vergi-raporu-pano.js › sigdir): once dar ic bosluk + metin sarma; yine sigmazsa ilk sutun sabit kalarak kaydirma */
+.vgr .vr-kaydir.dar1 table.vr-tablo th, .vgr .vr-kaydir.dar1 table.vr-tablo td { padding-left: 3px; padding-right: 3px; } .vgr .vr-kaydir.dar1 table.vr-tablo td { white-space: normal; } .vgr .vr-kaydir.dar1 table.vr-tablo td.kir { min-width: 70px; }
+.vgr .vr-kaydir.dar1 table.vr-tablo td .vr-gir { min-width: 80px; } .vgr .vr-kaydir.dar1 small.vr-alt { white-space: normal; }
+.vgr .vr-kaydir.dar2 table.vr-tablo th:first-child, .vgr .vr-kaydir.dar2 table.vr-tablo td:first-child { position: sticky; left: 0; z-index: 2; background: var(--vr-kart); box-shadow: 1px 0 0 var(--vr-cizgi); } .vgr .vr-kaydir.dar2 table.vr-tablo thead th:first-child { z-index: 4; background: var(--vr-zemin2); }
+/* YONETIM OZETI · TEK EKRAN (kullanici: "kaydirma gerektirmeden tum temel gostergeler tek ekranda"): yukseklik pencereye gore ayarlanir (vergi-raporu-pano.js › tekBoyut) */
+.vgr .vr-tek { display: grid; grid-template-columns: minmax(0, 1.22fr) minmax(0, 1.12fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.vgr .vr-tek > .vr-kart { margin: 0; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.vgr .vr-tek > .vr-kart:nth-child(1) { grid-column: 1; grid-row: 1; } .vgr .vr-tek > .vr-kart:nth-child(2) { grid-column: 2; grid-row: 1 / span 2; } .vgr .vr-tek > .vr-kart:nth-child(3) { grid-column: 3; grid-row: 1; }
+.vgr .vr-tek > .vr-kart:nth-child(4) { grid-column: 1; grid-row: 2; } .vgr .vr-tek > .vr-kart:nth-child(5) { grid-column: 3; grid-row: 2; }
+.vgr .vr-tek .vr-kart-b { padding: 7px 12px; flex: 0 0 auto; flex-wrap: nowrap; gap: 8px; min-height: 40px; } .vgr .vr-tek .vr-kart-b .b { white-space: nowrap; } .vgr .vr-tek .vr-kart-b .say { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; } .vgr .vr-tek .vr-kart-b .sag { flex-wrap: nowrap; flex: 0 0 auto; }
+.vgr .vr-tek .vr-kaydir { flex: 1 1 auto; min-height: 0; overflow: auto; } .vgr .vr-tek .vr-cz { flex: 1 1 auto; min-height: 0; padding: 4px 12px 4px; } .vgr .vr-tek .vr-cz-lej { padding: 5px 12px 0; justify-content: flex-start; flex: 0 0 auto; }
+.vgr .vr-tek table.vr-tablo td { padding-top: 3px; padding-bottom: 3px; } .vgr .vr-tek table.vr-tablo thead th { padding-top: 4px; padding-bottom: 4px; }
+.vgr .vr-tek .vr-dm { min-width: 40px; min-height: 22px; padding: 1px 6px; font-size: .74rem; border-radius: 6px; } .vgr .vr-tek .vr-dm.ok { font-size: .84rem; } .vgr .vr-tek table.vr-dmt td { padding: 2px 3px; }
+.vgr .vr-tek .vr-yas-cubuk { height: 24px; margin: 8px 12px 2px; flex: 0 0 auto; } .vgr .vr-tek .vr-yas-lej { display: flex; flex-wrap: wrap; gap: 2px 12px; padding: 2px 12px 6px; font-size: .72rem; color: var(--vr-yazi2); flex: 0 0 auto; } .vgr .vr-tek .vr-yas-lej b { color: var(--vr-yazi); font-variant-numeric: tabular-nums; }
+.vgr .vr-ay-sec { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; } .vgr .vr-ay-sec button { border: 1px solid var(--vr-cizgi); background: var(--vr-kart); color: var(--vr-yazi2); border-radius: 7px; width: 26px; height: 26px; line-height: 1; cursor: pointer; } .vgr .vr-ay-sec button:hover { border-color: var(--vr-cizgi3); } .vgr .vr-ay-sec b { min-width: 92px; text-align: center; font-size: .8rem; }
+@media (max-width: 1300px) { .vgr .vr-tek { grid-template-columns: 1fr; grid-template-rows: none; height: auto !important; } .vgr .vr-tek > .vr-kart { grid-column: 1 !important; grid-row: auto !important; min-height: 260px; } }
+.vgr .vr-tek table.vr-dmt { height: 100%; } .vgr .vr-tek table.vr-dmt tbody td { height: 1px; }   /* durum matrisi kartin yuksekligini doldurur: satirlar esit paylasir */
+.vgr .vr-tek.sik table.vr-tablo td { padding-top: 1px; padding-bottom: 1px; } .vgr .vr-tek.sik .vr-dm { min-height: 18px; } .vgr .vr-tek.sik .vr-kart-b { min-height: 34px; padding-top: 4px; padding-bottom: 4px; } .vgr .vr-tek.sik .vr-yas-cubuk { height: 20px; margin-top: 5px; }
+.vgr .vr-tek td.elips { max-width: 0; width: 38%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .vgr i.vr-nokta { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: var(--vr-kotu); } .vgr i.vr-nokta.yak { background: var(--vr-uyari-c); }
+@media (max-width: 1650px) { .vgr .vr-ust .vr-dgm { padding-left: 8px; padding-right: 8px; } }
+/* 1 Ara 2026: simulasyon · ceyreklik analiz · yil sonu (vergi-raporu-analiz.js) */
+.vgr .vr-sim-iki { display: grid; grid-template-columns: minmax(0, 3.3fr) minmax(370px, 1fr); gap: 10px; align-items: start; } .vgr .vr-sim-iki > .vr-kart { margin-bottom: 0; }
+@media (max-width: 1500px) { .vgr .vr-sim-iki { grid-template-columns: 1fr; } }
+.vgr .vr-sekme button { padding-left: 8px; padding-right: 8px; }
+.vgr #vrP-sim table[data-t="sim"] td.kir { max-width: 240px; min-width: 150px; } .vgr #vrP-sim table[data-t="sim"] td .vr-gir { min-width: 96px !important; width: 96px; } .vgr #vrP-yilsonu table.vr-tablo td.kir { min-width: 110px; }
