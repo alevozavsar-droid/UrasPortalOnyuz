@@ -75,7 +75,20 @@ namespace WebApplication3.Data
     public class IbkbBelgeIstek { public int Id { get; set; } public string Durum { get; set; } public string BankaIbkbNo { get; set; } public string BankaTarihi { get; set; } public string Not { get; set; } }
     /// <summary>İhracat cari bakiyesi kontrol kaydı (11 Kas 2026, "muhasebe mizanından ihracat cari bakiyelerini getir; bakiyeler düzenli kontrol edilsin"): kullanıcı carinin bakiyesini İBKB dosyalarıyla karşılaştırıp işaretler; son kontrol 30 günü geçince "Kontrol Gecikti".</summary>
     /// <summary>Kaynak (19 Kas 2026): "İhracat" (İhracat Finansal Takibi › Cari Bakiyeler) ya da "Tahsilat" (Tahsilat raporu › Bakiye Karşılaştırması / Muhasebe Uyumu); aynı görev motoru, ayrı listeler ve bağlantılar.</summary>
-    public class IbkbBakiyeKontrol { public int Id { get; set; } public string CariKodu { get; set; } = ""; public DateTime Tarih { get; set; } public string Kullanici { get; set; } = ""; public string Durum { get; set; } = "Uyumlu"; public string Not { get; set; } = ""; public string BakiyeOzet { get; set; } = ""; public string FarkOzet { get; set; } = ""; public string Kaynak { get; set; } = "İhracat"; }
+    public class IbkbBakiyeKontrol { public int Id { get; set; } public string CariKodu { get; set; } = ""; public DateTime Tarih { get; set; } public string Kullanici { get; set; } = ""; public string Durum { get; set; } = "Uyumlu"; public string Not { get; set; } = ""; public string BakiyeOzet { get; set; } = ""; public string FarkOzet { get; set; } = ""; public string Kaynak { get; set; } = "İhracat";
+        // 2 Ara 2026 — Bakiye Onayı sekmesi: Islem "" = eski kontrol işareti · "Onay" · "Muhasebeye Yönlendirme" · "Muhasebeye İade"; Neden = seçmeli uyumsuzluk nedeni (Not = elle yazılan detay);
+        // BakiyeImza = onay anındaki döviz bakiyeleri (bakiye sonradan değişirse onay "Bakiye Değişti" olur); GorevId / Atanan = muhasebeye açılan görev
+        public string Islem { get; set; } = ""; public string Neden { get; set; } = ""; public string BakiyeImza { get; set; } = ""; public int GorevId { get; set; } public string Atanan { get; set; } = ""; public string Donem { get; set; } = "";   /* ay sonu onayının dönemi (yyyy-MM); boş = dönemsiz eski kontrol işareti */ }
+    /// <summary>
+    /// BAKİYE ONAYI (2 Ara 2026; kullanıcı: "operasyondan sorumlu olan kişi bakiyelere onay verecek veya muhasebeye yönlendirme yapacak; uyumsuzluk sorunu şu vs — hem seçmeli olsun, detay manuel yazılabilsin; atama yapılsın").
+    /// Her yurtdışı carinin bir operasyon sorumlusu olur (IbkbBakiyeSorumlu; atanmamışsa herkes işlem yapabilir, atanmışsa yalnız sorumlu ya da yönetici). Sorumlu bakiyeyi ONAYLAR (kontrol kaydı "Uyumlu" + Islem "Onay")
+    /// ya da MUHASEBEYE YÖNLENDİRİR (kontrol kaydı "Fark Var" + seçmeli neden + elle detay + muhasebeciye görev). Muhasebeci görevi "Düzeltildi" işaretler → operasyon sorumlusu onaylar (görev kapanır) ya da yeniden iade eder.
+    /// Kayıtlar Cari Bakiyeler (Mizan) sekmesindeki kontrol işaretiyle AYNI listede (BakiyeKontrolleri) → iki sekme senkron.
+    /// </summary>
+    public class IbkbBakiyeSorumlu { public string CariKodu { get; set; } = ""; public string Sorumlu { get; set; } = ""; public string SorumluKod { get; set; } = ""; public DateTime Tarih { get; set; } public string Atayan { get; set; } = ""; }
+    public class IbkbBakiyeSorumluIstek { public List<string> Kodlar { get; set; } public string Sorumlu { get; set; } public string SorumluKod { get; set; } }
+    /// <summary>Islem: onay · yonlendir. Yonlendir'de Neden (UyumsuzlukNedenleri) + Atanan zorunlu; Neden "Diğer" ise Detay zorunlu.</summary>
+    public class IbkbBakiyeOnayIstek { public List<string> Kodlar { get; set; } public string Islem { get; set; } public string Neden { get; set; } public string Detay { get; set; } public string Atanan { get; set; } public string AtananKod { get; set; } public string AtananEposta { get; set; } public string Termin { get; set; } public string Oncelik { get; set; } public string Donem { get; set; } }
     public class IbkbBakiyeKontrolIstek { public string CariKodu { get; set; } public string Durum { get; set; } public string Not { get; set; } public string BakiyeOzet { get; set; } public string FarkOzet { get; set; } public IbkbGorevIstek Gorev { get; set; } public string Kaynak { get; set; } }
     /// <summary>
     /// CARİ BAKİYE DÜZELTME GÖREVİ (12 Kas 2026; kullanıcı: "Kontrol Et'te açılan kısımda düzeltmeyi yapacak kişiye atama yapabilelim, mailine düşsün, rapor sayfamızda bekleyen görevler olsun,
@@ -92,10 +105,12 @@ namespace WebApplication3.Data
         public DateTime? DuzeltmeTarihi { get; set; } public string Duzelten { get; set; } = ""; public string DuzeltmeNotu { get; set; } = "";
         public DateTime? OnayTarihi { get; set; } public string Onaylayan { get; set; } = ""; public string OnayNotu { get; set; } = ""; public int IadeSayisi { get; set; }
         public int KontrolId { get; set; } public int GonderimId { get; set; } public string Bildirim { get; set; } = "";
+        public string Donem { get; set; } = "";   // Bakiye Onayı görevinin ay sonu dönemi (yyyy-MM)
+        public string Neden { get; set; } = "";   // 2 Ara 2026: Bakiye Onayı'ndan muhasebeye yönlendirilen görevde seçmeli uyumsuzluk nedeni (dolu = kapanış onayını operasyon sorumlusu verir)
         public List<IbkbGorevAdim> Gecmis { get; set; } = new List<IbkbGorevAdim>();
     }
     /// <summary>Islem: ata (yeni) · guncelle (yeniden atama / termin) · duzeltildi · onayla · iade · iptal.</summary>
-    public class IbkbGorevIstek { public int Id { get; set; } public string Islem { get; set; } public string CariKodu { get; set; } public string Konu { get; set; } public string Aciklama { get; set; } public string Atanan { get; set; } public string AtananKod { get; set; } public string AtananEposta { get; set; } public string Termin { get; set; } public string Oncelik { get; set; } public string Not { get; set; } public int GonderimId { get; set; } public string Kaynak { get; set; } }
+    public class IbkbGorevIstek { public int Id { get; set; } public string Islem { get; set; } public string CariKodu { get; set; } public string Konu { get; set; } public string Aciklama { get; set; } public string Atanan { get; set; } public string AtananKod { get; set; } public string AtananEposta { get; set; } public string Termin { get; set; } public string Oncelik { get; set; } public string Not { get; set; } public int GonderimId { get; set; } public string Kaynak { get; set; } public string Neden { get; set; } public string Donem { get; set; } }
     /// <summary>Müşteriye mutabakat gönderimi (12 Kas 2026; "Cari Bakiyeler'den müşteriye otomatik mutabakat gönderebilelim, ekstreyi veya bakiye olarak WhatsApp veya mail"): kayıt burada + Cari Mutabakat Yönetimi günlüğünde (MtGonderim). Icerik: Bakiye | Ekstre.</summary>
     public class CariGonderim { public int Id { get; set; } public string CariKodu { get; set; } = ""; public string CariAd { get; set; } = ""; public string Kanal { get; set; } = "E-posta"; public string Icerik { get; set; } = "Bakiye"; public string Alici { get; set; } = ""; public string AliciAd { get; set; } = ""; public DateTime Tarih { get; set; } public string Kullanici { get; set; } = ""; public string Konu { get; set; } = ""; public string Mesaj { get; set; } = ""; public string BakiyeOzet { get; set; } = ""; public string Durum { get; set; } = "Gönderildi"; public DateTime? YanitTarihi { get; set; } public string Not { get; set; } = ""; public int MtGonderimId { get; set; } public string MtBelgeNo { get; set; } = ""; }
     public class CariGonderimIstek { public int Id { get; set; } public string CariKodu { get; set; } public string Kanal { get; set; } public string Icerik { get; set; } public string Alici { get; set; } public string AliciAd { get; set; } public string Konu { get; set; } public string Mesaj { get; set; } public string BakiyeOzet { get; set; } public string Durum { get; set; } public string Not { get; set; } }
@@ -130,7 +145,7 @@ namespace WebApplication3.Data
     /// <summary>Şubeye ekstre / mutabakat gönderimi (E-posta ya da WhatsApp): kayıt tutulur, cihazdaki posta / WhatsApp uygulaması mailto: / wa.me bağlantısıyla açılır (SMTP / WhatsApp Business API bağlanınca doğrudan gider).</summary>
     public class SubeGonderim { public int Id { get; set; } public int SubeId { get; set; } public string Kanal { get; set; } = "E-posta"; public string Alici { get; set; } = ""; public DateTime Tarih { get; set; } public string Kullanici { get; set; } = ""; public string Donem { get; set; } = ""; public string Konu { get; set; } = ""; public string Mesaj { get; set; } = ""; public string Bakiye { get; set; } = ""; public string Durum { get; set; } = "Gönderildi"; public string Not { get; set; } = ""; }
     public class SubeGonderimIstek { public int Id { get; set; } public int SubeId { get; set; } public string Kanal { get; set; } public string Alici { get; set; } public string Donem { get; set; } public string Konu { get; set; } public string Mesaj { get; set; } public string Bakiye { get; set; } public string Durum { get; set; } public string Not { get; set; } }
-    public class IbkbDepo { public int TohumSurumu { get; set; } public int SubeTohumSurumu { get; set; } public List<IbkbDosya> Dosyalar { get; set; } = new List<IbkbDosya>(); public List<IhracatTahsilat> Tahsilatlar { get; set; } = new List<IhracatTahsilat>(); public List<IbkbBelge> Belgeler { get; set; } = new List<IbkbBelge>(); public List<IbkbBakiyeKontrol> BakiyeKontrolleri { get; set; } = new List<IbkbBakiyeKontrol>(); public List<SubeCari> Subeler { get; set; } = new List<SubeCari>(); public List<SubeGonderim> SubeGonderimleri { get; set; } = new List<SubeGonderim>(); public List<IbkbGorev> Gorevler { get; set; } = new List<IbkbGorev>(); public List<CariGonderim> CariGonderimleri { get; set; } = new List<CariGonderim>(); }
+    public class IbkbDepo { public int TohumSurumu { get; set; } public int SubeTohumSurumu { get; set; } public List<IbkbDosya> Dosyalar { get; set; } = new List<IbkbDosya>(); public List<IhracatTahsilat> Tahsilatlar { get; set; } = new List<IhracatTahsilat>(); public List<IbkbBelge> Belgeler { get; set; } = new List<IbkbBelge>(); public List<IbkbBakiyeKontrol> BakiyeKontrolleri { get; set; } = new List<IbkbBakiyeKontrol>(); public List<SubeCari> Subeler { get; set; } = new List<SubeCari>(); public List<SubeGonderim> SubeGonderimleri { get; set; } = new List<SubeGonderim>(); public List<IbkbGorev> Gorevler { get; set; } = new List<IbkbGorev>(); public List<CariGonderim> CariGonderimleri { get; set; } = new List<CariGonderim>(); public List<IbkbBakiyeSorumlu> BakiyeSorumlulari { get; set; } = new List<IbkbBakiyeSorumlu>(); }
     public class IbkbTohum { public int Surum { get; set; } public string Kaynak { get; set; } = ""; public List<IbkbDosya> Dosyalar { get; set; } = new List<IbkbDosya>(); }
 
     public static class IbkbOrnek
@@ -142,6 +157,9 @@ namespace WebApplication3.Data
         public static readonly string[] BelgeDurumlari = { "Hazırlandı", "Bankaya Gönderildi", "Banka Onayladı", "İptal" };
         public static readonly string[] TahsilatKaynaklari = { "Banka (Otomatik)", "Elle", "Excel (Bağlanan DAB)" };
         public static readonly string[] BakiyeKontrolDurumlari = { "Uyumlu", "Fark Var", "Açıklama Bekliyor" };
+        /// <summary>Bakiye Onayı › muhasebeye yönlendirmede seçilen uyumsuzluk nedeni (2 Ara 2026; ayrıntı ayrıca elle yazılır). Liste benim önerim — kullanıcı yalnız "seçmeli olsun" dedi.</summary>
+        public static readonly string[] UyumsuzlukNedenleri = { "Tahsilat İşlenmemiş", "Tahsilat Yanlış Cariye İşlenmiş", "Fatura Eksik / Hatalı", "İade / Fiyat Farkı İşlenmemiş", "Kur Farkı", "Avans / Mahsup Eksik", "Banka Masrafı / Komisyon", "Mükerrer Kayıt", "İhracat Dosyası ile Uyuşmuyor", "Diğer" };
+        public static readonly string[] OnayDurumlari = { "Onay Bekliyor", "Bakiye Değişti", "Muhasebede", "Düzeltildi · Onay Bekliyor", "Onaylandı", "Ay Sonu Bekleniyor" };
         /// <summary>İhracat satış temsilcileri (kullanıcı listesi, 11 Kas 2026).</summary>
         public static readonly string[] Temsilciler = { "Aksel Güler", "Berkan Özkan", "Sevgi Kaya", "Vusal Musayev", "Erman Kaval", "Ali Kemal Gündoğan" };   // 20 Kas 2026: yurtdışı satış temsilcileri (unvanlar CariKartOrnek.SatisTemsilciUnvan)
         public static readonly string[] SubeKanallar = { "E-posta", "WhatsApp" };
@@ -205,7 +223,7 @@ namespace WebApplication3.Data
                 }
                 _depo.Dosyalar ??= new List<IbkbDosya>(); foreach (var d in _depo.Dosyalar) d.Dablar ??= new List<IbkbDab>(); _depo.Tahsilatlar ??= new List<IhracatTahsilat>(); _depo.Belgeler ??= new List<IbkbBelge>(); _depo.BakiyeKontrolleri ??= new List<IbkbBakiyeKontrol>();
                 _depo.Subeler ??= new List<SubeCari>(); foreach (var s in _depo.Subeler) { s.Yillar ??= new List<SubeYil>(); s.Kalemler ??= new List<SubeKalem>(); } _depo.SubeGonderimleri ??= new List<SubeGonderim>();
-                _depo.Gorevler ??= new List<IbkbGorev>(); foreach (var g in _depo.Gorevler) g.Gecmis ??= new List<IbkbGorevAdim>(); _depo.CariGonderimleri ??= new List<CariGonderim>();
+                _depo.Gorevler ??= new List<IbkbGorev>(); foreach (var g in _depo.Gorevler) g.Gecmis ??= new List<IbkbGorevAdim>(); _depo.CariGonderimleri ??= new List<CariGonderim>(); _depo.BakiyeSorumlulari ??= new List<IbkbBakiyeSorumlu>();
                 if (_depo.TohumSurumu < TohumSurum) TohumUygula();
                 if (_depo.SubeTohumSurumu < SubeTohumSurum) SubeTohumUygula();
                 // 20 Kas 2026 (kullanıcı temsilci listesi): Özbekistan şubelerinin satış temsilcisi Vusal Musayev — kalıcı kayıtta boşsa / yalnız "Vusal" yazıyorsa bir kez düzeltilir (elle girilmiş başka ada dokunulmaz)
@@ -553,6 +571,249 @@ namespace WebApplication3.Data
             }
             return null;
         }
+        // ---------- BAKİYE ONAYI · AY SONU (2 Ara 2026) ----------
+        // Kullanıcı: "operasyondan sorumlu olan kişi bakiyelere onay verecek veya muhasebeye yönlendirme yapacak; uyumsuzluk sorunu seçmeli olsun, detay manuel yazılabilsin; atama yapılsın" ·
+        // "Cari Ekstre Bakiyesi, Hesap Ekstresi Bakiyesi, Mizan Bakiyesi — bunları X ve R olarak ayrı ayrı görebilelim" · "her ay sonu bu onay yapılsın; hem Tahsilat raporunda hem İhracat Finansal Takibi raporunda olsun".
+        // Onay DÖNEMLİDİR (yyyy-MM): her müşteri carisinin o ayın SON GÜNÜNDEKİ bakiyesi onaylanır ya da nedeniyle muhasebeye yönlendirilir; ay bitmeden onay verilmez. Sekme Tahsilat gövdesindedir
+        // (tahsilat-takip.js › cizOnay) → iki raporda da AYNI sekme ve aynı kayıtlar (İhracat'ta bölge Yurtdışı kilitli). Kayıtlar BakiyeKontrolleri'nde (Islem dolu + Donem), görevler Gorevler'de (Neden dolu + Donem).
+        // Kaynak carinin bölgesinden: Yurtdışı → İhracat, öbürü → Tahsilat (Cari Bakiyeler (Mizan) ve Tahsilat › Bakiye Karşılaştırması'ndaki kontrol sütunları bu kayıtları da görür).
+        // ÜÇ KAYNAK Tahsilat › Muhasebe Uyumu (TahsilatController.Uyum) ile aynı: Cari Ekstre Raporu (cari hareketleri), Hesap Ekstresi Raporu (muhasebe hesabının fiş satırları), Mizan (120.01.xxx alt hesabı; hesabı paylaşan
+        // carilerin toplamı). Tutarlar ₺ (döviz × güncel kur) ve belge dövizinde; X / R = hareketin / fişin işlem tipi (boş = X). Muhasebe hesabı tanımsız caride hesap ekstresi ve mizan yoktur.
+        static readonly System.Globalization.CultureInfo TrK = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
+        static readonly string[] OnayAylar = { "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık" };
+        static string Simge(string pb) => pb == "USD" ? "$" : pb == "EUR" ? "€" : pb == "GBP" ? "£" : pb == "RUB" ? "₽" : pb == "TRY" || pb == "TL" ? "₺" : pb;
+        static string PbKod(string pb) => string.IsNullOrEmpty(pb) || pb == "TL" ? "TRY" : pb;
+        static bool DonemCoz(string donem, out DateTime bas, out DateTime bit)
+        {
+            bas = bit = DateTime.MinValue;
+            if (string.IsNullOrEmpty(donem) || !DateTime.TryParseExact(donem + "-01", "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out bas)) return false;
+            bit = bas.AddMonths(1).AddDays(-1); return true;
+        }
+        /// <summary>Onayı beklenen dönem: en son BİTEN ay.</summary>
+        public static string SonBitenDonem() => new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1).AddMonths(-1).ToString("yyyy-MM");
+        static string DonemAd(string donem) => DonemCoz(donem, out var b, out _) ? OnayAylar[b.Month - 1] + " " + b.Year : (donem ?? "");
+
+        /// <summary>Müşteri carisi + cari ekstre satırları + muhasebe hesabının fiş satırları (bütün tarihler; dönem sonuna göre süzülür).</summary>
+        class OnayCari { public MtCari C; public CariKart K; public List<EkSatir> Cari = new List<EkSatir>(), Hesap = new List<EkSatir>(); public bool Tanimsiz; public string HesapKodu = ""; }
+        static List<OnayCari> OnayCariler()
+        {
+            var l = new List<OnayCari>();
+            foreach (var c in MutabakatOrnek.Cariler)
+            {
+                var k = c.Kart; if (k == null || k.KartTipi != "Müşteri") continue;
+                lock (MutabakatOrnek.Kilit)
+                {
+                    var bas = c.Hareketler.Count == 0 ? DateTime.Today : c.Hareketler.Min(h => h.Tarih); var cari = EkstreKarsilastirmaOrnek.CariSatirlari(c, bas, DateTime.Today.AddYears(5));
+                    bool tanimsiz = EkstreKarsilastirmaOrnek.HesapTanimsiz(c.CariKodu);
+                    l.Add(new OnayCari { C = c, K = k, Cari = cari, Hesap = tanimsiz ? new List<EkSatir>() : EkstreKarsilastirmaOrnek.HesapSatirlari(c, cari), Tanimsiz = tanimsiz, HesapKodu = tanimsiz ? "" : EkstreKarsilastirmaOrnek.HesapKodu(k) });
+                }
+            }
+            return l;
+        }
+        /// <summary>Satırların ₺ toplamı (X / R ayrı) ve belge dövizi kırılımı (döviz → X, R; ₺ sonda).</summary>
+        static (decimal x, decimal r, List<(string pb, decimal x, decimal r)> dv) Topla(IEnumerable<EkSatir> l)
+        {
+            decimal x = 0, r = 0; var d = new Dictionary<string, (decimal x, decimal r)>();
+            foreach (var s in l)
+            {
+                decimal v = s.Borc - s.Alacak, vd = s.BorcD - s.AlacakD; bool rMi = s.IslemTipi == "R"; string pb = PbKod(s.Pb);
+                if (rMi) r += v; else x += v;
+                d.TryGetValue(pb, out var e); d[pb] = rMi ? (e.x, e.r + vd) : (e.x + vd, e.r);
+            }
+            var dv = d.Where(p => Math.Abs(p.Value.x) > 0.005m || Math.Abs(p.Value.r) > 0.005m).OrderBy(p => p.Key == "TRY").ThenBy(p => p.Key, StringComparer.Ordinal).Select(p => (pb: p.Key, x: Math.Round(p.Value.x, 2), r: Math.Round(p.Value.r, 2))).ToList();
+            return (Math.Round(x, 2), Math.Round(r, 2), dv);
+        }
+        static object KaynakDto((decimal x, decimal r, List<(string pb, decimal x, decimal r)> dv) v) => new { v.x, v.r, t = Math.Round(v.x + v.r, 2), dv = v.dv.Select(d => new { d.pb, d.x, d.r, t = Math.Round(d.x + d.r, 2) }).ToList() };
+        /// <summary>Onayın hangi bakiyeye verildiği: dönem sonundaki döviz bakiyeleri (kurdan bağımsız). Sonradan geriye dönük kayıt girilirse imza değişir → "Bakiye Değişti".</summary>
+        static string Imza(List<(string pb, decimal x, decimal r)> dv) => string.Join("|", dv.Select(d => d.pb + ":" + (d.x + d.r).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)));
+        static string DovizMetin(List<(string pb, decimal x, decimal r)> dv) => dv.Count == 0 ? "0,00 ₺" : string.Join(" · ", dv.Select(d => (d.x + d.r).ToString("N2", TrK) + " " + Simge(d.pb)));
+        /// <summary>Dönemde onaya giren cari: dönem sonuna kadar hareketi olan ve (dönem sonunda bakiyesi sıfır olmayan ya da o ay içinde hareket gören).</summary>
+        static bool Kapsamda(OnayCari oc, DateTime bas, DateTime bit, List<(string pb, decimal x, decimal r)> dv) => oc.Cari.Any(s => s.Tarih.Date <= bit) && (dv.Count > 0 || oc.Cari.Any(s => s.Tarih.Date >= bas && s.Tarih.Date <= bit));
+        /// <summary>Cari ekstre toplamı ile hesap ekstresi / mizan arasındaki ₺ farkı (kayıtta ve görevde yazılı kalır).</summary>
+        static string KaynakFark(OnayCari oc, List<OnayCari> hepsi, DateTime bit, decimal cariT)
+        {
+            if (oc.Tanimsiz) return "muhasebe hesabı tanımsız";
+            var he = Topla(oc.Hesap.Where(s => s.Tarih.Date <= bit)); var mz = Topla(hepsi.Where(x => !x.Tanimsiz && x.HesapKodu == oc.HesapKodu).SelectMany(x => x.Hesap).Where(s => s.Tarih.Date <= bit));
+            decimal fh = Math.Round(he.x + he.r - cariT, 2), fm = Math.Round(mz.x + mz.r - cariT, 2); var l = new List<string>();
+            if (Math.Abs(fh) > 0.5m) l.Add("Hesap Ekstresi " + (fh > 0 ? "+" : "") + fh.ToString("N2", TrK) + " ₺"); if (Math.Abs(fm) > 0.5m) l.Add("Mizan " + (fm > 0 ? "+" : "") + fm.ToString("N2", TrK) + " ₺");
+            return l.Count == 0 ? "yok" : string.Join(" · ", l);
+        }
+        /// <summary>Carinin o dönemdeki onay durumu (Kilit içinde): açık görev → Muhasebede / Düzeltildi · Onay Bekliyor; son kayıt onaysa ve dönem sonu bakiyesi değişmemişse Onaylandı; değişmişse Bakiye Değişti; yoksa Onay Bekliyor.</summary>
+        static string OnayDurumu(string kod, string donem, string imza, out IbkbGorev acikGorev, out IbkbBakiyeKontrol son)
+        {
+            acikGorev = _depo.Gorevler.Where(g => g.CariKodu == kod && !string.IsNullOrEmpty(g.Neden) && g.Donem == donem && GorevAcik(g)).OrderByDescending(g => g.Tarih).FirstOrDefault();
+            son = _depo.BakiyeKontrolleri.Where(x => x.CariKodu == kod && !string.IsNullOrEmpty(x.Islem) && x.Donem == donem).OrderByDescending(x => x.Tarih).ThenByDescending(x => x.Id).FirstOrDefault();
+            if (acikGorev != null) return acikGorev.Durum == "Düzeltildi" ? "Düzeltildi · Onay Bekliyor" : "Muhasebede";
+            if (son == null || son.Islem != "Onay") return "Onay Bekliyor";
+            return son.BakiyeImza != imza ? "Bakiye Değişti" : "Onaylandı";
+        }
+        static bool Yonetici(string kullanici) => OrnekVeri.Kullanicilar.Any(k => string.Equals(k.Kod, kullanici, StringComparison.OrdinalIgnoreCase) && k.Yetki == "A");
+        static IbkbBakiyeSorumlu SorumluBul(string kod) => _depo.BakiyeSorumlulari.FirstOrDefault(x => x.CariKodu == kod);
+        static bool SorumluMu(IbkbBakiyeSorumlu s, string kullanici) => s != null && s.Sorumlu != "" && ((!string.IsNullOrEmpty(s.SorumluKod) && string.Equals(s.SorumluKod, kullanici, StringComparison.OrdinalIgnoreCase)) || string.Equals(s.Sorumlu, Kim(kullanici), StringComparison.OrdinalIgnoreCase));
+        /// <summary>Carinin operasyon sorumlusu atanmışsa bakiye işlemini yalnız o kişi ya da yönetici yapar; atanmamışsa herkes yapabilir.</summary>
+        static bool OnayYetkili(string kod, string kullanici) { var s = SorumluBul(kod); return s == null || s.Sorumlu == "" || Yonetici(kullanici) || SorumluMu(s, kullanici); }
+        /// <summary>Operasyon sorumlusu ataması (tek ya da toplu). Sorumlusu olan cariyi yalnız o kişi ya da yönetici devredebilir; Sorumlu boş = atama kaldırılır.</summary>
+        public static string BakiyeSorumluKaydet(IbkbBakiyeSorumluIstek d, string kullanici, out int adet, out List<string> atlanan)
+        {
+            adet = 0; atlanan = new List<string>(); if (d == null || d.Kodlar == null || d.Kodlar.Count == 0) return "Cari seçilmedi."; Yukle();
+            string ad = Temiz(d.Sorumlu);
+            lock (Kilit)
+            {
+                foreach (var kod in d.Kodlar.Select(Temiz).Where(x => x != "").Distinct())
+                {
+                    var c = MutabakatOrnek.Bul(kod); if (c == null) { atlanan.Add($"{kod}: cari bulunamadı"); continue; }
+                    if (!OnayYetkili(kod, kullanici)) { atlanan.Add($"{c.Kart?.KisaAd ?? kod}: sorumlusu {SorumluBul(kod)?.Sorumlu}"); continue; }
+                    _depo.BakiyeSorumlulari.RemoveAll(x => x.CariKodu == kod);
+                    if (ad != "") _depo.BakiyeSorumlulari.Add(new IbkbBakiyeSorumlu { CariKodu = kod, Sorumlu = ad, SorumluKod = Temiz(d.SorumluKod), Tarih = DateTime.Now, Atayan = Kim(kullanici) });
+                    adet++;
+                }
+                if (adet > 0) Yaz();
+            }
+            return adet == 0 ? "Atama yapılamadı: " + string.Join("; ", atlanan) : null;
+        }
+        /// <summary>
+        /// Ay sonu bakiye onayı / muhasebeye yönlendirme (tek ya da toplu; Donem zorunlu ve bitmiş bir ay). onay: görev "Düzeltildi" ise görev de kapanır; muhasebede bekleyen (düzeltilmemiş) görevi olan cari onaylanamaz.
+        /// yonlendir: seçmeli neden + elle detay + atanan → kayıt "Fark Var" + muhasebeciye görev; görev "Düzeltildi" durumundaysa aynı görev iade edilir. Yetkisi olmayan / uygun olmayan cariler atlanır ve nedeni döner.
+        /// </summary>
+        public static string BakiyeOnayKaydet(IbkbBakiyeOnayIstek d, string kullanici, out int yapilan, out List<string> atlanan, out IbkbGorev sonGorev)
+        {
+            yapilan = 0; atlanan = new List<string>(); sonGorev = null; if (d == null || d.Kodlar == null || d.Kodlar.Count == 0) return "Cari seçilmedi."; Yukle();
+            string islem = Temiz(d.Islem).ToLowerInvariant(), neden = Temiz(d.Neden), detay = Temiz(d.Detay), donem = Temiz(d.Donem); var simdi = DateTime.Now;
+            if (islem != "onay" && islem != "yonlendir") return "Geçersiz işlem.";
+            if (!DonemCoz(donem, out var bas, out var bit)) return "Dönem seçilmeli.";
+            if (bit >= DateTime.Today) return $"{DonemAd(donem)} henüz bitmedi; ay sonu onayı {bit.AddDays(1):dd.MM.yyyy} tarihinden itibaren verilir.";
+            if (islem == "yonlendir")
+            {
+                if (!UyumsuzlukNedenleri.Contains(neden)) return "Uyumsuzluk nedeni seçilmeli.";
+                if (neden == "Diğer" && detay == "") return "\"Diğer\" seçildiğinde ayrıntı yazılmalı.";
+            }
+            var cariler = OnayCariler();
+            lock (Kilit)
+            {
+                foreach (var kod in d.Kodlar.Select(Temiz).Where(x => x != "").Distinct())
+                {
+                    var oc = cariler.FirstOrDefault(x => x.C.CariKodu == kod); if (oc == null) { atlanan.Add($"{kod}: cari bulunamadı"); continue; }
+                    string ad = oc.K.KisaAd ?? kod, kaynak = oc.K.Bolge == "Yurtdışı" ? "İhracat" : "Tahsilat";
+                    if (!OnayYetkili(kod, kullanici)) { atlanan.Add($"{ad}: operasyon sorumlusu {SorumluBul(kod)?.Sorumlu}"); continue; }
+                    var ce = Topla(oc.Cari.Where(s => s.Tarih.Date <= bit)); decimal cariT = ce.x + ce.r;
+                    string imza = Imza(ce.dv), ozet = DovizMetin(ce.dv) + (ce.dv.Any(v => v.pb != "TRY") ? " (" + cariT.ToString("N2", TrK) + " ₺)" : ""), fark = KaynakFark(oc, cariler, bit, cariT);
+                    OnayDurumu(kod, donem, imza, out var acik, out _);
+                    int kid = _depo.BakiyeKontrolleri.Select(x => x.Id).DefaultIfEmpty(0).Max() + 1;
+                    if (islem == "onay")
+                    {
+                        if (acik != null && acik.Durum != "Düzeltildi") { atlanan.Add($"{ad}: muhasebede açık görev var (#{acik.Id} · {acik.Atanan})"); continue; }
+                        if (acik != null)
+                        {   // muhasebe düzeltti → operasyon onayıyla görev de kapanır
+                            var h = GorevIslem(new IbkbGorevIstek { Id = acik.Id, Islem = "onayla", Not = detay }, kullanici, null, out _, true); if (h != null) { atlanan.Add($"{ad}: {h}"); continue; }
+                        }
+                        _depo.BakiyeKontrolleri.Add(new IbkbBakiyeKontrol { Id = kid, CariKodu = kod, Tarih = simdi, Kullanici = kullanici ?? "", Durum = "Uyumlu", Islem = "Onay", Donem = donem, Not = detay, BakiyeOzet = ozet, FarkOzet = fark, BakiyeImza = imza, GorevId = acik?.Id ?? 0, Kaynak = kaynak });
+                        yapilan++; continue;
+                    }
+                    if (acik != null && acik.Durum != "Düzeltildi") { atlanan.Add($"{ad}: zaten muhasebede (#{acik.Id} · {acik.Atanan})"); continue; }
+                    if (acik == null && Temiz(d.Atanan) == "") { atlanan.Add($"{ad}: muhasebede görevi alacak kişi seçilmedi"); continue; }
+                    var kayit = new IbkbBakiyeKontrol { Id = kid, CariKodu = kod, Tarih = simdi, Kullanici = kullanici ?? "", Durum = "Fark Var", Islem = acik != null ? "Muhasebeye İade" : "Muhasebeye Yönlendirme", Donem = donem, Neden = neden, Not = detay, BakiyeOzet = ozet, FarkOzet = fark, BakiyeImza = imza, Kaynak = kaynak };
+                    IbkbGorev gv; string hata;
+                    if (acik != null)
+                    {   // düzeltme yeterli bulunmadı → aynı görev muhasebeye geri döner
+                        hata = GorevIslem(new IbkbGorevIstek { Id = acik.Id, Islem = "iade", Not = neden + (detay == "" ? "" : " — " + detay) }, kullanici, null, out gv, true); if (hata == null) gv.Neden = neden;
+                    }
+                    else
+                    {
+                        hata = GorevIslem(new IbkbGorevIstek { Islem = "ata", CariKodu = kod, Kaynak = kaynak, Neden = neden, Donem = donem, Konu = $"{kod} {ad} · {DonemAd(donem)} ay sonu bakiye uyumsuzluğu · {neden}", Aciklama = detay == "" ? neden : neden + " — " + detay, Atanan = d.Atanan, AtananKod = d.AtananKod, AtananEposta = d.AtananEposta, Termin = d.Termin, Oncelik = d.Oncelik, Not = "Bakiye Onayı'ndan muhasebeye yönlendirildi" }, kullanici, kayit, out gv, true);
+                    }
+                    if (hata != null) { atlanan.Add($"{ad}: {hata}"); continue; }
+                    kayit.GorevId = gv.Id; kayit.Atanan = gv.Atanan; _depo.BakiyeKontrolleri.Add(kayit); sonGorev = gv; yapilan++;
+                }
+                if (yapilan > 0) Yaz();
+            }
+            return yapilan == 0 ? "İşlem yapılamadı" + (atlanan.Count > 0 ? ": " + string.Join("; ", atlanan) : ".") : null;
+        }
+        /// <summary>
+        /// Bakiye Onayı sekmesinin veri paketi (iki raporda ortak): seçili dönemin sonundaki üç kaynak bakiyesi (X / R; ₺ ve belge dövizi), onay durumu, operasyon sorumlusu, açık görev, kayıt geçmişi;
+        /// dönem şeridi (son altı biten ay + içinde bulunulan ay; ay bitmeden onay verilmez → "Ay Sonu Bekleniyor"). Yurtdışı carilerde ayrıca ihracat dosyası açık kalanı (bugünkü).
+        /// </summary>
+        public static object BakiyeOnayPaket(string donem, string kullanici)
+        {
+            Yukle(); donem = Temiz(donem); string sonDonem = SonBitenDonem(); if (!DonemCoz(donem, out var bas, out var bit)) { donem = sonDonem; DonemCoz(donem, out bas, out bit); }
+            var bugun = DateTime.Today; bool acik = bit >= bugun; var sinir = acik ? bugun : bit; var cariler = OnayCariler();
+            lock (Kilit)
+            {
+                // dönem şeridi + her carinin son aylardaki durumu (geçmiş penceresi)
+                var aylar = Enumerable.Range(-6, 7).Select(i => new DateTime(bugun.Year, bugun.Month, 1).AddMonths(i)).ToList(); var cariAy = new Dictionary<string, List<object>>();
+                var donemler = aylar.Select(a =>
+                {
+                    string ym = a.ToString("yyyy-MM"); var aBit = a.AddMonths(1).AddDays(-1); bool aAcik = aBit >= bugun; var aSinir = aAcik ? bugun : aBit; int toplam = 0, onayli = 0, muhasebede = 0, duzeltildi = 0;
+                    foreach (var oc in cariler)
+                    {
+                        var ce = Topla(oc.Cari.Where(s => s.Tarih.Date <= aSinir)); if (!Kapsamda(oc, a, aSinir, ce.dv)) continue; toplam++;
+                        string dr = aAcik ? "Ay Sonu Bekleniyor" : OnayDurumu(oc.C.CariKodu, ym, Imza(ce.dv), out _, out _);
+                        if (dr == "Onaylandı") onayli++; else if (dr == "Muhasebede") muhasebede++; else if (dr == "Düzeltildi · Onay Bekliyor") duzeltildi++;
+                        if (!cariAy.TryGetValue(oc.C.CariKodu, out var l)) cariAy[oc.C.CariKodu] = l = new List<object>(); l.Add(new { ym, ad = OnayAylar[a.Month - 1] + " " + a.Year, durum = dr });
+                    }
+                    return (object)new { ym, ad = OnayAylar[a.Month - 1] + " " + a.Year, kisa = OnayAylar[a.Month - 1].Substring(0, 3) + " " + a.Year, acik = aAcik, toplam, onayli, muhasebede, duzeltildi, bekleyen = aAcik ? 0 : toplam - onayli - muhasebede - duzeltildi };
+                }).ToList();
+                var hesapGrup = cariler.Where(x => !x.Tanimsiz).GroupBy(x => x.HesapKodu).ToDictionary(g => g.Key, g => g.ToList());
+                var satirlar = new List<object>();
+                foreach (var oc in cariler)
+                {
+                    var ce = Topla(oc.Cari.Where(s => s.Tarih.Date <= sinir)); if (!Kapsamda(oc, bas, sinir, ce.dv)) continue;
+                    string kod = oc.C.CariKodu; var k = oc.K; string durum = OnayDurumu(kod, donem, Imza(ce.dv), out var gorev, out var sonK); if (acik) durum = "Ay Sonu Bekleniyor";
+                    var grup = oc.Tanimsiz ? null : hesapGrup[oc.HesapKodu]; var sor = SorumluBul(kod);
+                    var kayitlar = _depo.BakiyeKontrolleri.Where(x => x.CariKodu == kod && !string.IsNullOrEmpty(x.Islem)).OrderByDescending(x => x.Tarih).ThenByDescending(x => x.Id).ToList();
+                    var sonOnay = kayitlar.FirstOrDefault(x => x.Donem == donem && x.Islem == "Onay"); var sonYon = kayitlar.FirstOrDefault(x => x.Donem == donem && !string.IsNullOrEmpty(x.Neden));
+                    // yurtdışı: ihracat dosyalarının açık kalanı (gerçek bedel; bugünkü durum) — cari kodu ya da müşteri adı eşleşmesi
+                    List<object> dosyaKalan = null; int dosyaSayisi = 0;
+                    if (k.Bolge == "Yurtdışı")
+                    {
+                        bool AdAyni(string a) => !string.IsNullOrWhiteSpace(a) && ((!string.IsNullOrEmpty(k.KisaAd) && string.Equals(a.Trim(), k.KisaAd.Trim(), StringComparison.OrdinalIgnoreCase)) || (!string.IsNullOrEmpty(k.ResmiUnvan) && string.Equals(a.Trim(), k.ResmiUnvan.Trim(), StringComparison.OrdinalIgnoreCase)));
+                        var dosyalar = _depo.Dosyalar.Where(x => x.DabDurumu != "İptal" && (x.MusteriKodu == kod || AdAyni(x.Musteri))).ToList(); dosyaSayisi = dosyalar.Count;
+                        dosyaKalan = dosyalar.Where(x => KalanGercek(x) > 0.005m).GroupBy(x => string.IsNullOrEmpty(x.Doviz) ? "?" : x.Doviz).Select(g => (object)new { pb = g.Key, kalan = R2(g.Sum(KalanGercek)) }).ToList();
+                    }
+                    int? terminGun = gorev?.Termin == null ? (int?)null : (gorev.Termin.Value.Date - bugun).Days;
+                    satirlar.Add(new
+                    {
+                        kod, ad = k.KisaAd ?? kod, unvan = k.ResmiUnvan ?? "", ulke = k.Ulke ?? "", sirket = k.Sirket ?? "", bolge = k.Bolge ?? "", jeton = EkstreJeton(kod),
+                        durum, sorumlu = sor?.Sorumlu ?? "", sorumluKod = sor?.SorumluKod ?? "", hesapKodu = oc.HesapKodu, tanimsiz = oc.Tanimsiz,
+                        cariEkstre = KaynakDto(ce), hesapEkstre = oc.Tanimsiz ? null : KaynakDto(Topla(oc.Hesap.Where(s => s.Tarih.Date <= sinir))),
+                        mizan = grup == null ? null : KaynakDto(Topla(grup.SelectMany(x => x.Hesap).Where(s => s.Tarih.Date <= sinir))), mizanPaylasim = grup != null && grup.Count > 1 ? string.Join(" · ", grup.Select(x => x.K.KisaAd ?? x.C.CariKodu)) : "",
+                        dosyaKalan, dosyaSayisi,
+                        sonOnay = sonOnay == null ? null : new { tarih = sonOnay.Tarih.ToString("yyyy-MM-dd HH:mm"), kisi = Kim(sonOnay.Kullanici), not = sonOnay.Not },
+                        uyumsuzluk = sonYon == null || durum == "Onaylandı" ? null : new { neden = sonYon.Neden, detay = sonYon.Not, tarih = sonYon.Tarih.ToString("yyyy-MM-dd HH:mm"), kisi = Kim(sonYon.Kullanici), atanan = sonYon.Atanan, gorevId = sonYon.GorevId },
+                        gorev = gorev == null ? null : new { id = gorev.Id, durum = gorev.Durum, atanan = gorev.Atanan, atananKod = gorev.AtananKod, atananEposta = gorev.AtananEposta, atayan = gorev.Atayan, tarih = gorev.Tarih.ToString("yyyy-MM-dd HH:mm"), termin = D(gorev.Termin), terminGun, gecikti = terminGun.HasValue && terminGun < 0, oncelik = gorev.Oncelik, neden = gorev.Neden, aciklama = gorev.Aciklama, duzelten = gorev.Duzelten, duzeltmeNotu = gorev.DuzeltmeNotu, duzeltme = gorev.DuzeltmeTarihi?.ToString("yyyy-MM-dd HH:mm"), iade = gorev.IadeSayisi },
+                        gecmis = kayitlar.Take(40).Select(x => new { donem = x.Donem, donemAd = DonemAd(x.Donem), tarih = x.Tarih.ToString("yyyy-MM-dd HH:mm"), kisi = Kim(x.Kullanici), islem = x.Islem, neden = x.Neden, detay = x.Not, bakiyeOzet = x.BakiyeOzet, farkOzet = x.FarkOzet, gorevId = x.GorevId, atanan = x.Atanan }).ToList()
+                    });
+                }
+                return new
+                {
+                    success = true, donem, donemAd = DonemAd(donem), bas = bas.ToString("yyyy-MM-dd"), bit = bit.ToString("yyyy-MM-dd"), sinir = sinir.ToString("yyyy-MM-dd"), acik, sonDonem, donemler, satirlar,
+                    cariAylar = cariAy,   // cari kodu → son yedi ayın durumu: dönem şeridindeki sayılar ekrandaki süzgece göre buradan sayılır (İhracat'ta yalnız yurtdışı), geçmiş penceresinde ay şeridi
+                    nedenler = UyumsuzlukNedenleri, kisiler = GorevKisiler(), oncelikler = GorevOncelikleri, yonetici = Yonetici(kullanici), ben = kullanici ?? "", benAd = Kim(kullanici)
+                };
+            }
+        }
+        /// <summary>Bildirim zili: en son biten ayda kullanıcının işlem yapması beklenen cari sayısı (sorumlusu olduğu cariler; yöneticide ayrıca sorumlusu atanmamış olanlar). Muhasebede bekleyenler sayılmaz.</summary>
+        public static (int adet, string donemAd) OnayBekleyenOzet(string kullanici)
+        {
+            Yukle(); string donem = SonBitenDonem(); DonemCoz(donem, out var bas, out var bit); var cariler = OnayCariler(); int n = 0; bool yon = Yonetici(kullanici);
+            lock (Kilit)
+            {
+                foreach (var oc in cariler)
+                {
+                    var sor = SorumluBul(oc.C.CariKodu); bool atanmamis = sor == null || sor.Sorumlu == ""; if (!SorumluMu(sor, kullanici) && !(yon && atanmamis)) continue;
+                    var ce = Topla(oc.Cari.Where(s => s.Tarih.Date <= bit)); if (!Kapsamda(oc, bas, bit, ce.dv)) continue;
+                    string d = OnayDurumu(oc.C.CariKodu, donem, Imza(ce.dv), out _, out _); if (d != "Onaylandı" && d != "Muhasebede") n++;
+                }
+            }
+            return (n, DonemAd(donem));
+        }
+        /// <summary>Bakiye Onayı görevi "Düzeltildi" olunca yönlendiren kişiye (operasyon sorumlusu) portal mesajı düşer: onayı bekleniyor.</summary>
+        static void OnayBildir(IbkbGorev g, string kullanici)
+        {
+            if (string.IsNullOrEmpty(g.Neden)) return;
+            string alici = OrnekVeri.Kullanicilar.FirstOrDefault(k => string.Equals(k.Ad, g.Atayan, StringComparison.OrdinalIgnoreCase)).Kod; if (string.IsNullOrEmpty(alici)) return;
+            try { lock (OrnekVeri.Mesajlar) OrnekVeri.Mesajlar.Add(new OrnekVeri.Mesaj { Id = OrnekVeri.SonMesajId() + 1, Gonderen = string.IsNullOrEmpty(kullanici) ? "it02" : kullanici, Alici = alici, Tarih = DateTime.Now, Metin = $"[Düzeltildi · onayınız bekleniyor] {g.Konu}\n{g.Duzelten}: {(g.DuzeltmeNotu == "" ? "—" : g.DuzeltmeNotu)}\nBakiye Onayı: {GorevLink(g)}" }); }
+            catch (Exception ex) { Console.WriteLine("[İBKB] onay mesajı yazılamadı: " + ex.Message); }
+        }
         // ---------- cari bakiye düzeltme görevleri (12 Kas 2026)
         static string Kim(string kod) => string.IsNullOrEmpty(kod) ? "" : OrnekVeri.KullaniciAdi(kod);
         static string KaynakSec(string k) => Temiz(k) == "Tahsilat" ? "Tahsilat" : "İhracat";
@@ -567,15 +828,16 @@ namespace WebApplication3.Data
         /// <summary>Banka tahsilatları (bankadan gelen döviz girişi) — Tahsilat raporu › Aylık Tahsilatlar "Yurtdışı · İhracat Banka Girişi" satırı için (19 Kas 2026, iki rapor senkron).</summary>
         public static List<(IhracatTahsilat T, string DosyaNo, string BelgeNo)> TahsilatListesi() { Yukle(); lock (Kilit) return _depo.Tahsilatlar.Select(t => (t, _depo.Dosyalar.FirstOrDefault(x => x.Id == t.DosyaId)?.DosyaNo ?? "", _depo.Belgeler.FirstOrDefault(b => b.Id == t.IbkbBelgeId)?.No ?? "")).ToList(); }
         public static List<object> GorevKisilerListe() => GorevKisiler();
-        static string GorevLink(IbkbGorev g) => KaynakSec(g.Kaynak) == "Tahsilat" ? $"/Rapor117?sekme=cari&gorev={g.Id}" : $"/IhracatFinans?sekme=ibBakiye&gorev={g.Id}";   /* 20 Kas 2026: Cari Bakiyeler (Mizan) tek raporda */
-        static string GorevEkranAd(IbkbGorev g) => KaynakSec(g.Kaynak) == "Tahsilat" ? "Tahsilat Raporu · Bakiye Karşılaştırması" : "İhracat Finansal Takibi · Cari Bakiyeler (Mizan)";
+        static string GorevLink(IbkbGorev g) => KaynakSec(g.Kaynak) == "Tahsilat" ? (string.IsNullOrEmpty(g.Neden) ? $"/Rapor117?sekme=cari&gorev={g.Id}" : $"/Rapor117?sekme=onay&onayDonem={g.Donem}&onayGorev={g.Id}") : (string.IsNullOrEmpty(g.Neden) ? $"/IhracatFinans?sekme=ibBakiye&gorev={g.Id}" : $"/IhracatFinans?sekme=onay&onayDonem={g.Donem}&onayGorev={g.Id}");   /* 20 Kas 2026: Cari Bakiyeler (Mizan) tek raporda · 2 Ara 2026: Bakiye Onayı görevleri kendi sekmesinde */
+        static string GorevEkranAd(IbkbGorev g) => KaynakSec(g.Kaynak) == "Tahsilat" ? GorevEkranAdT(g) : string.IsNullOrEmpty(g.Neden) ? "İhracat Finansal Takibi · Cari Bakiyeler (Mizan)" : "İhracat Finansal Takibi · Bakiye Onayı";
+        static string GorevEkranAdT(IbkbGorev g) => string.IsNullOrEmpty(g.Neden) ? "Tahsilat Raporu · Bakiye Karşılaştırması" : "Tahsilat Raporu · Bakiye Onayı";
         public static string GorevKaydet(IbkbGorevIstek d, string kullanici, out IbkbGorev kayit)
         {
             kayit = null; if (d == null) return "Veri yok."; Yukle();
             lock (Kilit) { var h = GorevIslem(d, kullanici, null, out kayit); if (h == null) Yaz(); return h; }
         }
         /// <summary>Görev akışı (Kilit içinde çağrılır): ata → Atandı; duzeltildi (atanan) → Düzeltildi; onayla (muhasebeci, kendi düzeltmesini onaylayamaz) → Onaylandı; iade → İade Edildi (yeniden düzeltilir); guncelle → yeniden atama / termin; iptal.</summary>
-        static string GorevIslem(IbkbGorevIstek d, string kullanici, IbkbBakiyeKontrol kontrol, out IbkbGorev g)
+        static string GorevIslem(IbkbGorevIstek d, string kullanici, IbkbBakiyeKontrol kontrol, out IbkbGorev g, bool onaydan = false)
         {
             g = null; string islem = Temiz(d.Islem).ToLowerInvariant(), kim = Kim(kullanici), not = Temiz(d.Not); var simdi = DateTime.Now;
             if (islem == "ata" || d.Id == 0)
@@ -588,7 +850,7 @@ namespace WebApplication3.Data
                 {
                     Id = _depo.Gorevler.Select(x => x.Id).DefaultIfEmpty(0).Max() + 1, CariKodu = kod, CariAd = k?.KisaAd ?? kod, Sirket = k?.Sirket ?? "", Konu = Temiz(d.Konu) == "" ? $"{kod} {k?.KisaAd} · cari bakiye düzeltme" : Temiz(d.Konu), Aciklama = Temiz(d.Aciklama),
                     BakiyeOzet = ozet, FarkOzet = fark, Atanan = Temiz(d.Atanan), AtananKod = Temiz(d.AtananKod), AtananEposta = Temiz(d.AtananEposta), Atayan = kim, Tarih = simdi, Termin = Tarih(d.Termin), Oncelik = Sec(d.Oncelik, GorevOncelikleri, "Normal"), Durum = "Atandı",
-                    KontrolId = kontrol?.Id ?? 0, GonderimId = d.GonderimId, Kaynak = KaynakSec(d.Kaynak ?? kontrol?.Kaynak)
+                    KontrolId = kontrol?.Id ?? 0, GonderimId = d.GonderimId, Kaynak = KaynakSec(d.Kaynak ?? kontrol?.Kaynak), Neden = Temiz(d.Neden), Donem = Temiz(d.Donem)
                 };
                 g.Gecmis.Add(new IbkbGorevAdim { Tarih = simdi, Kullanici = kim, Islem = "Atandı → " + g.Atanan, Not = not });
                 g.Bildirim = GorevBildir(g, kullanici, "Yeni görev"); _depo.Gorevler.Add(g); return null;
@@ -598,12 +860,14 @@ namespace WebApplication3.Data
             {
                 case "duzeltildi":
                     if (g.Durum != "Atandı" && g.Durum != "İade Edildi") return $"Görev {g.Durum} durumunda; düzeltildi işaretlenemez.";
-                    g.Durum = "Düzeltildi"; g.DuzeltmeTarihi = simdi; g.Duzelten = kim; g.DuzeltmeNotu = not; g.Gecmis.Add(new IbkbGorevAdim { Tarih = simdi, Kullanici = kim, Islem = "Düzeltildi · onay bekliyor", Not = not }); return null;
+                    g.Durum = "Düzeltildi"; g.DuzeltmeTarihi = simdi; g.Duzelten = kim; g.DuzeltmeNotu = not; g.Gecmis.Add(new IbkbGorevAdim { Tarih = simdi, Kullanici = kim, Islem = "Düzeltildi · onay bekliyor", Not = not }); OnayBildir(g, kullanici); return null;
                 case "onayla":
+                    if (!string.IsNullOrEmpty(g.Neden) && !onaydan) return "Bu görevin onayı Bakiye Onayı sekmesinden verilir (operasyon sorumlusu bakiyeyi onaylayınca görev kapanır).";
                     if (g.Durum != "Düzeltildi") return "Önce atanan kişi düzeltmeyi işaretlemeli (Düzeltildi).";
                     if (!string.IsNullOrEmpty(g.AtananKod) && string.Equals(g.AtananKod, kullanici, StringComparison.OrdinalIgnoreCase)) return "Kendi düzeltmenizi onaylayamazsınız; muhasebe onayı başka kullanıcıdan gelmeli.";
-                    g.Durum = "Onaylandı"; g.OnayTarihi = simdi; g.Onaylayan = kim; g.OnayNotu = not; g.Gecmis.Add(new IbkbGorevAdim { Tarih = simdi, Kullanici = kim, Islem = "Onaylandı (muhasebe)", Not = not }); return null;
+                    g.Durum = "Onaylandı"; g.OnayTarihi = simdi; g.Onaylayan = kim; g.OnayNotu = not; g.Gecmis.Add(new IbkbGorevAdim { Tarih = simdi, Kullanici = kim, Islem = string.IsNullOrEmpty(g.Neden) ? "Onaylandı (muhasebe)" : "Onaylandı (operasyon)", Not = not }); return null;
                 case "iade":
+                    if (!string.IsNullOrEmpty(g.Neden) && !onaydan) return "Bu görev Bakiye Onayı sekmesinden iade edilir (operasyon sorumlusu nedenini yazar).";
                     if (g.Durum != "Düzeltildi") return "Yalnız Düzeltildi durumundaki görev iade edilir."; if (not == "") return "İade nedeni zorunludur.";
                     g.Durum = "İade Edildi"; g.IadeSayisi++; g.OnayNotu = not; g.Gecmis.Add(new IbkbGorevAdim { Tarih = simdi, Kullanici = kim, Islem = $"İade edildi ({g.IadeSayisi}.)", Not = not }); g.Bildirim = GorevBildir(g, kullanici, "Görev iade edildi"); return null;
                 case "iptal":
@@ -638,7 +902,7 @@ namespace WebApplication3.Data
         {
             string konu = $"[Görev] {g.Konu} · termin {(g.Termin.HasValue ? g.Termin.Value.ToString("dd.MM.yyyy") : "—")}";
             bool th = KaynakSec(g.Kaynak) == "Tahsilat";
-            string govde = $"Sayın {g.Atanan},\n\n{g.CariKodu} {g.CariAd}{(g.Sirket != "" ? " (" + g.Sirket + ")" : "")} carisinde bakiye düzeltme görevi size atandı.\n\n{(th ? "Cari hesap bakiyesi" : "Mizan bakiyesi")}: {g.BakiyeOzet}\n{(th ? "Muhasebe uyumu farkı (beş kaynak)" : "İBKB dosyalarıyla fark")}: {g.FarkOzet}\nYapılacak: {(g.Aciklama == "" ? "—" : g.Aciklama)}\nÖncelik: {g.Oncelik} · Termin: {(g.Termin.HasValue ? g.Termin.Value.ToString("dd.MM.yyyy") : "—")}\n\nDüzeltmeyi yaptıktan sonra görevi \"Düzeltildi\" olarak işaretleyin; muhasebe onayıyla kapanır:\n{{portal}}{GorevLink(g)}\n\n{g.Atayan} · {GorevEkranAd(g)}";
+            string govde = $"Sayın {g.Atanan},\n\n{g.CariKodu} {g.CariAd}{(g.Sirket != "" ? " (" + g.Sirket + ")" : "")} carisinde bakiye düzeltme görevi size atandı.\n\n{(th ? "Cari hesap bakiyesi" : "Mizan bakiyesi")}: {g.BakiyeOzet}\n{(th ? "Muhasebe uyumu farkı (beş kaynak)" : "İBKB dosyalarıyla fark")}: {g.FarkOzet}{(string.IsNullOrEmpty(g.Neden) ? "" : $"\nDönem: {DonemAd(g.Donem)} ay sonu\nUyumsuzluk nedeni: {g.Neden}")}\nYapılacak: {(g.Aciklama == "" ? "—" : g.Aciklama)}\nÖncelik: {g.Oncelik} · Termin: {(g.Termin.HasValue ? g.Termin.Value.ToString("dd.MM.yyyy") : "—")}\n\nDüzeltmeyi yaptıktan sonra görevi \"Düzeltildi\" olarak işaretleyin; {(string.IsNullOrEmpty(g.Neden) ? "muhasebe onayıyla" : "operasyon sorumlusunun onayıyla")} kapanır:\n{{portal}}{GorevLink(g)}\n\n{g.Atayan} · {GorevEkranAd(g)}";
             return (konu, govde);
         }
         /// <summary>Atanabilecek kişiler: portal kullanıcıları (muhasebe / finans önde) + Konsolide İK Paneli aktif personeli (ad · bölüm · e-posta).</summary>
@@ -668,7 +932,7 @@ namespace WebApplication3.Data
             var e = GorevEposta(g);
             return new
             {
-                g.Id, g.CariKodu, g.CariAd, g.Sirket, g.Konu, g.Aciklama, g.BakiyeOzet, g.FarkOzet, g.Atanan, g.AtananKod, g.AtananEposta, g.Atayan, tarih = g.Tarih.ToString("yyyy-MM-dd HH:mm"), termin = D(g.Termin), terminGun = gun, gecikti, g.Oncelik, g.Durum, acik = GorevAcik(g),
+                g.Id, g.CariKodu, g.CariAd, g.Sirket, g.Konu, g.Aciklama, g.Neden, g.Donem, g.BakiyeOzet, g.FarkOzet, g.Atanan, g.AtananKod, g.AtananEposta, g.Atayan, tarih = g.Tarih.ToString("yyyy-MM-dd HH:mm"), termin = D(g.Termin), terminGun = gun, gecikti, g.Oncelik, g.Durum, acik = GorevAcik(g),
                 duzeltme = g.DuzeltmeTarihi?.ToString("yyyy-MM-dd HH:mm"), g.Duzelten, g.DuzeltmeNotu, onay = g.OnayTarihi?.ToString("yyyy-MM-dd HH:mm"), g.Onaylayan, g.OnayNotu, g.IadeSayisi, g.KontrolId, g.GonderimId, g.Bildirim,
                 sureGun = g.DuzeltmeTarihi.HasValue ? Math.Round((g.DuzeltmeTarihi.Value - g.Tarih).TotalDays, 1) : (double?)null, bekleyenGun = Math.Round((DateTime.Now - (g.Durum == "Düzeltildi" ? g.DuzeltmeTarihi ?? g.Tarih : g.Tarih)).TotalDays, 1),
                 epostaKonu = e.Konu, epostaGovde = e.Govde, gecmis = g.Gecmis.OrderByDescending(a => a.Tarih).Select(a => new { tarih = a.Tarih.ToString("yyyy-MM-dd HH:mm"), a.Kullanici, a.Islem, a.Not }).ToList()

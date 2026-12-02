@@ -23,10 +23,13 @@
         // 20 Kas 2026 (kullanıcı): SATIŞ RAPORU sekmesi (X / R ayrı, ay ay; bölge ve cari sınıfı, satış temsilcisi; ihracatta ayrıca şube satışları) ve ÇEK AKIBETİ RAPORU sekmesi (aynı rapor çerçeve içinde → tek kaynak, senkron; yalnız Tahsilat raporunda)
         ("satis", "Satış Raporu", "fa-chart-column"), ("cek", "Çek Akıbeti Raporu", "fa-money-check"),
         // 20 Kas 2026 (kullanıcı: "Konsolide İK Paneli'nde yaptığımız gibi Özel Rapor sekmesi ekleyelim, istenilen şekilde raporlar yapılabilsin"): ÖZEL RAPOR — veri kaynağı, sütunlar, koşullar ve gruplama kullanıcıdan; her iki raporda
-        ("ozel", "Özel Rapor", "fa-filter") };
+        ("ozel", "Özel Rapor", "fa-filter"),
+        // 2 Ara 2026 (kullanıcı: "her ay sonu bu onay yapılsın; hem Tahsilat raporunda hem İhracat Finansal Takibi raporunda olsun"): BAKİYE ONAYI — ay sonu bakiyesini operasyon sorumlusu onaylar ya da muhasebeye yönlendirir;
+        // Cari Ekstre · Hesap Ekstresi · Mizan bakiyeleri R / X ayrı. Tahsilat gövdesinde olduğundan iki raporda da aynı sekme (tahsilat-takip.js › cizOnay; veri /BakiyeOnay)
+        ("onay", "Bakiye Onayı", "fa-clipboard-check") };
     // 19 Kas 2026 gece (kullanıcı: "aynı düzenlemeyi Tahsilat raporu için yap"): Tahsilat şeridi de içeriğe göre gruplu, çizgiyle ayrılmış — Özet | Alacak · Müşteri (Alacak Takibi, Müşteri Cari Kartları, Açık Faturalar, Haftalık Beklenen) | Tahsilat (Banka Tahsilatları, Tahsilatlar, Aylık Tahsilatlar, Planlanan ↔ Gerçekleşen, Aylık Süreç, Vade Farkı Takibi, Kesilen Fark Faturaları, Kapama Robotu, Adat Hesaplama); rapor yine Alacak Takibi ile açılır
     {
-        var siraT = new[] { "ozet", "cari", "kartlar", "acik", "hafta", "satis", "banka", "liste", "aylik", "plan", "surec", "vftakip", "fatura", "kapama", "adat", "cek", "ozel" };
+        var siraT = new[] { "ozet", "cari", "kartlar", "acik", "hafta", "onay", "satis", "banka", "liste", "aylik", "plan", "surec", "vftakip", "fatura", "kapama", "adat", "cek", "ozel" };
         sekmeler = siraT.Select(k => sekmeler.First(s => s.Item1 == k)).ToArray();
     }
     var grupIlk = new[] { "cari", "banka" };
@@ -43,7 +46,7 @@
         var kisa = new Dictionary<string, string> { ["adat"] = "Adat" };
         // (kullanıcı, 19 Kas gece): sekmeler içeriğe göre GRUPLU ve çizgiyle ayrılmış — Özet | Alacak · Müşteri (Alacak Takibi, Müşteri Cari Kartları, Açık Faturalar, Müşteri Bazlı) | Tahsilat (Banka Tahsilatları, Tahsilatlar, Aylık Tahsilatlar, Planlanan ↔ Gerçekleşen, Aylık Süreç, Kesilen Fark Faturaları, Kapama Robotu, Adat) | İhracat · İBKB (Beyanname / İBKB Dosyaları, İBKB Belgeleri, DAB Bağlantıları, Şube Bakiyeleri)
         var tum = ibSek.Concat(sekmeler).Select(s => kisa.TryGetValue(s.Item1, out var k) ? (s.Item1, k, s.Item3) : s).ToList();
-        var sira = new[] { "ibOzet", "cari", "kartlar", "acik", "ibMusteri", "ibBakiye", "satis", "banka", "liste", "aylik", "plan", "surec", "fatura", "kapama", "adat", "ozel", "ibSatis", "ibListe", "ibBelgeler", "ibDab", "ibTahsilat", "ibTamamlanan", "ibVade", "ibSube" };
+        var sira = new[] { "ibOzet", "cari", "kartlar", "acik", "ibMusteri", "ibBakiye", "onay", "satis", "banka", "liste", "aylik", "plan", "surec", "fatura", "kapama", "adat", "ozel", "ibSatis", "ibListe", "ibBelgeler", "ibDab", "ibTahsilat", "ibTamamlanan", "ibVade", "ibSube" };
         sekmeler = sira.Select(k => tum.First(s => s.Item1 == k)).ToArray();
         grupIlk = new[] { "cari", "banka", "ibSatis" };
     }
@@ -72,8 +75,8 @@
 <link rel="stylesheet" href="/css/cari-islem.css?v=2" />
 <link rel="stylesheet" href="/css/tahsilat.css?v=11" />
 <link rel="stylesheet" href="/css/suzgec-cubuk.css?v=2" />
-<link rel="stylesheet" href="/css/tahsilat-takip.css?v=67" />
-@if (ihracat) { <link rel="stylesheet" href="/css/ihracat-finans.css?v=1" /> }
+<link rel="stylesheet" href="/css/tahsilat-takip.css?v=73" />
+@if (ihracat) { <link rel="stylesheet" href="/css/ihracat-finans.css?v=7" /> }
 }
 @{ bool gomulu = Context.Request.Query["gomulu"] == "1"; /* 19 Kas 2026: İhracat Finansal Takibi › Tahsilat Takibi · Yurtdışı sekmesi bu raporu çerçevede açar (?gomulu=1&bolge=Yurtdışı): başlık gizli, bölge kilitli */ }
 <div class="container-fluid py-3 na ci th tk @(gomulu ? "tk-gomulu" : "") @(ihracat ? "tk-ihracat" : "")" id="tk" data-sekme="@onSekme" data-kod="@onKod" data-no="@onNo" data-gorev="@(ihracat ? "" : Context.Request.Query["gorev"].ToString())" data-ihracat="@(ihracat ? "1" : "")" data-bolge="@(ihracat ? "Yurtdışı" : "")">
@@ -149,6 +152,14 @@
     @* AYLIK SÜREÇ (17 Kas 2026) — kullanıcı: "Tahsilat her ayın sonunda müşteri diyaloglarını not girsin, kendi de okuyabilmeli. Süreç akışım: 2. – 3. hafta müşterileri arasın,
        ayın son haftası ödeme yapmayanlara otomatik vade farkı robotu çalıştırılsın, seçilen 1 – 2 müşteri dışında." Üstte süreç adımları, altta müşteri listesi (arama durumu, son görüşme,
        robot dahil / dışı) ya da görüşme notları (dönem seçimiyle okunur). Not penceresi #tkNot. Uçlar: /Tahsilat/NotKaydet · NotSil · RobotHaric · RobotCalistir. *@
+    @* BAKİYE ONAYI · AY SONU (2 Ara 2026): üstte dönem şeridi (son altı biten ay + içinde bulunulan ay; onaylanan / toplam), durum süzgeçleri ve toplu işlemler; altta cari tablosu
+       (Cari Ekstre · Hesap Ekstresi · Mizan bakiyeleri R / X / T; satıra tıklayınca müşteri detayı). Pencereler genel pencere #tkPen. *@
+    <div class="na-panel" data-p="onay">
+        <div class="tk-onay-cubuk" id="tkOnayCubuk" data-dinamik="kapali"></div>
+        <div class="na-kart"><div class="na-kart-b"><span><i class="fas fa-clipboard-check me-1"></i>Bakiye Onayı<span id="tkOnayBaslik"></span></span><span class="not" id="tkOnayNot"></span></div>
+            <div class="na-kart-g p-0"><div class="table-responsive"><table class="na-tablo tk-tablo tk-onay" id="tkTablo-onay" data-dinamik="kapali" data-dikey="orta"><thead></thead><tbody></tbody><tfoot></tfoot></table></div></div></div>
+    </div>
+
     <div class="na-panel" data-p="surec">
         <div class="tk-adim" id="tkAdimlar"></div>
         <div class="na-kart"><div class="na-kart-b"><span><i class="fas fa-phone-volume me-1"></i><span id="tkSurecBaslik">Aylık Süreç</span></span><span class="d-flex gap-1 align-items-center" id="tkIslem-surec"></span></div>
@@ -365,8 +376,8 @@
 @section Scripts {
 <script src="/js/tablo-excel.js?v=16"></script>
 <script src="/js/suzgec-cubuk.js?v=2"></script>
-<script src="/js/tahsilat-takip.js?v=96"></script>
+<script src="/js/tahsilat-takip.js?v=102"></script>
 <script src="/js/tahsilat.js?v=32"></script>
 <script src="/js/adat.js?v=7"></script>
-@if (ihracat) { <script src="/js/tablo-hizala.js?v=14"></script><script src="/js/ihracat-finans.js?v=21"></script> }
+@if (ihracat) { <script src="/js/tablo-hizala.js?v=14"></script><script src="/js/ihracat-finans.js?v=28"></script> }
 }

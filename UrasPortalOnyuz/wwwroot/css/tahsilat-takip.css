@@ -457,3 +457,53 @@
 .tk .tk-satis.tk-dar .tk-matris .tk-hc { font-variant-numeric: normal; }
 /* Pay çubuğu */
 .tk .tk-satis .tk-pay::after { background: #dbe3ec; } .tk .tk-satis .tk-pay i { background: linear-gradient(90deg, #2dd4bf, #0f766e); } .tk .tk-satis .tk-pay b { color: #0f172a; }
+
+/* ============================================================
+   BAKİYE ONAYI · AY SONU (2 Ara 2026; Tahsilat ve İhracat Finansal Takibi'nde ortak sekme — tahsilat-takip.js › cizOnay)
+   Dönem şeridi (ay düğmeleri: onaylanan / toplam; yeşil = hepsi onaylı, sarı = eksik, kesik çizgi = ay bitmedi), durum süzgeçleri, toplu işlemler;
+   üç kaynak hücresi R / X / T (harf solda, tutar sağda tek çizgide; R mavi, X kehribar, T gri rozet; toplam çizgisi yalnız T tutarının üstünde; cari ekstreden sapan satır kırmızı;
+   satırlar flex → Excel aktarımında ayrı satır). Yazı boyu küçülmez: dar ekranda ad / sorumlu sarar, 1750 px altında satır düğmeleri yalnız ikon.
+   ============================================================ */
+.tk-onay-cubuk { display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; margin-bottom: 8px; }
+.tk-onay-cubuk .sag { margin-left: auto; display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.tk-onay-donem, .tk-onay-mod { display: inline-flex; gap: 4px; flex-wrap: wrap; align-items: stretch; }
+.tk-onay-donem button { border: 1px solid #cbd5e1; background: #fff; border-radius: 8px; padding: 2px 10px; font-size: .7rem; font-weight: 800; color: #334155; line-height: 1.25; cursor: pointer; }
+.tk-onay-donem button small { display: block; font-size: .6rem; font-weight: 700; color: #64748b; }
+.tk-onay-donem button.tamam { border-color: #86efac; } .tk-onay-donem button.tamam small { color: #15803d; }
+.tk-onay-donem button.eksik { border-color: #fcd34d; } .tk-onay-donem button.eksik small { color: #b45309; }
+.tk-onay-donem button.acik { border-style: dashed; }
+.tk-onay-donem button.aktif { background: #0f172a; border-color: #0f172a; color: #fff; } .tk-onay-donem button.aktif small { color: #cbd5e1; }
+.tk-onay-mod button { border: 1px solid #cbd5e1; background: #fff; border-radius: 999px; padding: 2px 10px; font-size: .66rem; font-weight: 700; color: #334155; cursor: pointer; white-space: nowrap; }
+.tk-onay-mod button.aktif { background: #0f766e; border-color: #0f766e; color: #fff; }
+.tk-dgm.tk-on-ok { background: #16a34a; border-color: #16a34a; color: #fff; } .tk-dgm.tk-on-yon { background: #d97706; border-color: #d97706; color: #fff; } .tk-dgm[disabled] { opacity: .4; cursor: not-allowed; }
+.tk .tk-onay td.islem .tk-dgm { height: 22px; padding: 0 8px; font-size: .64rem; } .tk .tk-onay td.islem .tk-dgm .yz { margin-left: 4px; }
+.tk .tk-onay tr.on-muh td { background: #fef2f2; } .tk .tk-onay tr.on-ok td { background: #f0fdf4; } .tk .tk-onay tr.on-duz td { background: #f5f3ff; } .tk .tk-onay tr.on-bek td { background: #fffbeb; }
+.tk .tk-onay tr.tik:hover td { background: #f0fdfa; }
+.tk .tk-onay td { white-space: nowrap; } .tk .tk-onay td.sar { white-space: normal; min-width: 70px; } .tk .tk-onay td.metin { white-space: normal; min-width: 110px; max-width: 210px; }
+.tk .tk-onay td.metin small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tk .tk-onay td.rx { padding-top: 2px; padding-bottom: 2px; }
+.tk-oxr { display: inline-grid; grid-template-columns: auto; row-gap: 1px; white-space: nowrap; font-variant-numeric: tabular-nums; vertical-align: middle; text-align: right; }
+.tk-oxr > span { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; line-height: 1.22; }
+.tk-oxr b { font-weight: 600; color: #0f172a; } .tk-oxr > span.t { margin-top: 2px; } .tk-oxr .t b { font-weight: 800; border-top: 1px solid #475569; padding-top: 2px; }
+.tk-oxr i { font-style: normal; font-size: .58rem; font-weight: 800; line-height: 1.25; border-radius: 3px; padding: 0 4px; min-width: 15px; text-align: center; }
+.tk-oxr .r i { background: #dbeafe; color: #1e40af; } .tk-oxr .x i { background: #fef3c7; color: #92400e; } .tk-oxr .t i { background: #f1f5f9; color: #475569; }
+.tk-oxr .sap b { color: #b91c1c; } a.tk-oxr-git { color: inherit; text-decoration: none; } a.tk-oxr-git:hover b { text-decoration: underline; }
+.tk .tk-onay tfoot .tk-oxr b { font-weight: 800; }
+/* 2 Ara 2026 ("düzgün hizala, biri aşağıda biri yukarıda"): üç bakiye hücresi aynı hizada. Bağlantı blok olur (satır içi bağlantının kesik alt çizgisi bloğun ortasından geçiyor, taban çizgisi hücreden hücreye değişiyordu); tablo data-dikey="orta" */
+.tk .tk-tablo td a.tk-oxr-git { display: block; border-bottom: 0; } .tk .tk-onay .tk-oxr { vertical-align: top; }   /* blok genişliğini onHizala() verir (sütunun en geniş bloğu): R / X / T harfleri tutarın hemen solunda tek dikey çizgide, tutarlar sağda tek çizgide, blok hücrede ortada */
+.tk .tk-onay td small.tk-oxr-yer { visibility: hidden; }
+@media (max-width: 1750px) { .tk .tk-onay td.islem .tk-dgm .yz { display: none; } .tk .tk-onay td.islem .tk-dgm { padding: 0 6px; } .tk .tk-onay td.islem button { margin: 0 1px; } .tk .tk-onay td, .tk .tk-onay th { padding-left: 2px; padding-right: 2px; } .tk .tk-onay td.metin { min-width: 80px; max-width: 160px; } .tk .tk-onay td.sar { min-width: 56px; } }
+/* pencere içi (genel pencere #tkPen): özet kutusu, form, seçim, küçük tablo */
+.tk-on-ozet { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 16px; font-size: .72rem; color: #334155; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 12px; margin-bottom: 10px; }
+.tk-on-ozet b { color: #0f172a; } .tk-on-ozet .g3 { grid-column: span 3; }
+.tk-on-form { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 12px; margin-bottom: 10px; } .tk-on-form .g2 { grid-column: span 2; } .tk-on-form .g4 { grid-column: span 4; }
+.tk-on-form label { display: block; font-size: .64rem; font-weight: 700; color: #64748b; margin-bottom: 2px; }
+.tk-on-form input, .tk-on-form select, .tk-on-form textarea { width: 100%; font-size: .76rem; border: 1px solid #cbd5e1; border-radius: 8px; padding: 4px 8px; background: #fff; color: #0f172a; font-family: inherit; } .tk-on-form input, .tk-on-form select { height: 30px; }
+.tk-on-secim { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; } .tk-on-secim label { display: inline-flex; align-items: center; gap: 6px; font-size: .72rem; font-weight: 700; color: #334155; border: 1px solid #cbd5e1; border-radius: 8px; padding: 4px 10px; cursor: pointer; }
+.tk-on-secim label:has(input:checked) { background: #0f766e; border-color: #0f766e; color: #fff; }
+.tk-on-bilgi { font-size: .7rem; font-weight: 700; color: #5b21b6; background: #f5f3ff; border: 1px solid #ddd6fe; border-radius: 8px; padding: 6px 10px; }
+.tk-on-uyari { color: #b91c1c; font-weight: 800; font-size: .72rem; }
+.tk-on-kaydir { max-height: 46vh; overflow: auto; border: 1px solid #e2e8f0; border-radius: 8px; margin-bottom: 10px; }
+.tk-on-mini { width: 100%; font-size: .7rem; border-collapse: collapse; } .tk-on-mini th, .tk-on-mini td { padding: 4px 8px; text-align: center; vertical-align: middle; border-bottom: 1px solid #e2e8f0; white-space: nowrap; }
+.tk-on-mini th { font-size: .62rem; font-weight: 800; color: #64748b; background: #f8fafc; position: sticky; top: 0; } .tk-on-mini td.sol { white-space: normal; min-width: 160px; max-width: 320px; } .tk-on-mini tfoot td { font-weight: 800; background: #f1f5f9; border-bottom: 0; position: sticky; bottom: 0; }
+.tk-on-aylar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; } .tk-on-aylar > span { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; font-size: .64rem; font-weight: 700; color: #475569; border: 1px solid #e2e8f0; border-radius: 8px; padding: 4px 8px; }

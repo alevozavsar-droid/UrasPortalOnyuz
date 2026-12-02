@@ -101,6 +101,8 @@ namespace WebApplication3.Controllers
             var vergi = VergiRaporKayit.Uyarilar().Select((u, i) => (object)new { id = 900 + i, baslik = u.Baslik, mesaj = u.Mesaj, zaman = u.Zaman, okundu = false, url = u.Url }).ToList();
             // kullaniciya atanmis acik vergi / SGK gorevleri (Kontrol Listesi > Gorevler) zilin en basinda
             try { var (adet, termin) = VergiRaporKayit.AcikGorevOzet(OrnekVeri.KullaniciAdi(User?.Identity?.Name ?? "")); if (adet > 0) vergi.Insert(0, new { id = 899, baslik = "Size atanmış vergi / SGK görevi", mesaj = $"{adet} açık görev" + (DateTime.TryParse(termin, out var t) ? $" · en yakın termin {t:dd.MM.yyyy}" : ""), zaman = DateTime.Now, okundu = false, url = "/VergiRaporu?sekme=kontrol" }); } catch { /* gorev ozeti alinamazsa zil yalniz uyarilari gosterir */ }
+            // 2 Ara 2026 (kullanici: "her ay sonu bu onay yapilsin"): en son biten ayin bakiye onayi bekleyen carileri — kullanicinin sorumlu oldugu cariler (yoneticide ayrica sorumlusu atanmamis olanlar); Tahsilat > Bakiye Onayi
+            try { var (bekleyen, donemAd) = IbkbOrnek.OnayBekleyenOzet(User?.Identity?.Name ?? ""); if (bekleyen > 0) vergi.Insert(0, new { id = 898, baslik = "Ay sonu bakiye onayı bekliyor", mesaj = $"{donemAd} · {bekleyen} cari", zaman = DateTime.Now, okundu = false, url = "/Rapor117?sekme=onay" }); } catch { /* onay ozeti alinamazsa zil obur uyarilari gosterir */ }
             var sabit = new object[]
             {
                 new { id = 1, baslik = "Mutabakat onayı", mesaj = "AKSA TEKSTİL Ağustos mutabakatı onaylandı.", zaman = DateTime.Now.AddMinutes(-35), okundu = false, url = "/Rapor20" },

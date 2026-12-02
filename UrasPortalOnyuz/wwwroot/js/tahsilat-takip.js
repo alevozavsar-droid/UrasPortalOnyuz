@@ -139,7 +139,7 @@
   const SECM = new Set();                                   // Vade Farkı Takibi: seçili müşteri kodları
   let KANAL = 'E-posta';                                    // mutabakat gönderim kanalı
   const TH = { yeni: 'yeni', liste: 'liste', fatura: 'fatura' };   // Tahsilat giriş panellerine giden sekmeler → #th içindeki panel
-  const RAPOR = ['ozet', 'cari', 'kartlar', 'acik', 'hafta', 'banka', 'aylik', 'plan', 'surec', 'vftakip', 'vade', 'kapama', 'satis', 'ozel'];
+  const RAPOR = ['onay', 'ozet', 'cari', 'kartlar', 'acik', 'hafta', 'banka', 'aylik', 'plan', 'surec', 'vftakip', 'vade', 'kapama', 'satis', 'ozel'];
   const q0 = new URLSearchParams(location.search);
   let aktif = kok.dataset.sekme || (kok.dataset.no ? 'liste' : kok.dataset.kod ? 'yeni' : 'cari'), kirli = false, HAFTA = [], haftaSec = 0;   // 20 Kas 2026 (kullanıcı): iki rapor da Alacak Takibi ile açılır
   // YENİ BANKA GİRİŞİ UYARISI (kullanıcı 17 Kas 2026: "Banka Tahsilatları sekmesine yeni bir ödeme düştüğünde uyarı gibi bir ikon koy ya da farklı renk; anlayalım bankaya ödeme geldiğini").
@@ -1582,7 +1582,169 @@
     if (pPen) pPen.addEventListener('click', e => { const k = e.target.closest('a[data-or-kart]'), t = e.target.closest('a[data-or-tah]'); if (k) { e.preventDefault(); penKapat(); kartAc(k.dataset.orKart); } else if (t) { e.preventDefault(); penKapat(); tahsilatAc(t.dataset.orTah); } });
   }
 
-  const CIZ = { ozel: cizOzel, ozet: cizOzet, cari: cizCari, kartlar: cizKartlar, acik: cizAcik, hafta: cizHafta, banka: cizBanka, aylik: cizAylik, plan: cizPlan, surec: cizSurec, vftakip: cizVfTakip, vade: cizVade, kapama: cizKapama, satis: cizSatis };
+  // ---------- BAKİYE ONAYI · AY SONU (2 Ara 2026) ----------
+  // Kullanıcı: "operasyondan sorumlu olan kişi bakiyelere onay verecek veya muhasebeye yönlendirme yapacak; uyumsuzluk sorunu seçmeli olsun, detay manuel yazılabilsin; atama yapılsın" ·
+  //   "Cari Ekstre Bakiyesi, Hesap Ekstresi Bakiyesi, Mizan Bakiyesi — X ve R olarak ayrı ayrı" · "her ay sonu bu onay yapılsın; hem Tahsilat raporunda hem İhracat Finansal Takibi raporunda olsun" ·
+  //   "satıra tıkladığımda (Aylık Süreç'teki gibi) detay görebilmeliyim" · "Dövizli Getir / $ PB Getir çalışsın".
+  // Sekme bu gövdede olduğundan iki raporda da AYNI sekmedir (İhracat'ta bölge Yurtdışı kilitli). Veri /BakiyeOnay/Veri?donem=yyyy-MM (Data/IbkbOrnek.cs › BakiyeOnayPaket): seçili ayın SON GÜNÜNDEKİ bakiyeler.
+  // Dönem şeridi: son altı biten ay + içinde bulunulan ay (ay bitmeden onay verilmez). Satıra tıklayınca müşteri detayı (detayAc); Cari Ekstre hücresi → bakiye mutabakatı kalem kalem (kalemAc);
+  // Hesap Ekstresi / Mizan hücresi → Bakiye Karşılaştırması (uyumAc); cari kodu → Cari Hesap Ekstresi · Mutabakat sayfası. İşlem tipi süzgeci (X / R) hücrede yalnız seçili tipi gösterir.
+  let ON = null, onMod = 'tum', onIstek = 0, onDonem = new URLSearchParams(location.search).get('onayDonem') || '', onIlk = true, onPen = null;
+  const ON_MOD = [['tum', 'Tümü'], ['bekleyen', 'Onay Bekleyen'], ['muhasebede', 'Muhasebede'], ['duzeltildi', 'Düzeltildi · Onay Bekliyor'], ['onayli', 'Onaylanan'], ['benim', 'Benim Sorumluluğum'], ['sorumsuz', 'Sorumlusu Atanmamış']];
+  const NB = ' ', onPb = pb => ({ USD: '$', EUR: '€', GBP: '£', RUB: '₽', TRY: '₺', TL: '₺' })[pb] || esc(pb || '?');   // bu sekmede para birimi simgeyle (kod yazınca sütunlar genişleyip dar ekranda taşıyordu)
+  const onBenim =r => !!r.sorumlu && ((!!ON.ben && !!r.sorumluKod && r.sorumluKod.toLowerCase() === ON.ben.toLowerCase()) || (!!ON.benAd && r.sorumlu === ON.benAd));
+  const onYetki = r => !r.sorumlu || ON.yonetici || onBenim(r);
+  const onDurumUy = (d, m) => m === 'bekleyen' ? d === 'Onay Bekliyor' || d === 'Bakiye Değişti' : m === 'muhasebede' ? d === 'Muhasebede' : m === 'duzeltildi' ? d === 'Düzeltildi · Onay Bekliyor' : d === 'Onaylandı';
+  const onModUy = (r, m) => m === 'tum' || (m === 'benim' ? onBenim(r) : m === 'sorumsuz' ? !r.sorumlu : onDurumUy(r.durum, m));
+  const onRozet = d => rozet(d, d === 'Onaylandı' ? 'ok' : d === 'Muhasebede' ? 'hata' : d === 'Düzeltildi · Onay Bekliyor' || d === 'Bakiye Değişti' ? 'bilgi' : d === 'Ay Sonu Bekleniyor' ? 'notr' : 'bekle');
+  const onGorevRozet = d => rozet(d, d === 'Düzeltildi' ? 'bilgi' : d === 'İade Edildi' ? 'hata' : d === 'Onaylandı' ? 'ok' : 'bekle');
+  async function onayYukle(donem) {
+    const n = ++onIstek; let j = null; try { j = await fetch('/BakiyeOnay/Veri' + (donem ? '?donem=' + encodeURIComponent(donem) : ''), { cache: 'no-store' }).then(r => r.json()); } catch (x) { }
+    if (n !== onIstek) return; if (!j || !j.success) { mesaj('danger', 'Bakiye onayı verisi yüklenemedi.'); return; }
+    ON = j; onDonem = j.donem; if (aktif === 'onay') ciz();
+    if (onIlk) { onIlk = false; const id = +new URLSearchParams(location.search).get('onayGorev'); if (id) { const r = ON.satirlar.find(x => x.gorev && x.gorev.id === id); if (r) onayPen('gorev', [r]); else mesaj('warning', `#${id} numaralı görev ${esc(ON.donemAd)} döneminde açık değil.`); } }
+  }
+  /** tutar: Dövizli Getir açıksa belge dövizleri alt alta (₺ karşılığı ipucunda), değilse ₺ ($ PB Getir'de $) */
+  const onTutar = (v, alan, pbL) => DV && pbL ? `<span title="${esc(tl2(v[alan]))}">${pbL.map(pb => n2(((v.dv || []).find(d => d.pb === pb) || {})[alan]) + NB + onPb(pb)).join('<br>')}</span>` : tl2(v[alan]);
+  const onTipR = () => !F.tip.length || F.tip.includes('R'), onTipX = () => !F.tip.length || F.tip.includes('X');
+  /** satırın ortak döviz listesi (üç kaynağın birleşimi, ₺ sonda): üç bakiye hücresi aynı dövizleri aynı sırada yazar (kaynakta olmayan 0,00) → R / X / T satırları üç sütunda aynı hizada. Dövizli değilse null (tek satır ₺) */
+  const onPbL = L => { const al = onTipR() && onTipX() ? ['r', 'x', 't'] : onTipR() ? ['r'] : ['x'], s = new Set(); L.filter(Boolean).forEach(v => (v.dv || []).forEach(d => { if (al.some(a => Math.abs(d[a]) > 0.005)) s.add(d.pb); })); const l = [...s].sort((a, b) => (pbAd(a) === '₺') - (pbAd(b) === '₺') || a.localeCompare(b)); return l.some(pb => pbAd(pb) !== '₺') ? l : null; };
+  const onDeger = v => !v ? 0 : onTipR() && onTipX() ? v.t : onTipR() ? v.r : v.x;
+  /** üç kaynak hücresi: R üstte · X altta · T toplam (rapordaki R / X / T düzeni). esas (cari ekstre) verilirse ondan ± 0,50 ₺'den fazla sapan satır kırmızı, ipucunda fark */
+  const onSatir = (sinif, harf, ad, v, alan, esas, pbL) => { const f = esas ? Math.round((v[alan] - esas[alan]) * 100) / 100 : 0, sap = Math.abs(f) > 0.5; return `<span class="${sinif}${sap ? ' sap' : ''}"><i title="${ad}">${harf}</i><b${sap ? ` title="Cari Ekstre ${ad} bakiyesinden fark: ${f > 0 ? '+' : ''}${esc(tl2(f))}"` : ''}>${onTutar(v, alan, pbL)}</b></span>`; };
+  const onRx = (v, esas, pbL) => `<span class="tk-oxr">${onTipR() ? onSatir('r', 'R', 'R', v, 'r', esas, pbL) : ''}${onTipX() ? onSatir('x', 'X', 'X', v, 'x', esas, pbL) : ''}${onTipR() && onTipX() ? onSatir('t', 'T', 'Toplam', v, 't', esas, pbL) : ''}</span>`;
+  const onTop = L => { const o = { x: 0, r: 0, t: 0, dv: [] }, m = {}; L.filter(Boolean).forEach(v => { o.x += v.x; o.r += v.r; o.t += v.t; (v.dv || []).forEach(d => { const e = m[d.pb] || (m[d.pb] = { pb: d.pb, x: 0, r: 0, t: 0 }); e.x += d.x; e.r += d.r; e.t += d.t; }); }); o.dv = Object.values(m).sort((a, b) => (pbAd(a.pb) === '₺') - (pbAd(b.pb) === '₺') || a.pb.localeCompare(b.pb)); return o; };
+  /** üç bakiye sütununda bloklar sütunun en geniş bloğu kadar (eşit) genişlikte ve hücrede ortada: R / X / T harfleri tutarların hemen solunda tek dikey çizgide, tutarlar sağda tek çizgide
+   *  (kullanıcı, 2 Ara 2026: "X R T harflerini hizala, sola hizalamışsın ama çok uzak; tutarları da sağ tarafa ayarla"). Blok sütun genişliğinde olunca harfler tutardan uzak kalıyordu. */
+  function onHizala() {
+    const t = $('#tkTablo-onay'); if (!t || !t.offsetParent) return; const kume = {};
+    for (const tr of t.rows) { let L = 0; for (const c of tr.cells) { const o = c.querySelector('.tk-oxr'); if (o) (kume[L] || (kume[L] = [])).push(o); L += c.colSpan || 1; } }
+    const G = Object.values(kume); G.forEach(l => l.forEach(o => { o.style.width = ''; }));
+    const W = G.map(l => Math.ceil(Math.max(...l.map(o => o.getBoundingClientRect().width))));
+    G.forEach((l, i) => { if (W[i] > 0) l.forEach(o => { o.style.width = W[i] + 'px'; }); });
+    // sayfa yakınlaştırılmışsa (CSS zoom) ölçülen ile yazılan birim ayrışır → yazılanı ölçüp oranla düzelt
+    G.forEach((l, i) => { if (!W[i]) return; const o = l[0].getBoundingClientRect().width; if (o > 0 && Math.abs(o - W[i]) > 0.75) l.forEach(x => { x.style.width = (W[i] * W[i] / o).toFixed(2) + 'px'; }); });
+  }
+  window.tkOnayHizala = () => { if (aktif === 'onay') onHizala(); };
+  const onGorunur = () => { const kume = new Set(cariler().map(k => k.kod)), suz = suzAktif() || F.cari || F.ara; return kod => cariBul(kod) ? kume.has(kod) : !suz; };
+  function cizOnay() {
+    const cubuk = $('#tkOnayCubuk'); if (!cubuk) return;
+    if (!ON) { onayYukle(onDonem); tablo('onay', [M('durum', 'Onay Durumu', () => '')], [], { bos: 'Yükleniyor…', secimsiz: true }); return; }
+    const gor = onGorunur(), T = ON.satirlar.filter(r => gor(r.kod)), C = T.filter(r => onModUy(r, onMod)), say = m => T.filter(r => onModUy(r, m)).length;
+    // dönem şeridi: sayılar süzgece uyan carilerden (İhracat'ta yalnız yurtdışı)
+    const ayOzet = ym => { const l = Object.entries(ON.cariAylar || {}).filter(([kod]) => gor(kod)).map(([, a]) => a.find(x => x.ym === ym)).filter(Boolean); return { toplam: l.length, onayli: l.filter(x => x.durum === 'Onaylandı').length, muhasebede: l.filter(x => x.durum === 'Muhasebede').length }; };
+    cubuk.innerHTML = `<span class="tk-onay-donem" title="Onay dönemi: seçili ayın son günündeki bakiye onaylanır">${ON.donemler.map(d => { const o = ayOzet(d.ym); return `<button type="button" data-on-donem="${d.ym}" class="${d.ym === ON.donem ? 'aktif' : ''}${d.acik ? ' acik' : !o.toplam ? '' : o.onayli === o.toplam ? ' tamam' : ' eksik'}" title="${esc(d.ad)} · ${d.acik ? 'Ay Sonu Bekleniyor' : `${o.onayli} / ${o.toplam} Onaylandı · ${o.muhasebede} Muhasebede`}">${esc(d.kisa)}<small>${d.acik ? 'Devam Ediyor' : `${o.onayli} / ${o.toplam}`}</small></button>`; }).join('')}</span>`
+      + `<span class="tk-onay-mod">${ON_MOD.map(([k, e]) => `<button type="button" data-on-mod="${k}" class="${k === onMod ? 'aktif' : ''}">${esc(e)} · ${say(k)}</button>`).join('')}</span>`
+      + `<span class="sag"><button type="button" class="tk-dgm tk-on-ok" data-on-toplu="onay" title="Seçili carilerin ${esc(ON.donemAd)} ay sonu bakiyesini onayla"${ON.acik ? ' disabled' : ''}><i class="fas fa-check-double"></i>Seçilenleri Onayla</button><button type="button" class="tk-dgm tk-on-yon" data-on-toplu="yonlendir" title="Seçili carileri aynı nedenle muhasebeye yönlendir"${ON.acik ? ' disabled' : ''}><i class="fas fa-share"></i>Seçilenleri Muhasebeye Yönlendir</button><button type="button" class="tk-dgm" data-on-toplu="sorumlu" title="Seçili carilere operasyon sorumlusu ata"><i class="fas fa-user-tag"></i>Sorumlu Ata</button></span>`;
+    const ihr = IHRACAT && C.some(r => r.dosyaKalan);   // ihracat dosyası açık kalanı yalnız İhracat Finansal Takibi'nde
+    const dfL = r => r.cariEkstre.dv.filter(d => pbAd(d.pb) !== '₺').map(d => ({ pb: d.pb, f: Math.round((d.t - ((r.dosyaKalan || []).find(x => x.pb === d.pb) || { kalan: 0 }).kalan) * 100) / 100 })).filter(x => Math.abs(x.f) > 0.005);
+    // üç kaynak hücresi satırda aynı yapıda: ortak döviz listesi (onPbL) + "Paylaşılan Hesap" rozeti öbür iki hücrede görünmez yer tutucu → bloklar eşit yükseklikte, R / X / T aynı hizada
+    const dipKaynak = L => [L.map(r => r.cariEkstre), L.map(r => r.hesapEkstre).filter(Boolean), [...new Map(L.filter(r => r.mizan).map(r => [r.hesapKodu, r.mizan])).values()]];
+    const kaynakKol = (k, ad, al, sar, ipucu) => P(k, ad, r => onDeger(al(r)), { sinif: 'rx', ac: ipucu,
+      h: r => { const v = al(r); return v ? sar(r, onRx(v, k === 'ce' ? null : r.cariEkstre, onPbL([r.cariEkstre, r.hesapEkstre, r.mizan]))) + (r.mizanPaylasim ? (k === 'mz' ? `<small title="Bu muhasebe hesabını paylaşan cariler: ${esc(r.mizanPaylasim)}">${rozet('Paylaşılan Hesap', 'notr')}</small>` : `<small class="tk-oxr-yer" aria-hidden="true">${rozet('Paylaşılan Hesap', 'notr')}</small>`) : '') : `<span title="Bu cari için muhasebe hesabı tanımlı değil">${rozet('Hesap Tanımsız', 'notr')}</span>`; },
+      dipH: L => { const hep = dipKaynak(L), l = hep[k === 'ce' ? 0 : k === 'he' ? 1 : 2]; return l.length ? onRx(onTop(l), null, onPbL(hep.map(onTop))) : tire; } });
+    const dgm = r => {
+      const y = onYetki(r), duz = r.durum === 'Düzeltildi · Onay Bekliyor', muh = r.durum === 'Muhasebede';
+      const kapali = ON.acik ? ` disabled title="${esc(ON.donemAd)} bitmeden ay sonu onayı verilmez"` : !y ? ` disabled title="Operasyon sorumlusu ${esc(r.sorumlu)}; işlemi yalnız sorumlu ya da yönetici yapar"` : muh ? ' disabled title="Muhasebede açık görev var; düzeltilince işlem yapılır"' : '';
+      return `<button type="button" class="tk-dgm tk-on-ok" data-on="onay" data-kod="${esc(r.kod)}"${kapali || ` title="${duz ? 'Düzeltmeyi onayla: görev kapanır, bakiye onaylanır' : 'Ay sonu bakiyesini onayla'}"`}><i class="fas fa-check"></i><span class="yz">Onayla</span></button><button type="button" class="tk-dgm tk-on-yon" data-on="yonlendir" data-kod="${esc(r.kod)}"${kapali || ` title="${duz ? 'Muhasebeye iade et: düzeltme yeterli değil, nedenini yaz' : 'Muhasebeye yönlendir: uyumsuzluk nedenini seç, görev ata'}"`}><i class="fas ${duz ? 'fa-rotate-left' : 'fa-share'}"></i><span class="yz">${duz ? 'İade Et' : 'Muhasebeye Yönlendir'}</span></button>`;
+    };
+    const gecmisLink = (r, ic) => `<a href="#" data-on="gecmis" data-kod="${esc(r.kod)}" title="Onay geçmişi (bütün dönemler)">${ic}</a>`;
+    const kol = [
+      M('durum', 'Onay Durumu', r => r.durum, { h: r => (r.durum === 'Düzeltildi · Onay Bekliyor' ? rozet('Düzeltildi', 'bilgi') + '<small>Onay Bekliyor</small>' : onRozet(r.durum)) + (r.sonOnay ? `<small>${gecmisLink(r, trh(r.sonOnay.tarih))}</small><small>${esc(r.sonOnay.kisi || '—')}</small>` : r.gecmis.length ? `<small>${gecmisLink(r, 'Geçmiş · ' + r.gecmis.length)}</small>` : '') }),
+      M('kod', 'Cari Kodu', r => r.kod, { sinif: 'sayac', /* sayac: kabuğun tablo hizalayıcısı "120.008" gibi kodu tutar sanıp ₺ eklemesin */ h: r => `<a href="/IhracatFinans/CariEkstre?kod=${encodeURIComponent(r.kod)}&t=${esc(r.jeton)}" target="_blank" rel="noopener" title="Cari hesap ekstresi · mutabakat"><b>${esc(r.kod)}</b></a>` }),
+      M('ad', 'Müşteri', r => r.ad, { sinif: 'sar', h: r => `<b title="${esc(r.unvan)}">${esc(r.ad)}</b><small>${esc([r.ulke, r.sirket].filter(Boolean).join(' · ') || '—')}</small>` }),
+      kaynakKol('ce', 'Cari Ekstre Bakiyesi', r => r.cariEkstre, (r, ic) => `<a href="#" class="tk-kalem tk-oxr-git" data-kalem="${esc(r.kod)}" data-bolum="bakiye" title="Tıklayınca bakiye mutabakatı kalem kalem">${ic}</a>`, 'Cari Ekstre Raporu · dönem sonu · R / X / Toplam'),
+      kaynakKol('he', 'Hesap Ekstresi Bakiyesi', r => r.hesapEkstre, (r, ic) => `<a href="#" class="tk-uyum tk-oxr-git" data-uyum="${esc(r.kod)}" title="${esc(r.hesapKodu)} · tıklayınca Bakiye Karşılaştırması (muhasebe kaynakları)">${ic}</a>`, 'Hesap Ekstresi Raporu (muhasebe hesabının fiş satırları) · dönem sonu · R / X / Toplam'),
+      kaynakKol('mz', 'Mizan Bakiyesi', r => r.mizan, (r, ic) => `<a href="#" class="tk-uyum tk-oxr-git" data-uyum="${esc(r.kod)}" title="${esc(r.hesapKodu)} · tıklayınca Bakiye Karşılaştırması (muhasebe kaynakları)">${ic}</a>`, 'Mizan · 120 alt hesabı · dönem sonu · R / X / Toplam'),
+      ...(ihr ? [
+        M('dk', 'Dosya Açık Kalanı (Gerçek)', r => (r.dosyaKalan || []).length, { h: r => r.dosyaKalan && r.dosyaKalan.length ? r.dosyaKalan.map((d, i) => `${i ? '<small>' : ''}${n2(d.kalan)}${NB}${onPb(d.pb)}${i ? '</small>' : ''}`).join('') : tire, ac: 'İhracat dosyalarının açık kalanı (gerçek bedel; bugünkü durum)' }),
+        M('df', 'Fark (Bakiye − Dosya)', r => dfL(r).length, { h: r => { const l = dfL(r); return l.length ? l.map((x, i) => `${i ? '<small>' : ''}<span class="gec" title="${x.f > 0 ? 'Cari bakiye dosya kalanından fazla' : 'Dosya kalanı bakiyeden fazla'}">${x.f > 0 ? '+' : ''}${n2(x.f)}${NB}${onPb(x.pb)}</span>${i ? '</small>' : ''}`).join('') : (r.cariEkstre.dv.length ? rozet('Uyumlu', 'ok') : tire); } })] : []),
+      M('sorumlu', 'Operasyon Sorumlusu', r => r.sorumlu, { sinif: 'sar', h: r => `<a href="#" data-on="sorumlu" data-kod="${esc(r.kod)}" title="Operasyon sorumlusunu ata / değiştir">${r.sorumlu ? esc(r.sorumlu) : rozet('Atanmadı', 'notr')}</a>` }),
+      M('uyum', 'Uyumsuzluk', r => (r.uyumsuzluk || {}).neden || '', { sinif: 'metin', h: r => r.uyumsuzluk ? rozet(r.uyumsuzluk.neden, 'bekle') + (r.uyumsuzluk.detay ? `<small title="${esc(r.uyumsuzluk.detay)}">${esc(r.uyumsuzluk.detay)}</small>` : '') : tire }),
+      M('gorev', 'Muhasebe Görevi', r => r.gorev ? r.gorev.durum : '', { h: r => r.gorev ? `<a href="#" data-on="gorev" data-kod="${esc(r.kod)}" title="Görevi aç: düzeltildi işaretle / yeniden ata">${onGorevRozet(r.gorev.durum)}</a><small>${esc(r.gorev.atanan)}</small>${r.gorev.termin ? `<small>${trh(r.gorev.termin)}${r.gorev.gecikti ? ' · <b class="gec">Gecikti</b>' : r.gorev.terminGun !== null ? ` · ${r.gorev.terminGun} gün` : ''}</small>` : ''}` : tire }),
+      { k: 'islem', ad: 'İşlem', t: 'm', v: () => '', sirasiz: 1, sinif: 'islem', h: dgm }];
+    const sinif = r => r.durum === 'Muhasebede' ? 'on-muh' : r.durum === 'Onaylandı' ? 'on-ok' : r.durum === 'Düzeltildi · Onay Bekliyor' ? 'on-duz' : r.durum === 'Ay Sonu Bekleniyor' ? '' : 'on-bek';
+    tablo('onay', kol, C, { anahtar: r => r.kod, satir: r => `class="tik ${sinif(r)}" data-detay="${esc(r.kod)}" title="Tıklayınca müşteri detayı"`, bos: 'Bu süzgece uyan cari yok.', dipAd: (L, ad) => `${ad} · ${L.length} Cari` });
+    onHizala();
+    $('#tkOnayBaslik').textContent = ` · ${ON.donemAd} Ay Sonu`;
+    $('#tkOnayNot').textContent = ON.acik ? `${trh(ON.sinir)} İtibarıyla · Ay Sonu ${trh(ON.bit)} · ${C.length} Cari` : `${trh(ON.bit)} Bakiyesi · ${C.length} Cari · ${say('bekleyen')} Onay Bekliyor · ${say('muhasebede')} Muhasebede · ${say('duzeltildi')} Düzeltildi · ${say('onayli')} Onaylandı`;
+  }
+  // ---------- Bakiye Onayı pencereleri (genel pencere #tkPen): onay · muhasebeye yönlendir / iade · operasyon sorumlusu · muhasebe görevi · geçmiş ----------
+  const onKaynakM = (ad, v) => `<div><b>${ad}:</b> ${v ? `R${NB}${tl2(v.r)} · X${NB}${tl2(v.x)} · T${NB}${tl2(v.t)}` : 'Hesap Tanımsız'}</div>`;
+  const onOzetH = L => {
+    if (L.length === 1) { const r = L[0]; return `<div class="tk-on-ozet"><div><b>Cari:</b> ${esc(r.kod)} · ${esc(r.ad)}</div><div><b>Dönem:</b> ${esc(ON.donemAd)} Ay Sonu</div><div><b>Durum:</b> ${onRozet(r.durum)}</div><div><b>Döviz Bakiyeleri:</b> ${r.cariEkstre.dv.map(d => n2(d.t) + NB + onPb(d.pb)).join(' · ') || '—'}</div><div><b>Operasyon Sorumlusu:</b> ${esc(r.sorumlu || 'Atanmadı')}</div><div><b>Muhasebe Hesabı:</b> ${esc(r.hesapKodu || 'Tanımsız')}</div>${onKaynakM('Cari Ekstre Bakiyesi', r.cariEkstre)}${onKaynakM('Hesap Ekstresi Bakiyesi', r.hesapEkstre)}${onKaynakM('Mizan Bakiyesi', r.mizan)}${r.gorev ? `<div class="g3"><b>Muhasebe Görevi:</b> #${r.gorev.id} ${onGorevRozet(r.gorev.durum)} ${esc(r.gorev.atanan)}${r.gorev.duzeltmeNotu ? ' — ' + esc(r.gorev.duzeltmeNotu) : ''}</div>` : ''}${r.uyumsuzluk ? `<div class="g3"><b>Son Uyumsuzluk:</b> ${esc(r.uyumsuzluk.neden)}${r.uyumsuzluk.detay ? ' — ' + esc(r.uyumsuzluk.detay) : ''} · ${esc(r.uyumsuzluk.kisi || '')} · ${esc(r.uyumsuzluk.tarih)}</div>` : ''}</div>`; }
+    return `<div class="tk-on-kaydir"><table class="tk-on-mini"><thead><tr><th>Cari Kodu</th><th>Müşteri</th><th>Döviz Bakiyeleri</th><th>Cari Ekstre</th><th>Hesap Ekstresi</th><th>Mizan</th><th>Durum</th></tr></thead><tbody>${L.map(r => `<tr><td><b>${esc(r.kod)}</b></td><td>${esc(r.ad)}</td><td>${r.cariEkstre.dv.map(d => n2(d.t) + NB + onPb(d.pb)).join(' · ') || '—'}</td><td><b>${tl2(r.cariEkstre.t)}</b></td><td>${r.hesapEkstre ? tl2(r.hesapEkstre.t) : '—'}</td><td>${r.mizan ? tl2(r.mizan.t) : '—'}</td><td>${onRozet(r.durum)}</td></tr>`).join('')}</tbody><tfoot><tr><td colspan="3">Toplam · ${L.length} Cari</td><td>${tl2(topla(L, r => r.cariEkstre.t))}</td><td>${tl2(topla(L, r => (r.hesapEkstre || {}).t))}</td><td>${tl2(topla([...new Map(L.filter(r => r.mizan).map(r => [r.hesapKodu, r.mizan])).values()], v => v.t))}</td><td></td></tr></tfoot></table></div>`;
+  };
+  const onKisiSec = (id, bosEtiket, secili) => `<select id="${id}"><option value="">${esc(bosEtiket)}</option>${(ON.kisiler || []).map(k => `<option value="${esc(k.ad)}" data-kod="${esc(k.kod)}" data-eposta="${esc(k.eposta)}"${k.ad === secili ? ' selected' : ''}>${esc(k.ad)}${k.bolum ? ' · ' + esc(k.bolum) : ''}</option>`).join('')}<option value="__diger"${secili && !(ON.kisiler || []).some(k => k.ad === secili) ? ' selected' : ''}>Diğer (Adı Yazın)</option></select>`;
+  const onKisiBagla = (id, adId, epostaId) => { const sel = $('#' + id); if (!sel) return; const uy = () => { const o = sel.selectedOptions[0], ad = $('#' + adId); if (ad) ad.closest('div').hidden = sel.value !== '__diger'; const ep = epostaId && $('#' + epostaId); if (ep && o && o.dataset.eposta) ep.value = o.dataset.eposta; }; sel.addEventListener('change', uy); uy(); };
+  const onKisiOku = (id, adId) => { const sel = $('#' + id); if (!sel) return { ad: '', kod: '' }; const o = sel.selectedOptions[0], diger = sel.value === '__diger'; return { ad: diger ? ($('#' + adId).value || '').trim() : sel.value, kod: diger || !o ? '' : o.dataset.kod || '', diger }; };
+  const onAltSerit = (tur, etiket) => `<span class="tk-on-uyari" id="tkOnUyari"></span><span style="margin-left:auto"></span><button type="button" class="tk-dgm" data-p-kapat>Vazgeç</button>${tur ? `<button type="button" class="tk-dgm ana" data-on-kaydet="${tur}"><i class="fas fa-floppy-disk"></i>${etiket}</button>` : ''}`;
+  function onayPen(tur, L) {
+    if (!L.length) return; const tek = L.length === 1 ? `${esc(L[0].kod)} · ${esc(L[0].ad)}` : `${L.length} Cari`, alt = `${esc(ON.donemAd)} Ay Sonu · ${trh(ON.bit)}`;
+    if (tur === 'gecmis') {
+      const r = L[0], ay = (ON.cariAylar || {})[r.kod] || []; onPen = { tur, L };
+      penAc(`Bakiye Onay Geçmişi · ${tek}`, `${r.gecmis.length} Kayıt`, `<div class="tk-on-aylar">${ay.map(a => `<span title="${esc(a.ad)}">${esc(a.ad)}${onRozet(a.durum)}</span>`).join('')}</div><div class="tk-on-kaydir"><table class="tk-on-mini"><thead><tr><th>Dönem</th><th>Tarih</th><th>Kişi</th><th>İşlem</th><th>Uyumsuzluk Nedeni</th><th>Detay</th><th>Bakiye</th><th>Kaynak Farkı</th><th>Görev</th></tr></thead><tbody>${r.gecmis.map(k => `<tr><td>${esc(k.donemAd || '—')}</td><td>${esc(k.tarih)}</td><td>${esc(k.kisi || '—')}</td><td>${rozet(k.islem, k.islem === 'Onay' ? 'ok' : 'hata')}</td><td>${esc(k.neden || '—')}</td><td class="sol">${esc(k.detay || '—')}</td><td>${esc(k.bakiyeOzet || '—')}</td><td>${esc(k.farkOzet || '—')}</td><td>${k.gorevId ? `#${k.gorevId}${k.atanan ? ' · ' + esc(k.atanan) : ''}` : '—'}</td></tr>`).join('') || '<tr><td colspan="9">Kayıt Yok</td></tr>'}</tbody><tfoot><tr><td colspan="9">Toplam · ${r.gecmis.length} Kayıt</td></tr></tfoot></table></div>`, onAltSerit());
+      return;
+    }
+    if (tur === 'gorev') {
+      const r = L[0], g = r.gorev; if (!g) return; onPen = { tur, L };
+      const islemler = g.durum === 'Düzeltildi' ? [['guncelle', 'Yeniden Ata / Termin Değiştir'], ['iptal', 'Görevi İptal Et']] : [['duzeltildi', 'Düzeltildi — Düzeltmeyi Yaptım, Onaya Gönder'], ['guncelle', 'Yeniden Ata / Termin Değiştir'], ['iptal', 'Görevi İptal Et']];
+      penAc(`Muhasebe Görevi #${g.id} · ${tek}`, `${alt} · ${esc(g.atayan || '')} Yönlendirdi · ${esc(g.tarih)}`, onOzetH(L) + `<div class="tk-on-ozet"><div><b>Atanan:</b> ${esc(g.atanan)}${g.atananEposta ? ' · ' + esc(g.atananEposta) : ''}</div><div><b>Termin:</b> ${trh(g.termin)}${g.gecikti ? ' · <b class="gec">Gecikti</b>' : g.terminGun !== null ? ` · ${g.terminGun} gün` : ''} · ${esc(g.oncelik)}</div><div><b>Görev Durumu:</b> ${onGorevRozet(g.durum)}${g.iade ? ` · ${g.iade} İade` : ''}</div><div class="g3"><b>Uyumsuzluk:</b> ${esc(g.neden)} — ${esc(g.aciklama || '—')}</div>${g.duzeltme ? `<div class="g3"><b>Düzeltme:</b> ${esc(g.duzeltme)} · ${esc(g.duzelten)} — ${esc(g.duzeltmeNotu || '—')}</div>` : ''}</div>`
+        + `<div class="tk-on-secim">${islemler.map(([k, e], i) => `<label><input type="radio" name="tkOnGorevIslem" value="${k}"${i === 0 ? ' checked' : ''}>${esc(e)}</label>`).join('')}</div>`
+        + `<div class="tk-on-form"><div class="g4"><label for="tkOnGorevNot">Not (Düzeltme Açıklaması / İptal Nedeni)</label><input id="tkOnGorevNot" type="text"></div></div>`
+        + `<div class="tk-on-form" id="tkOnGorevAta" hidden><div class="g2"><label for="tkOnAtanan">Atanan Kişi</label>${onKisiSec('tkOnAtanan', '— Seçin —', g.atanan)}</div><div><label for="tkOnAtananAd">Diğer Kişi Adı</label><input id="tkOnAtananAd" type="text" value="${esc((ON.kisiler || []).some(k => k.ad === g.atanan) ? '' : g.atanan)}"></div><div><label for="tkOnEposta">E-posta (Bildirim)</label><input id="tkOnEposta" type="text" value="${esc(g.atananEposta || '')}"></div><div><label for="tkOnTermin">Termin</label><input id="tkOnTermin" type="date" value="${esc(g.termin || '')}"></div></div>`
+        + (g.durum === 'Düzeltildi' ? `<div class="tk-on-bilgi">Onay / İade: Satırdaki Düğmelerden (Operasyon Sorumlusu)</div>` : ''), onAltSerit('gorev', 'Kaydet'));
+      onKisiBagla('tkOnAtanan', 'tkOnAtananAd', 'tkOnEposta'); const ata = $('#tkOnGorevAta'), uy = () => { ata.hidden = ($('input[name=tkOnGorevIslem]:checked') || {}).value !== 'guncelle'; }; $$('input[name=tkOnGorevIslem]').forEach(x => x.addEventListener('change', uy)); uy();
+      return;
+    }
+    if (ON.acik && tur !== 'sorumlu') { mesaj('warning', `${esc(ON.donemAd)} bitmeden ay sonu onayı verilmez.`); return; }
+    const yetkili = L.filter(onYetki), uygun = tur === 'sorumlu' ? yetkili : yetkili.filter(r => r.durum !== 'Muhasebede'), disi = L.length - uygun.length;
+    if (!uygun.length) { mesaj('warning', tur === 'sorumlu' || yetkili.length !== L.length ? 'Seçilen carilerde işlem yetkiniz yok: işlemi operasyon sorumlusu ya da yönetici yapar.' : 'Seçilen cariler muhasebede; görev düzeltilince işlem yapılır.'); return; }
+    onPen = { tur, L: uygun }; const ad = uygun.length === 1 ? `${esc(uygun[0].kod)} · ${esc(uygun[0].ad)}` : `${uygun.length} Cari`, disiNot = disi ? ` · ${disi} Cari Kapsam Dışı` : '';
+    if (tur === 'onay') penAc(`Bakiye Onayı · ${ad}`, alt + disiNot, onOzetH(uygun) + `<div class="tk-on-form"><div class="g4"><label for="tkOnNot">Onay Notu (İsteğe Bağlı)</label><input id="tkOnNot" type="text"></div></div>`, onAltSerit('onay', 'Onayla'));
+    else if (tur === 'yonlendir') {
+      const yeni = uygun.filter(r => r.durum !== 'Düzeltildi · Onay Bekliyor'), iade = uygun.length - yeni.length, b = bugunD(); b.setDate(b.getDate() + 7);
+      penAc(`${yeni.length ? 'Muhasebeye Yönlendir' : 'Muhasebeye İade Et'} · ${ad}`, alt + disiNot + (iade ? ` · ${iade} Caride Görev Aynı Kişiye İade Edilir` : ''), onOzetH(uygun)
+        + `<div class="tk-on-form"><div class="g2"><label for="tkOnNeden">Uyumsuzluk Nedeni</label><select id="tkOnNeden"><option value="">— Seçin —</option>${(ON.nedenler || []).map(n => `<option>${esc(n)}</option>`).join('')}</select></div><div class="g4"><label for="tkOnDetay">Detay (Elle Yazılır)</label><textarea id="tkOnDetay" rows="2"></textarea></div></div>`
+        + (yeni.length ? `<div class="tk-on-form"><div class="g2"><label for="tkOnAtanan">Muhasebede Görevi Alacak Kişi</label>${onKisiSec('tkOnAtanan', '— Seçin —', '')}</div><div><label for="tkOnAtananAd">Diğer Kişi Adı</label><input id="tkOnAtananAd" type="text"></div><div><label for="tkOnEposta">E-posta (Bildirim)</label><input id="tkOnEposta" type="text"></div><div><label for="tkOnTermin">Termin</label><input id="tkOnTermin" type="date" value="${iso(b)}"></div><div><label for="tkOnOncelik">Öncelik</label><select id="tkOnOncelik">${(ON.oncelikler || ['Normal', 'Yüksek', 'Acil']).map(o => `<option>${esc(o)}</option>`).join('')}</select></div></div>` : ''), onAltSerit('yonlendir', yeni.length ? 'Muhasebeye Yönlendir' : 'İade Et'));
+      onKisiBagla('tkOnAtanan', 'tkOnAtananAd', 'tkOnEposta');
+    } else {
+      penAc(`Operasyon Sorumlusu · ${ad}`, disi ? `${disi} Cari Kapsam Dışı (Sorumlusu Başka)` : '', onOzetH(uygun) + `<div class="tk-on-form"><div class="g2"><label for="tkOnSorumlu">Operasyon Sorumlusu</label>${onKisiSec('tkOnSorumlu', '— Atamayı Kaldır —', uygun.length === 1 ? uygun[0].sorumlu : '')}</div><div class="g2"><label for="tkOnSorumluAd">Diğer Kişi Adı</label><input id="tkOnSorumluAd" type="text" value="${esc(uygun.length === 1 && !(ON.kisiler || []).some(k => k.ad === uygun[0].sorumlu) ? uygun[0].sorumlu : '')}"></div></div>`, onAltSerit('sorumlu', 'Kaydet'));
+      onKisiBagla('tkOnSorumlu', 'tkOnSorumluAd');
+    }
+  }
+  async function onayKaydet(tur) {
+    if (!onPen) return; const kodlar = onPen.L.map(r => r.kod), uyar = m => { const u = $('#tkOnUyari'); if (u) u.textContent = m; }, deger = id => (($('#' + id) || {}).value || '').trim(); let j = null;
+    const epostaAc = g => { if (g && g.atananEposta) window.location.href = 'mailto:' + encodeURIComponent(g.atananEposta) + '?subject=' + encodeURIComponent(g.konu || '') + '&body=' + encodeURIComponent((g.govde || '').replace(/\{portal\}/g, location.origin)); };
+    try {
+      if (tur === 'onay') j = await post('/BakiyeOnay/Kaydet', { kodlar, islem: 'onay', donem: ON.donem, detay: deger('tkOnNot') });
+      else if (tur === 'yonlendir') {
+        const neden = deger('tkOnNeden'), detay = deger('tkOnDetay'), a = onKisiOku('tkOnAtanan', 'tkOnAtananAd'), yeni = onPen.L.some(r => r.durum !== 'Düzeltildi · Onay Bekliyor');
+        if (!neden) { uyar('Uyumsuzluk nedenini seçin.'); return; } if (neden === 'Diğer' && !detay) { uyar('"Diğer" seçildiğinde detay yazılmalı.'); return; } if (yeni && !a.ad) { uyar('Muhasebede görevi alacak kişiyi seçin.'); return; }
+        j = await post('/BakiyeOnay/Kaydet', { kodlar, islem: 'yonlendir', donem: ON.donem, neden, detay, atanan: a.ad, atananKod: a.kod, atananEposta: deger('tkOnEposta'), termin: deger('tkOnTermin') || null, oncelik: deger('tkOnOncelik') || 'Normal' });
+        if (j && j.success) epostaAc(j.gorev);
+      } else if (tur === 'sorumlu') {
+        const a = onKisiOku('tkOnSorumlu', 'tkOnSorumluAd'); if (a.diger && !a.ad) { uyar('Sorumlunun adını yazın.'); return; }
+        j = await post('/BakiyeOnay/SorumluKaydet', { kodlar, sorumlu: a.ad, sorumluKod: a.kod, donem: ON.donem });
+      } else if (tur === 'gorev') {
+        const g = onPen.L[0].gorev, islem = ($('input[name=tkOnGorevIslem]:checked') || {}).value, o = { id: g.id, islem, not: deger('tkOnGorevNot'), onayDonem: ON.donem };
+        if (islem === 'guncelle') { const a = onKisiOku('tkOnAtanan', 'tkOnAtananAd'); if (!a.ad) { uyar('Atanacak kişiyi seçin.'); return; } Object.assign(o, { atanan: a.ad, atananKod: a.kod, atananEposta: deger('tkOnEposta'), termin: deger('tkOnTermin') || null }); }
+        if (islem === 'iptal' && !window.confirm(`#${g.id} görevi iptal edilsin mi? Bakiye yeniden onay bekler.`)) return;
+        j = await post('/BakiyeOnay/Gorev', o); if (j && j.success && islem === 'guncelle') epostaAc(j.gorev);
+      }
+    } catch (x) { j = { success: false, message: 'Ağ hatası.' }; }
+    if (!j || !j.success) { uyar((j || {}).message || 'Kaydedilemedi.'); return; }
+    penKapat(); onPen = null; ON = j.veri; secKume('onay').clear(); mesaj('success', esc(j.message)); ciz();
+  }
+  kok.addEventListener('click', e => {
+    const dn = e.target.closest('[data-on-donem]'); if (dn) { secKume('onay').clear(); onayYukle(dn.dataset.onDonem); return; }
+    const md = e.target.closest('[data-on-mod]'); if (md) { onMod = md.dataset.onMod; ciz(); return; }
+    const tp = e.target.closest('[data-on-toplu]'); if (tp && ON) { const S = secKume('onay'), L = ON.satirlar.filter(r => S.has(r.kod)); if (!L.length) { mesaj('warning', 'Önce listeden cari seçin (satır başındaki kutu).'); return; } onayPen(tp.dataset.onToplu, L); return; }
+    const on = e.target.closest('[data-on]'); if (on && ON) { e.preventDefault(); e.stopPropagation(); const r = ON.satirlar.find(x => x.kod === on.dataset.kod); if (r) onayPen(on.dataset.on, [r]); }
+  });
+  if (pPen) pPen.addEventListener('click', e => { const k = e.target.closest('[data-on-kaydet]'); if (k) onayKaydet(k.dataset.onKaydet); });
+
+  const CIZ = { onay: cizOnay, ozel: cizOzel, ozet: cizOzet, cari: cizCari, kartlar: cizKartlar, acik: cizAcik, hafta: cizHafta, banka: cizBanka, aylik: cizAylik, plan: cizPlan, surec: cizSurec, vftakip: cizVfTakip, vade: cizVade, kapama: cizKapama, satis: cizSatis };
   function ciz() {
     if (!K) return; const rapor = RAPOR.includes(aktif), cubuk = aktif !== 'yeni' && aktif !== 'adat' && aktif !== 'cek';   // çubuk Tahsilatlar, Kesilen Fark Faturaları ve (19 Kas gece, kullanıcı) ihracat sekmelerinde de: müşteri kümesi ihracat listelerine gider (ibSuzgecYaz)
     $('#tkFiltreKart').style.display = cubuk ? '' : 'none'; $('#tkExcel').style.display = aktif === 'yeni' || aktif === 'adat' || aktif === 'cek' ? 'none' : '';
@@ -1765,7 +1927,7 @@
   $('#tkExcel').addEventListener('click', () => {
     if (!window.TabloExcel) { mesaj('danger', 'Excel aktarımı yüklenemedi.'); return; }
     if (IB(aktif)) { if (window.IhracatFinans) window.IhracatFinans.excel(); return; }   // ihracat sekmeleri: ihracat-finans.js'in Excel'i (açık sekmenin tablosu)
-    const S = { ozet: [['#tkTablo-is', 'Bekleyen İşler'], ['#tkTablo-sirket', 'Şirket Özeti'], ['#tkTablo-temsilci', 'Temsilci Özeti']], cari: [['#tkTablo-cari', 'Alacak Takibi']], kartlar: [['#tkTablo-kartlar', 'Müşteri Cari Kartları']], acik: [['#tkTablo-acik', 'Açık Faturalar']], hafta: [['#tkTablo-hafta', 'Haftalık Beklenen'], ['#tkTablo-haftaDetay', 'Haftanın Faturaları']],
+    const S = { ozet: [['#tkTablo-is', 'Bekleyen İşler'], ['#tkTablo-sirket', 'Şirket Özeti'], ['#tkTablo-temsilci', 'Temsilci Özeti']], cari: [['#tkTablo-cari', 'Alacak Takibi']], kartlar: [['#tkTablo-kartlar', 'Müşteri Cari Kartları']], onay: [['#tkTablo-onay', 'Bakiye Onayı' + (ON ? ' · ' + ON.donemAd : '')]], acik: [['#tkTablo-acik', 'Açık Faturalar']], hafta: [['#tkTablo-hafta', 'Haftalık Beklenen'], ['#tkTablo-haftaDetay', 'Haftanın Faturaları']],
       banka: [['#tkTablo-banka', 'Banka Tahsilatları']], surec: [['#tkTablo-surec', SG === 'not' ? 'Görüşme Notları' : 'Aylık Süreç']], vftakip: [['#tkTablo-vftakip', 'Vade Farkı Takibi']], vade: [['#tkTablo-vade', 'Gecikmeli Tahsilatlar']], kapama: [['#tkTablo-kapama', 'Kapama Robotu']], liste: [['#thListe', 'Tahsilatlar'], ['#tkTablo-vade', 'Gecikmeli Tahsilatlar']], fatura: [['#thFaturaListe', 'Kesilen Fark Faturaları']],
       ozel: [['#tkTablo-ozel', 'Özel Rapor' + (orAyar.ad ? ' · ' + orAyar.ad : '')]],
       // Satış Raporu: yalnız ekranda görünen kırılımlar (Görünüm düğmesi) aktarılır
@@ -1779,7 +1941,7 @@
   async function yukle() {
     try {
       const [k, b] = await Promise.all([fetch('/Tahsilat/KonsolideTakip').then(r => r.json()), fetch('/Tahsilat/BankaHareketleri').then(r => r.json())]);
-      K = k; B = b; kirli = false;
+      K = k; B = b; kirli = false; ON = null;   /* Bakiye Onayı verisi cari hareketlerine bağlı: sekme açılınca yeniden okunur */
       ciz();
     } catch (x) { mesaj('danger', 'Veri yüklenemedi: ' + esc(x.message)); }
   }
@@ -1835,7 +1997,7 @@
     if (kaydir && kaydir[0] === hedef) { hedef.scrollTop = kaydir[1]; hedef.scrollLeft = kaydir[2]; }
     if (window.scrollY > 0 && document.documentElement.scrollHeight <= window.innerHeight + 2) window.scrollTo(0, 0);
   }
-  let z = 0; const planla = () => { clearTimeout(z); z = setTimeout(() => { sigdir(); if (window.tkMatrisHizala) window.tkMatrisHizala(); if (window.tkOrSigdir) window.tkOrSigdir(); }, 90); };   // ekranı doldurunca kaydırma çubuğu payı değişir → aylık matris tabloları yeniden hizalanır
+  let z = 0; const planla = () => { clearTimeout(z); z = setTimeout(() => { sigdir(); if (window.tkMatrisHizala) window.tkMatrisHizala(); if (window.tkOrSigdir) window.tkOrSigdir(); if (window.tkOnayHizala) window.tkOnayHizala(); }, 90); };   // ekranı doldurunca kaydırma çubuğu payı değişir → aylık matris tabloları yeniden hizalanır
   new MutationObserver(planla).observe(kok, { childList: true, subtree: true });
   window.addEventListener('resize', planla); kok.addEventListener('click', e => { if (e.target.closest('#tkSekmeler button, .na-sekme button')) planla(); });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(planla);

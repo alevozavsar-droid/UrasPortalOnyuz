@@ -9,7 +9,7 @@ using System.Linq;
 
 namespace WebApplication3.Data
 {
-    public class EkSatir { public string Taraf { get; set; } public DateTime Tarih { get; set; } public string Belge { get; set; } public string Tip { get; set; } public string Aciklama { get; set; } public string Pb { get; set; } public decimal Borc { get; set; } public decimal Alacak { get; set; } public string Fis { get; set; } public string IslemTipi { get; set; } }
+    public class EkSatir { public string Taraf { get; set; } public DateTime Tarih { get; set; } public string Belge { get; set; } public string Tip { get; set; } public string Aciklama { get; set; } public string Pb { get; set; } public decimal Borc { get; set; } public decimal Alacak { get; set; } public string Fis { get; set; } public string IslemTipi { get; set; } /* 2 Ara 2026: belge para birimindeki tutar (Bakiye Onayı › Dövizli Getir); Borc / Alacak TL karşılığıdır */ public decimal BorcD { get; set; } public decimal AlacakD { get; set; } }
     public class EkEslesme { public EkSatir Cari { get; set; } public EkSatir Hesap { get; set; } public string Durum { get; set; } public string Neden { get; set; } public string Oneri { get; set; } public decimal Fark { get; set; } }
     public class EkDuzeltme { public int Id { get; set; } public DateTime Zaman { get; set; } public string CariKodu { get; set; } public string CariAd { get; set; } public string FisNo { get; set; } public string Tur { get; set; } public string Aciklama { get; set; } public decimal Tutar { get; set; } public string Kullanici { get; set; } }
 
@@ -25,7 +25,7 @@ namespace WebApplication3.Data
 
         /// <summary>Cari tarafı: Cari Mutabakat hareketleri (tarih aralığında). Belge tipine göre borç / alacak zaten MtHareket'te.</summary>
         public static List<EkSatir> CariSatirlari(MtCari c, DateTime bas, DateTime bit) => c.Hareketler.Where(h => h.Tarih.Date >= bas.Date && h.Tarih.Date <= bit.Date).OrderBy(h => h.Tarih).ThenBy(h => h.Id)
-            .Select(h => new EkSatir { Taraf = "Cari", Tarih = h.Tarih, Belge = h.BelgeNo, Tip = h.BelgeTipi, Aciklama = h.Aciklama, Pb = h.ParaBirimi, Borc = Tl(h.Borc, h.ParaBirimi), Alacak = Tl(h.Alacak, h.ParaBirimi), Fis = FisNo(h), IslemTipi = h.IslemTipi }).ToList();
+            .Select(h => new EkSatir { Taraf = "Cari", Tarih = h.Tarih, Belge = h.BelgeNo, Tip = h.BelgeTipi, Aciklama = h.Aciklama, Pb = h.ParaBirimi, Borc = Tl(h.Borc, h.ParaBirimi), Alacak = Tl(h.Alacak, h.ParaBirimi), Fis = FisNo(h), IslemTipi = h.IslemTipi, BorcD = h.Borc, AlacakD = h.Alacak }).ToList();
         static decimal Tl(decimal v, string pb) => Math.Round(v * (pb == "TL" || pb == "TRY" || string.IsNullOrEmpty(pb) ? 1m : (MutabakatOrnek.Kurlar.TryGetValue(pb, out var k) ? k : 1m)), 2);
 
         /// <summary>Hesap tarafı: cari satırlarından türetilir; deterministik farklar eklenir. Düzeltme fişi atılmış farklar giderilmiş sayılır.</summary>
@@ -34,17 +34,17 @@ namespace WebApplication3.Data
             var l = new List<EkSatir>(); int z = Math.Abs(Seed("hs" + c.CariKodu)); var rnd = new Random(z);
             for (int i = 0; i < cari.Count; i++)
             {
-                var s = cari[i]; var h = new EkSatir { Taraf = "Hesap", Tarih = s.Tarih, Belge = s.Belge, Tip = s.Tip, Aciklama = s.Aciklama, Pb = s.Pb, Borc = s.Borc, Alacak = s.Alacak, Fis = s.Fis, IslemTipi = s.IslemTipi };
+                var s = cari[i]; var h = new EkSatir { Taraf = "Hesap", Tarih = s.Tarih, Belge = s.Belge, Tip = s.Tip, Aciklama = s.Aciklama, Pb = s.Pb, Borc = s.Borc, Alacak = s.Alacak, Fis = s.Fis, IslemTipi = s.IslemTipi, BorcD = s.BorcD, AlacakD = s.AlacakD };
                 bool duz = _duzeltildi.Contains(c.CariKodu + "|" + s.Belge);
                 int f = (z + i * 7) % 23;
                 if (!duz && f == 0 && s.Tip == "Fatura" && i >= cari.Count - 6) continue;                                                            // fatura muhasebeye aktarılmamış → yalnız caride
                 if (!duz && f == 1 && s.Pb != "TL" && s.Pb != "TRY") { if (h.Borc > 0) h.Borc = Math.Round(h.Borc * 0.994m, 2); else h.Alacak = Math.Round(h.Alacak * 0.994m, 2); h.Aciklama += " (muhasebe kuru)"; }   // kur farkı
-                if (!duz && f == 2 && (s.Pb == "TL" || s.Pb == "TRY")) { if (h.Borc > 0) h.Borc += 0.10m; else h.Alacak += 0.10m; }                   // kuruş farkı
+                if (!duz && f == 2 && (s.Pb == "TL" || s.Pb == "TRY")) { if (h.Borc > 0) { h.Borc += 0.10m; h.BorcD += 0.10m; } else { h.Alacak += 0.10m; h.AlacakD += 0.10m; } }                   // kuruş farkı
                 l.Add(h);
-                if (!duz && f == 3 && (s.Tip == "Tahsilat" || s.Tip == "Ödeme") && i >= cari.Count - 8) l.Add(new EkSatir { Taraf = "Hesap", Tarih = s.Tarih, Belge = s.Belge, Tip = s.Tip, Aciklama = s.Aciklama + " (mükerrer fiş)", Pb = s.Pb, Borc = s.Borc, Alacak = s.Alacak, Fis = s.Fis + "-M", IslemTipi = s.IslemTipi });
+                if (!duz && f == 3 && (s.Tip == "Tahsilat" || s.Tip == "Ödeme") && i >= cari.Count - 8) l.Add(new EkSatir { Taraf = "Hesap", Tarih = s.Tarih, Belge = s.Belge, Tip = s.Tip, Aciklama = s.Aciklama + " (mükerrer fiş)", Pb = s.Pb, Borc = s.Borc, Alacak = s.Alacak, Fis = s.Fis + "-M", IslemTipi = s.IslemTipi, BorcD = s.BorcD, AlacakD = s.AlacakD });
             }
-            if (!_duzeltildi.Contains(c.CariKodu + "|KF") && z % 9 == 0 && cari.Count > 0) { var t = cari.Last().Tarih.AddDays(-rnd.Next(1, 10)); bool mus = c.Kart?.KartTipi != "Tedarikçi"; decimal kf = rnd.Next(800, 9000); l.Add(new EkSatir { Taraf = "Hesap", Tarih = t, Belge = $"KFF-{t:yyyy}-{rnd.Next(100, 999)}", Tip = "Kur Farkı", Aciklama = "Dönem sonu kur farkı fişi (cariye işlenmemiş)", Pb = "TL", Borc = mus ? kf : 0, Alacak = mus ? 0 : kf, Fis = $"{t:yyMM}-{rnd.Next(1000, 9999)}", IslemTipi = "X" }); }
-            if (!_duzeltildi.Contains(c.CariKodu + "|MH") && z % 11 == 0 && cari.Count > 0) { var t = cari.Last().Tarih.AddDays(-rnd.Next(2, 20)); decimal m = rnd.Next(1500, 25000); l.Add(new EkSatir { Taraf = "Hesap", Tarih = t, Belge = $"MHS-{t:yyyy}-{rnd.Next(100, 999)}", Tip = "Mahsup", Aciklama = "Grup içi mahsup fişi (cari ekstresinde yok)", Pb = "TL", Borc = 0, Alacak = m, Fis = $"{t:yyMM}-{rnd.Next(1000, 9999)}", IslemTipi = "X" }); }
+            if (!_duzeltildi.Contains(c.CariKodu + "|KF") && z % 9 == 0 && cari.Count > 0) { var t = cari.Last().Tarih.AddDays(-rnd.Next(1, 10)); bool mus = c.Kart?.KartTipi != "Tedarikçi"; decimal kf = rnd.Next(800, 9000); l.Add(new EkSatir { Taraf = "Hesap", Tarih = t, Belge = $"KFF-{t:yyyy}-{rnd.Next(100, 999)}", Tip = "Kur Farkı", Aciklama = "Dönem sonu kur farkı fişi (cariye işlenmemiş)", Pb = "TL", Borc = mus ? kf : 0, Alacak = mus ? 0 : kf, BorcD = mus ? kf : 0, AlacakD = mus ? 0 : kf, Fis = $"{t:yyMM}-{rnd.Next(1000, 9999)}", IslemTipi = "X" }); }
+            if (!_duzeltildi.Contains(c.CariKodu + "|MH") && z % 11 == 0 && cari.Count > 0) { var t = cari.Last().Tarih.AddDays(-rnd.Next(2, 20)); decimal m = rnd.Next(1500, 25000); l.Add(new EkSatir { Taraf = "Hesap", Tarih = t, Belge = $"MHS-{t:yyyy}-{rnd.Next(100, 999)}", Tip = "Mahsup", Aciklama = "Grup içi mahsup fişi (cari ekstresinde yok)", Pb = "TL", Borc = 0, Alacak = m, BorcD = 0, AlacakD = m, Fis = $"{t:yyMM}-{rnd.Next(1000, 9999)}", IslemTipi = "X" }); }
             return l.OrderBy(x => x.Tarih).ThenBy(x => x.Belge).ToList();
         }
         /// <summary>Satır eşleştirme: belge no + taraf; tutar farkı, yalnız cari, yalnız hesap, mükerrer.</summary>

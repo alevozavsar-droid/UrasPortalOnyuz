@@ -112,7 +112,8 @@ namespace WebApplication3.Controllers
         {
             var h = IbkbOrnek.GorevKaydet(d, Kullanici, out var g);
             string islem = (d?.Islem ?? "").ToLowerInvariant();
-            string m = islem == "duzeltildi" ? "Görev Düzeltildi olarak işaretlendi; muhasebe onayı bekliyor." : islem == "onayla" ? "Düzeltme onaylandı; görev kapandı." : islem == "iade" ? "Görev iade edildi; atanan kişi yeniden düzeltecek." : islem == "iptal" ? "Görev iptal edildi." : islem == "guncelle" ? "Görev güncellendi." : $"Düzeltme görevi {g?.Atanan} kişisine atandı (#{g?.Id})";
+            // 2 Ara 2026: Bakiye Onayı'ndan yönlendirilen görevde (Neden dolu) kapanış onayını operasyon sorumlusu verir
+            string m = islem == "duzeltildi" ? (string.IsNullOrEmpty(g?.Neden) ? "Görev Düzeltildi olarak işaretlendi; muhasebe onayı bekliyor." : $"Görev Düzeltildi olarak işaretlendi; {g.Atayan} onayı bekleniyor (Bakiye Onayı).") : islem == "onayla" ? "Düzeltme onaylandı; görev kapandı." : islem == "iade" ? "Görev iade edildi; atanan kişi yeniden düzeltecek." : islem == "iptal" ? "Görev iptal edildi." : islem == "guncelle" ? "Görev güncellendi." : $"Düzeltme görevi {g?.Atanan} kişisine atandı (#{g?.Id})";
             return Json(new { success = h == null, message = h ?? m + (g != null && g.Bildirim != "" && (islem == "ata" || islem == "" || islem == "guncelle" || islem == "iade") ? " · " + g.Bildirim : ""), gorev = g == null ? null : GorevKisa(g), veri = h == null ? IbkbOrnek.Paket() : null });
         }
         /// <summary>Müşteriye mutabakat gönderimi (E-posta / WhatsApp; bakiye ya da ekstre); id > 0 ise yanıt (Mutabık / İtirazlı).</summary>
