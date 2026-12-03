@@ -55,9 +55,26 @@ namespace WebApplication3.Data
         //   Iletisim: giden / gelen her mesaj (kanal, içerik türleri, metin, bağlantılar, yanıt türü, ödeme sözü). Talep: müşterinin istediği belge (Bekliyor → Gönderildi / Otomatik Gönderildi).
         //   OtoYanit: talep gelince belge kendiliğinden gönderilsin mi. WhatsApp tarafı simülasyondur: gelen mesaj /Tahsilat/WhatsAppGelen ucuyla işlenir (gerçek webhook aynı uca bağlanır);
         //   giden mesaj için wa.me / mailto bağlantısı açılır ve kayıt düşer.
-        public static readonly string[] IcerikTurleri = { "Mutabakat", "Cari Ekstre", "Ödeme Planı · Tahsilat Simülasyonu", "Ödeme Planı · Faturalar" };
+        // 3 Ara 2026 (kullanıcı: "Aylık Süreç ve Müşteri İletişimi Geliştirmeleri"): belge türleri X Ekstresi · R Ekstresi · Cari Bakiye Bildirimi · Cari Mutabakat Talebi öne alındı
+        //   (eski "Mutabakat" = "Cari Mutabakat Talebi"; eski kayıt ve taleplerde IcerikAd ile eşlenir); her gönderim dönemi, bildirilen bakiyesi, gönderim ve mutabakat durumuyla saklanır.
+        public static readonly string[] IcerikTurleri = { "X Ekstresi", "R Ekstresi", "Cari Bakiye Bildirimi", "Cari Mutabakat Talebi", "Cari Ekstre", "Ödeme Planı · Tahsilat Simülasyonu", "Ödeme Planı · Faturalar" };
+        public const string MutabakatTalebi = "Cari Mutabakat Talebi";
+        public static string IcerikAd(string x) { x = (x ?? "").Trim(); return x == "Mutabakat" ? MutabakatTalebi : x; }
+        /// <summary>Gönderim durumu: Hazırlandı (kayıt + belgeler hazır, bağlantı açılmadı) · Gönderildi (WhatsApp / e-posta bağlantısı açıldı ya da elle işaretlendi) · Gönderilemedi (kanal için iletişim bilgisi yok).</summary>
+        public static readonly string[] GonderimDurumlari = { "Hazırlandı", "Gönderildi", "Gönderilemedi" };
         public class Iletisim
         {
+            /// <summary>Giden kayıtta gönderim durumu (GonderimDurumlari); boş = eski kayıt.</summary>
+            public string Durum { get; set; } = "";
+            public string DurumNot { get; set; } = "";
+            /// <summary>Dönem: guncel | aylik | son3 | son6 | yillik | ozel; adı ("Kasım 2026"), başlangıç / bitiş (yyyy-MM-dd; güncel bakiyede başlangıç boş).</summary>
+            public string DonemTur { get; set; } = ""; public string DonemAd { get; set; } = ""; public string Bas { get; set; } = ""; public string Bit { get; set; } = "";
+            /// <summary>Dönem kapanışındaki bakiye (TL karşılığı): R, X ve toplam; BakiyeTip = müşteriye bildirilenler (T / R / X); BakiyeMetin = bildirilen bakiyenin para birimi kırılımlı metni.</summary>
+            public decimal BakiyeR { get; set; } public decimal BakiyeX { get; set; } public decimal BakiyeT { get; set; } public List<string> BakiyeTip { get; set; } = new List<string>(); public string BakiyeMetin { get; set; } = "";
+            /// <summary>Toplu gönderim numarası (aynı anda gönderilen müşteriler); 0 = tek müşteri.</summary>
+            public int TopluId { get; set; }
+            /// <summary>Cari Mutabakat Talebi gönderildiyse e-mutabakat belge no ve son bilinen yanıt durumu (Yanıt Bekliyor | Mutabık | İtirazlı).</summary>
+            public string MutabakatBelge { get; set; } = ""; public string MutabakatDurum { get; set; } = "";
             public int Id { get; set; }
             public string CariKodu { get; set; }
             public DateTime Zaman { get; set; }
@@ -135,10 +152,10 @@ namespace WebApplication3.Data
         {
             if (_ornek != null) return _ornek;
             var l = new List<Not>(); var b = DateTime.Today; var ay = new DateTime(b.Year, b.Month, 1); var gecen = ay.AddMonths(-1); int id = 0;
-            void N(DateTime gun, int saat, string kod, string kanal, string kisi, string sonuc, string metin, int sozGun = 0, decimal soz = 0)
+            void N(DateTime gun, int saat, string kod, string kanal, string kisi, string sonuc, string metin, int sozGun = 0, decimal soz = 0, string kim = "Nazlı Erdem")
             {
                 var z = gun.AddHours(saat).AddMinutes(10 + id * 7 % 45); if (z.Date > b) return;
-                l.Add(new Not { Id = -(++id), CariKodu = kod, Donem = z.ToString("yyyy-MM"), Zaman = z, Kullanici = "Nazlı Erdem", Kanal = kanal, Gorusulen = kisi, Sonuc = sonuc, SozTarihi = sozGun > 0 ? gun.AddDays(sozGun).ToString("yyyy-MM-dd") : "", SozTutar = soz, Metin = metin, Ornek = true });
+                l.Add(new Not { Id = -(++id), CariKodu = kod, Donem = z.ToString("yyyy-MM"), Zaman = z, Kullanici = kim, Kanal = kanal, Gorusulen = kisi, Sonuc = sonuc, SozTarihi = sozGun > 0 ? gun.AddDays(sozGun).ToString("yyyy-MM-dd") : "", SozTutar = soz, Metin = metin, Ornek = true });
             }
             N(ay.AddDays(8), 10, "120.008", "Telefon", "Stefan Weber", "Ödeme Sözü Alındı", "Eski açık kalem için mutabakat istedi; güncel faturaları ay sonundan önce ödeyeceğini söyledi.", 16, 1_500_000m);
             N(ay.AddDays(9), 11, "120.014", "Telefon", "Karen Miller", "Ulaşılamadı", "İki kez arandı, yanıt yok; e-posta ile ekstre gönderildi.");
@@ -149,6 +166,14 @@ namespace WebApplication3.Data
             N(gecen.AddDays(13), 11, "120.008", "Telefon", "Stefan Weber", "Tekrar Aranacak", "Muhasebe sorumlusu izinde; dönünce ödeme planı bildirecek.");
             N(gecen.AddDays(16), 14, "120.014", "E-posta", "Karen Miller", "Bilgi Verildi", "Ekstre ve vade farkı hesabı gönderildi.");
             N(gecen.AddDays(17), 10, "120.006", "Telefon", "Pınar Ak", "Ödeme Sözü Alındı", "Grup içi mahsup ay sonunda yapılacak.", 12, 300_000m);
+            // 3 Ara 2026 (kullanıcı: "Aylık Süreç'e daha fazla örnek koy"): ek yurtiçi örnek müşterilerin (120.020 – 120.031) görüşme notları — bu ayın ilk günleri ve geçen ay; notu giren kişiler kullanıcının verdiği tahsilat ekibi
+            N(ay.AddDays(1), 10, "120.020", "Telefon", "Tuncay Erdem", "Ödeme Sözü Alındı", "Vadesi geçen faturayı haftaya havale edecek.", 7, 250_000m, "Melike Ural Kaya");
+            N(ay.AddDays(1), 14, "120.021", "Telefon", "Selim Arıkan", "Tekrar Aranacak", "Muhasebe toplantıda; öğleden sonra yeniden aranacak.", 0, 0, "Ahmet Özkan");
+            N(ay.AddDays(2), 9, "120.025", "WhatsApp", "Hacer Bozkurt", "Ödeme Sözü Alındı", "Ay ortasında vadeli çek verecek.", 12, 400_000m, "Berk Berberoğlu");
+            N(gecen.AddDays(18), 11, "120.022", "E-posta", "Gülay Sezer", "Bilgi Verildi", "Ekstre gönderildi; mutabık olduklarını yazdı.", 0, 0, "Melike Ural Kaya");
+            N(gecen.AddDays(20), 15, "120.024", "Telefon", "Burak Soylu", "Ödeme Yapıldı", "Gecikmiş faturayı havale etti; dekont iletildi.", 0, 0, "Ahmet Özkan");
+            N(gecen.AddDays(22), 10, "120.029", "Telefon", "Tolga Çetin", "Ulaşılamadı", "Telefon yanıt vermedi; e-posta ile hatırlatma gönderildi.", 0, 0, "Berk Berberoğlu");
+            N(gecen.AddDays(24), 16, "120.031", "Telefon", "Yavuz Kaplan", "İtiraz Var", "Vade farkı faturasını kabul etmiyor; temsilciyle görüşecek.", 0, 0, "Melike Ural Kaya");
             return _ornek = l;
         }
 
@@ -191,7 +216,9 @@ namespace WebApplication3.Data
             if (_ornekIlt != null) return _ornekIlt;
             var l = new List<Iletisim>(); var b = DateTime.Now.Date; int id = 0;
             Iletisim I(int gunOnce, int saat, int dk, string yon, string kanal, string kullanici, string[] icerik, string metin, int kisiId, string kime, string[] bag = null, string sozT = "", decimal soz = 0, bool oto = false)
-            { var i = new Iletisim { Id = -(++id), CariKodu = "120.008", Zaman = b.AddDays(-gunOnce).AddHours(saat).AddMinutes(dk), Yon = yon, Kanal = kanal, Kullanici = kullanici, Icerik = icerik.ToList(), Metin = metin, Baglantilar = (bag ?? new string[0]).ToList(), SozTarihi = sozT, SozTutar = soz, Otomatik = oto, KisiId = kisiId, Kime = kime, Ornek = true }; l.Add(i); return i; }
+            { var i = new Iletisim { Id = -(++id), CariKodu = "120.008", Zaman = b.AddDays(-gunOnce).AddHours(saat).AddMinutes(dk), Yon = yon, Kanal = kanal, Kullanici = kullanici, Icerik = icerik.Select(IcerikAd).ToList(), Metin = metin, Baglantilar = (bag ?? new string[0]).ToList(), SozTarihi = sozT, SozTutar = soz, Otomatik = oto, KisiId = kisiId, Kime = kime, Ornek = true };
+              if (yon == "Giden") { i.Durum = "Gönderildi"; i.DonemTur = "guncel"; i.DonemAd = "Güncel Bakiye"; i.Bit = i.Zaman.ToString("yyyy-MM-dd"); if (i.Icerik.Contains(MutabakatTalebi)) i.MutabakatDurum = kanal == "WhatsApp" ? "İtirazlı" : "Yanıt Bekliyor"; }
+              l.Add(i); return i; }
             string wa = "Stefan Weber · 0554 944 83 92", ml = "Mehmet Kaya · finans@textildruck.de";
             // WhatsApp ipliği (Stefan Weber)
             I(9, 10, 5, "Giden", "WhatsApp", "Nazlı Erdem", new[] { "Mutabakat", "Cari Ekstre" }, "Sayın Stefan Weber,\nTextilDruck Handels GmbH (120.008) cari hesabınızın bakiyesi ve güncel ekstreniz ektedir. Mutabakat yanıtınız için bağlantıyı kullanabilirsiniz.", 11, wa, new[] { "Cari Ekstre (PDF)|/Tahsilat/EkstrePdf?kod=120.008" });
@@ -208,14 +235,35 @@ namespace WebApplication3.Data
         public static List<Talep> Talepler(string kod = null) { lock (Kilit) return Yukle().Talepler.Where(t => kod == null || t.CariKodu == kod).OrderByDescending(t => t.Zaman).ToList(); }
         public static Talep TalepBul(int id) { lock (Kilit) return Yukle().Talepler.FirstOrDefault(t => t.Id == id); }
         /// <summary>İletişim kaydı (giden ya da gelen). Not metni 4.000 karakterle sınırlıdır.</summary>
-        public static Iletisim IletisimEkle(string kod, string yon, string kanal, string kullanici, IEnumerable<string> icerik, string metin, IEnumerable<string> baglantilar = null, string sozTarihi = "", decimal sozTutar = 0, bool otomatik = false, int talepId = 0, int kisiId = 0, string kime = "")
+        public static Iletisim IletisimEkle(string kod, string yon, string kanal, string kullanici, IEnumerable<string> icerik, string metin, IEnumerable<string> baglantilar = null, string sozTarihi = "", decimal sozTutar = 0, bool otomatik = false, int talepId = 0, int kisiId = 0, string kime = "", Action<Iletisim> ek = null)
         {
             lock (Kilit)
             {
                 var d = Yukle(); var i = new Iletisim { Id = ++d.SonId, CariKodu = kod, Zaman = DateTime.Now, Yon = yon, Kanal = kanal, Kullanici = kullanici ?? "", Icerik = (icerik ?? new string[0]).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct().ToList(), Metin = (metin ?? "").Trim(), Baglantilar = (baglantilar ?? new string[0]).ToList(), SozTarihi = sozTarihi ?? "", SozTutar = sozTutar, Otomatik = otomatik, TalepId = talepId, KisiId = kisiId, Kime = kime ?? "" };
                 if (i.Metin.Length > 4000) i.Metin = i.Metin.Substring(0, 4000);
+                if (yon == "Giden") i.Durum = "Hazırlandı"; ek?.Invoke(i);   // 3 Ara 2026: dönem, bildirilen bakiye, gönderim / mutabakat durumu çağıran tarafça doldurulur
                 d.Iletisimler.Add(i); Yaz(); return i;
             }
+        }
+        /// <summary>Toplu gönderim numarası (aynı anda gönderilen müşterilerin kayıtlarını birbirine bağlar).</summary>
+        public static int YeniTopluId() { lock (Kilit) { var d = Yukle(); int n = ++d.SonId; Yaz(); return n; } }
+        /// <summary>Giden kayıtların gönderim durumu (Hazırlandı ↔ Gönderildi). Dönüş: değişen kayıt sayısı.</summary>
+        public static int IletisimDurumAyarla(IEnumerable<int> idler, string durum)
+        {
+            if (!GonderimDurumlari.Contains(durum) || durum == "Gönderilemedi") return 0; var s = new HashSet<int>(idler ?? new int[0]); int n = 0;
+            lock (Kilit) { foreach (var i in Yukle().Iletisimler.Where(x => s.Contains(x.Id) && x.Yon == "Giden" && x.Durum != "Gönderilemedi" && x.Durum != durum)) { i.Durum = durum; n++; } if (n > 0) Yaz(); }
+            return n;
+        }
+        /// <summary>Mutabakat yanıtı kayda işlenir: belge no verilirse o gönderim(ler), verilmezse müşterinin yanıt bekleyen bütün mutabakat talepleri.</summary>
+        public static int MutabakatDurumAyarla(string kod, string belge, string durum)
+        {
+            int n = 0;
+            lock (Kilit)
+            {
+                foreach (var i in Yukle().Iletisimler.Where(x => x.CariKodu == kod && x.Yon == "Giden" && !string.IsNullOrEmpty(x.MutabakatBelge) && x.MutabakatDurum != durum && (string.IsNullOrEmpty(belge) ? x.MutabakatDurum == "Yanıt Bekliyor" : x.MutabakatBelge == belge))) { i.MutabakatDurum = durum; n++; }
+                if (n > 0) Yaz();
+            }
+            return n;
         }
         public static Talep TalepEkle(string kod, string kanal, string tur, string metin)
         {

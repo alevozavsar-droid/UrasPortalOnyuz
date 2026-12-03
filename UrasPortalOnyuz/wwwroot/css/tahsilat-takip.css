@@ -16,8 +16,10 @@
 .tk .tk-cip { display: inline-flex; align-items: center; gap: 6px; font-size: .66rem; font-weight: 700; color: #0f766e; background: #f0fdfa; border: 1px solid #99f6e4; border-radius: 999px; padding: 2px 9px; cursor: pointer; }
 /* 14 sekme tek satır (19 Kas 2026): dar yazı, ≤1850 px'te ikonsuz, sığmazsa yatay kayar */
 /* 19 Kas 2026 (kullanıcı: "sekmeler çok küçük, büyüt"): yazı .84rem, sığmazsa yatay kaydırma yerine ikinci satıra sarar */
-.tk #tkSekmeler { flex-wrap: wrap; overflow: visible; row-gap: 4px; }
-.tk #tkSekmeler button { white-space: nowrap; padding: 7px 11px; font-size: .84rem; letter-spacing: 0; font-weight: 600; }
+/* 3 Ara 2026 (kullanıcı: "başlık sekmeleri görseldeki gibi sağa sola kaydırmalı yap"): sekme şeridi TEK SATIR ve yatay kaydırmalı (Tahsilat ve İhracat Finansal Takibi).
+   Alt çizgi kaydırma çubuğunun altında kalmasın diye kenarlık yerine içerikle birlikte kayan arka plan çizgisi; düğmeler çizginin üstüne oturur. */
+.tk #tkSekmeler { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; justify-content: flex-start; border-bottom: 0; background: linear-gradient(#e2e8f0, #e2e8f0) left bottom / 100% 2px no-repeat local; scrollbar-color: #94a3b8 #f1f5f9; }
+.tk #tkSekmeler button { white-space: nowrap; padding: 7px 11px; font-size: .84rem; letter-spacing: 0; font-weight: 600; flex: 0 0 auto; margin-bottom: 0; }
 .tk #tkSekmeler button i { font-size: .8rem; }
 .tk #tkSekmeler button.grup-ilk { margin-left: 14px; position: relative; } .tk #tkSekmeler button.grup-ilk::before { content: ''; position: absolute; left: -8px; top: 18%; height: 64%; border-left: 2px solid #cbd5e1; }   /* grup ayracı (19 Kas gece): Özet | Alacak · Müşteri | Tahsilat */
 .tk #thSekmeler { display: none; }   /* Tahsilat giriş panellerinin kendi şeridi gizli: üstteki rapor şeridi sürer */
@@ -271,15 +273,8 @@
 .tk-uyarilar > div { display: flex; align-items: flex-start; gap: 8px; background: #fffbeb; border: 1px solid #fcd34d; border-left: 4px solid #d97706; border-radius: 10px; padding: 8px 10px; font-size: .7rem; color: #78350f; box-shadow: 0 8px 24px rgba(15,23,42,.15); }
 .tk-uyarilar > div i { color: #25d366; font-size: .9rem; margin-top: 1px; } .tk-uyarilar > div button { margin-left: auto; border: 0; background: none; color: #92400e; font-size: .9rem; cursor: pointer; line-height: 1; } .tk .tk-tablo td a.tk-uyum:hover .rt-durum { box-shadow: 0 0 0 2px rgba(15,118,110,.25); }
 .tk-dkart.tam .ic { height: auto; max-height: clamp(140px, 24vh, 260px); } .tk-dtablo td .tk-dgm { height: 19px; padding: 0 7px; font-size: .56rem; gap: 4px; border-radius: 999px; }
-@media (max-width: 1500px) { .tk #tkSekmeler button i { display: none; } }
-/* İHRACAT SEKME ŞERİDİ (20 Kas 2026, üçüncü istek: "alt satırdaki sekmeleri rapor genişliğine sığdır, kalanları üst satıra yerleştir — yukarıda az, aşağıda çok; harfleri küçültme"):
-   bütün sekmeler görünür, yazı ve ikonlar Tahsilat şeridiyle aynı boyda; iki ORTALI satır. Satır kırıcının (.tk-satir-kir) yeri tahsilat-takip.js › seritYerlestir ile ölçülerek bulunur:
-   sondan başlayarak genişliğe sığan en çok sekme alt satırda, kalanı üstte. Tahsilat raporunun şeridine dokunulmaz. */
+/* İHRACAT SEKME ŞERİDİ: 3 Ara 2026'dan beri Tahsilat şeridiyle aynı — tek satır, yatay kaydırmalı (20 Kas'taki iki ortalı satır / satır kırıcı / ikonsuz · sık düzeni kaldırıldı; ikonlar dar ekranda da görünür). */
 .tk #tkSekmeler .tk-satir-kir { display: none; }
-.tk.tk-ihracat #tkSekmeler { justify-content: center; }
-.tk.tk-ihracat #tkSekmeler.ikonsuz button i:not(.tk-zil) { display: none; } .tk.tk-ihracat #tkSekmeler.sik { column-gap: 0; } .tk.tk-ihracat #tkSekmeler.sik button { padding: 7px 6px; } .tk.tk-ihracat #tkSekmeler.sik button.grup-ilk { margin-left: 12px; }
-.tk.tk-ihracat #tkSekmeler .tk-satir-kir { display: block; flex: 0 0 100%; height: 0; }
-.tk.tk-ihracat #tkSekmeler .tk-satir-kir + button.grup-ilk { margin-left: 0; } .tk.tk-ihracat #tkSekmeler .tk-satir-kir + button.grup-ilk::before { display: none; }
 /* Banka Tahsilatları sekmesi her zaman sarı (kullanıcı: "sarı iken daha güzeldi"); zil yalnız yeni giriş varken */
 .tk #tkSekmeler button[data-p="banka"] { background: #fef3c7; color: #92400e; border-radius: 8px; box-shadow: inset 0 0 0 1px #fcd34d; }
 /* Tıklanır tutarlar (vade kovaları, Çek / Senet, Toplam Risk): rengi hücreden alır, üzerine gelince altı çizilir */
@@ -466,19 +461,13 @@
    ============================================================ */
 .tk-onay-cubuk { display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; margin-bottom: 8px; }
 .tk-onay-cubuk .sag { margin-left: auto; display: inline-flex; gap: 6px; flex-wrap: wrap; }
-.tk-onay-donem, .tk-onay-mod { display: inline-flex; gap: 4px; flex-wrap: wrap; align-items: stretch; }
-.tk-onay-donem button { border: 1px solid #cbd5e1; background: #fff; border-radius: 8px; padding: 2px 10px; font-size: .7rem; font-weight: 800; color: #334155; line-height: 1.25; cursor: pointer; }
-.tk-onay-donem button small { display: block; font-size: .6rem; font-weight: 700; color: #64748b; }
-.tk-onay-donem button.tamam { border-color: #86efac; } .tk-onay-donem button.tamam small { color: #15803d; }
-.tk-onay-donem button.eksik { border-color: #fcd34d; } .tk-onay-donem button.eksik small { color: #b45309; }
-.tk-onay-donem button.acik { border-style: dashed; }
-.tk-onay-donem button.aktif { background: #0f172a; border-color: #0f172a; color: #fff; } .tk-onay-donem button.aktif small { color: #cbd5e1; }
-.tk-onay-mod button { border: 1px solid #cbd5e1; background: #fff; border-radius: 999px; padding: 2px 10px; font-size: .66rem; font-weight: 700; color: #334155; cursor: pointer; white-space: nowrap; }
-.tk-onay-mod button.aktif { background: #0f766e; border-color: #0f766e; color: #fff; }
-.tk-dgm.tk-on-ok { background: #16a34a; border-color: #16a34a; color: #fff; } .tk-dgm.tk-on-yon { background: #d97706; border-color: #d97706; color: #fff; } .tk-dgm[disabled] { opacity: .4; cursor: not-allowed; }
-.tk .tk-onay td.islem .tk-dgm { height: 22px; padding: 0 8px; font-size: .64rem; } .tk .tk-onay td.islem .tk-dgm .yz { margin-left: 4px; }
-.tk .tk-onay tr.on-muh td { background: #fef2f2; } .tk .tk-onay tr.on-ok td { background: #f0fdf4; } .tk .tk-onay tr.on-duz td { background: #f5f3ff; } .tk .tk-onay tr.on-bek td { background: #fffbeb; }
-.tk .tk-onay tr.tik:hover td { background: #f0fdfa; }
+/* 3 Ara 2026 (kullanıcı: "BAKİYE ONAYI TASARIM REVİZYONU — Aylık Süreç referans alınsın; sarı satırlar kalksın, satır duruma göre boyanmasın, Onayla = Not Ekle, Muhasebeye Yönlendir = İletişim,
+   dönem / durum süzgeçleri ve toplu işlemler mevcut bileşenlerle; gereksiz yoğun renk yok"): bu sekmenin kendine özel düğme, dönem ve satır renkleri kaldırıldı — dönem, durum süzgeci ve işlem düğmeleri
+   ortak .tk-dgm (seçili = .acik, ana işlem = .ana), satır zemini ve üzerine gelme rengi .tk-tablo'nun kendisi. Renk yalnız durum etiketinde ve cari ekstreden sapan tutarda (kırmızı). */
+.tk-onay-donem, .tk-onay-mod { display: inline-flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+.tk-onay-donem .tk-dgm small { font-size: .62rem; font-weight: 600; color: #64748b; } .tk-onay-donem .tk-dgm.acik small { color: #ccfbf1; }
+.tk-onay-donem .tk-dgm i { font-size: .6rem; color: #15803d; } .tk-onay-donem .tk-dgm.acik i { color: #fff; }
+.tk-dgm[disabled] { opacity: .4; cursor: not-allowed; }
 .tk .tk-onay td { white-space: nowrap; } .tk .tk-onay td.sar { white-space: normal; min-width: 70px; } .tk .tk-onay td.metin { white-space: normal; min-width: 110px; max-width: 210px; }
 .tk .tk-onay td.metin small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .tk .tk-onay td.rx { padding-top: 2px; padding-bottom: 2px; }
@@ -501,9 +490,60 @@
 .tk-on-form input, .tk-on-form select, .tk-on-form textarea { width: 100%; font-size: .76rem; border: 1px solid #cbd5e1; border-radius: 8px; padding: 4px 8px; background: #fff; color: #0f172a; font-family: inherit; } .tk-on-form input, .tk-on-form select { height: 30px; }
 .tk-on-secim { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; } .tk-on-secim label { display: inline-flex; align-items: center; gap: 6px; font-size: .72rem; font-weight: 700; color: #334155; border: 1px solid #cbd5e1; border-radius: 8px; padding: 4px 10px; cursor: pointer; }
 .tk-on-secim label:has(input:checked) { background: #0f766e; border-color: #0f766e; color: #fff; }
-.tk-on-bilgi { font-size: .7rem; font-weight: 700; color: #5b21b6; background: #f5f3ff; border: 1px solid #ddd6fe; border-radius: 8px; padding: 6px 10px; }
+.tk-on-bilgi { font-size: .7rem; font-weight: 700; color: #334155; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 6px 10px; }
 .tk-on-uyari { color: #b91c1c; font-weight: 800; font-size: .72rem; }
 .tk-on-kaydir { max-height: 46vh; overflow: auto; border: 1px solid #e2e8f0; border-radius: 8px; margin-bottom: 10px; }
 .tk-on-mini { width: 100%; font-size: .7rem; border-collapse: collapse; } .tk-on-mini th, .tk-on-mini td { padding: 4px 8px; text-align: center; vertical-align: middle; border-bottom: 1px solid #e2e8f0; white-space: nowrap; }
 .tk-on-mini th { font-size: .62rem; font-weight: 800; color: #64748b; background: #f8fafc; position: sticky; top: 0; } .tk-on-mini td.sol { white-space: normal; min-width: 160px; max-width: 320px; } .tk-on-mini tfoot td { font-weight: 800; background: #f1f5f9; border-bottom: 0; position: sticky; bottom: 0; }
 .tk-on-aylar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; } .tk-on-aylar > span { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; font-size: .64rem; font-weight: 700; color: #475569; border: 1px solid #e2e8f0; border-radius: 8px; padding: 4px 8px; }
+
+/* 3 Ara 2026 (kullanıcı: "Aylık Süreç ve Müşteri İletişimi Geliştirmeleri"): ortak gönderim formu (belge · dönem · gönderilecek bakiye), düzenlenebilir mesaj,
+   toplu gönderim penceresi (.tk-ilt.toplu: form + ön izleme üstte, alıcı listesi altta), İletişim ve Mutabakat Geçmişi tablosu (.tk-kayit) */
+.tk-ilt.v3 { grid-template-areas: "alici alici" "kisi kisi" "form onz" "kayit kayit" "gecmis gecmis" "sim sim"; } .tk-ilt .tk-ilt-kayit { grid-area: kayit; }
+.tk-ilt.toplu { grid-template-areas: "form onz" "liste liste"; } .tk-ilt .tk-ilt-liste { grid-area: liste; }
+.tk-ilt .tk-ilt-kayit .tablo, .tk-ilt .tk-ilt-liste .tablo { overflow: auto; max-height: 34vh; } .tk-ilt.toplu .tk-ilt-liste .tablo { max-height: none; }
+.tk-ilt .kart { flex-direction: row; align-items: center; gap: 6px; padding: 4px 8px; } .tk-ilt .kart label { flex: 1; min-width: 0; } .tk-ilt .kart label b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tk-ilt .kart small { white-space: nowrap; font-size: .6rem; } .tk-ilt .kart .tk-dgm { align-self: center; flex: none; }
+.tk-ilt .tk-gsec { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; } .tk-ilt .tk-gsec .tk-dgm { height: 24px; font-size: .64rem; }
+.tk-ilt .satir.donem .ek { display: inline-flex; align-items: center; gap: 4px; } .tk-ilt .satir.donem .ek:empty { display: none; }
+.tk-ilt .satir.donem select, .tk-ilt .satir.donem input[type=date], .tk-ilt .b select { height: 24px; font-size: .68rem; border: 1px solid #cbd5e1; border-radius: 6px; padding: 0 6px; background: #fff; color: #0f172a; }
+.tk-ilt .satir .aralik { font-size: .7rem; font-weight: 800; color: #0f766e; white-space: nowrap; } .tk-ilt .satir .aralik.hata { color: #b91c1c; white-space: normal; }
+.tk-ilt .satir.bakiye .deger { margin-left: auto; font-size: .68rem; }
+.tk-oxr > span.t:only-child { margin-top: 0; } .tk-oxr > span.t:only-child b { border-top: 0; padding-top: 0; }   /* yalnız Toplam bildirildiyse üst çizgi yok (çizgi R + X toplamını ayırmak içindir) */
+.tk-oxr.yatay { display: inline-flex; gap: 10px; } .tk-oxr.yatay > span.t { margin-top: 0; } .tk-oxr.yatay .t b { border-top: 0; padding-top: 0; }
+.tk-ilt .satir.metin textarea.metin { flex: 1 1 260px; min-height: 150px; font-size: .66rem; line-height: 1.35; color: #334155; background: #f8fafc; }
+.tk-ilt .satir.metin .tk-dgm { align-self: flex-start; }
+.tk-ilt .tk-ilt-onz pre.mesaj { flex: 1; margin: 0; padding: 10px 12px; white-space: pre-wrap; font: inherit; font-size: .7rem; line-height: 1.4; color: #0f172a; background: #fff; overflow: auto; max-height: 520px; }
+.tk-ilt.toplu .tk-ilt-onz .b select { max-width: 230px; } .tk-ilt .b .tk-gsec .tk-dgm { margin-left: 0; }
+.tk-ilt .b .ozet { font-weight: 600; color: #475569; }
+.tk-dtablo.tk-kayit td, .tk-dtablo.tk-toplu td { white-space: nowrap; } .tk-dtablo.tk-kayit td:nth-child(3), .tk-dtablo.tk-toplu td:first-child { white-space: normal; }
+.tk-dtablo.tk-kayit td .tk-dgm, .tk-dtablo.tk-toplu td .tk-dgm { margin: 1px 2px; } .tk-dtablo.tk-kayit td .rt-durum + .tk-dgm { display: flex; margin: 2px auto 0; width: max-content; }
+.tk-dtablo.tk-kayit .ornek { font-size: .52rem; font-weight: 800; color: #92400e; background: #fef3c7; border-radius: 4px; padding: 0 4px; }
+.tk-dtablo.tk-toplu tbody tr { cursor: pointer; } .tk-dtablo.tk-toplu tbody tr:hover td { background: #f8fafc; } .tk-dtablo.tk-toplu tbody tr.sec td { background: #f0fdfa; box-shadow: inset 0 1px 0 #99f6e4, inset 0 -1px 0 #99f6e4; }
+.tk-dtablo.tk-toplu .var { color: #15803d; font-weight: 700; } .tk-dtablo.tk-toplu .pasif { color: #64748b; } .tk-dtablo.tk-toplu .yok { color: #b91c1c; }
+.tk-dtablo.tk-toplu td.islem .tk-dgm.ana, .tk-ilt .sonuc .tk-dgm.ana { text-decoration: none; }
+.tk-pencere .alt-serit .tk-toplu-ozet { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: .72rem; color: #475569; } .tk-pencere .alt-serit .tk-toplu-ozet b { color: #0f172a; }
+.tk .tk-tablo td small.tk-son-g { margin-top: 3px; white-space: nowrap; }
+/* SÜTUN ÇİZGİLERİ (3 Ara 2026, kullanıcı: "Aylık Süreç sekmesindeki tüm sütunlar ince ve açık gri dikey çizgilerle ayrılsın"; Bakiye Onayı aynı tablo standardında olduğundan o da):
+   gövdede hücre kenarlığı; yapışkan başlık ve dip satırında iç gölge (birleşik kenarlıklı tabloda yapışkan hücrenin kenarlığı kayarken yerinde kalmaz). */
+.tk #tkTablo-surec tbody td + td, .tk #tkTablo-onay tbody td + td { border-left: 1px solid #e2e8f0; }
+.tk #tkTablo-surec thead th + th, .tk #tkTablo-onay thead th + th, .tk #tkTablo-surec tfoot td + td, .tk #tkTablo-onay tfoot td + td { box-shadow: inset 1px 0 0 #e2e8f0; }
+/* TUTAR · TARİH · GÜN hücresi (3 Ara 2026): tutarın altında tarih, onun altında gün; her satır bölünmez */
+.tk .tk-tablo td small.tk-ttg { white-space: nowrap; }
+/* ADAT VE FATURA YAŞLANDIRMA (3 Ara 2026; Aylık Süreç › Vadesi Geçmiş · Ay Sonuna Kadar · Açık Toplam · Toplam Bakiye): tutar ↗ (tıklanır) · en eski fatura tarihi · Adat / En Eski / Ort.
+   Yaşlandırma satırı tablonun data-yas kipine göre: tek = bir satır (aralarında ·), iki = Adat · En Eski / Ort, uc = alt alta (tahsilat-takip.js › yasSigdir seçer; yatay kaydırma eklenmez).
+   Ok ve ayraçlar sözde öğedir: Excel / PDF çıktısına karışmaz. */
+.tk a.tk-yas-t { color: inherit; text-decoration: none; cursor: pointer; } .tk a.tk-yas-t > span { border-bottom: 1px dotted #94a3b8; } .tk a.tk-yas-t:hover > span { border-bottom-style: solid; border-bottom-color: currentColor; }
+.tk a.tk-yas-t { position: relative; } .tk a.tk-yas-t::after { content: '\2197'; position: absolute; left: 100%; top: 0; margin-left: 2px; font-size: .72em; font-weight: 400; color: #64748b; }   /* ok sütunu genişletmesin diye akış dışında */
+.tk a.tk-yas { display: flex; flex-wrap: nowrap; justify-content: center; align-items: baseline; font-size: .66rem; line-height: 1.3; color: #64748b; text-decoration: none; white-space: nowrap; cursor: pointer; }
+.tk a.tk-yas:hover { color: #0f172a; } .tk a.tk-yas span + span::before { content: '·'; margin: 0 4px; }
+.tk table[data-yas="iki"] a.tk-yas { flex-wrap: wrap; } .tk table[data-yas="iki"] a.tk-yas span:nth-child(3) { flex-basis: 100%; } .tk table[data-yas="iki"] a.tk-yas span:nth-child(3)::before { content: none; }
+.tk table[data-yas="uc"] a.tk-yas { flex-direction: column; align-items: center; letter-spacing: -.02em; } .tk table[data-yas="uc"] a.tk-yas span::before { content: none; }
+.tk table[data-yas="uc"] a.tk-yas-t { margin-right: 9px; }   /* dar sütunda ok sütun çizgisine değmesin: ok için yer ayrılır (sütunu genişletmez, en geniş satır yaşlandırma satırıdır) */
+.tk table[data-yas="uc"] td:has(> a.tk-yas) { padding-left: 3px; padding-right: 3px; }   /* alt alta kipte "En Eski: 104 Gün" satırı sütunu tutardan daha geniş yapmasın */
+.tk-yas-kpi { grid-template-columns: repeat(6, minmax(0, 1fr)); } .tk-yas-kpi .l { white-space: normal; line-height: 1.15; min-height: 2.3em; } .tk-yas-kpi > div.esas { border-left-color: #0f172a; background: #f8fafc; }
+.tk-dtablo.tk-yas-tablo td { white-space: nowrap; }
+/* Aylık Süreç araç çubuğu: Toplu Müşteri İletişimi ve Gönderim Geçmişi düğmeleriyle uzadı → dar ekranda başlık tek satır kalır, düğmeler alt satıra sarar (taşma yok) */
+.tk .na-kart-b:has(> #tkIslem-surec) { flex-wrap: wrap; row-gap: 4px; } .tk .na-kart-b:has(> #tkIslem-surec) > span:first-child { white-space: nowrap; }
+.tk #tkIslem-surec { flex-wrap: wrap; justify-content: flex-end; row-gap: 4px; margin-left: auto; }
+@media (max-width: 1100px) { .tk-ilt.v3 { grid-template-areas: "alici" "kisi" "form" "onz" "kayit" "gecmis" "sim"; } .tk-ilt.toplu { grid-template-areas: "form" "onz" "liste"; } }

@@ -219,6 +219,41 @@ namespace WebApplication3.Controllers
         }
 
         // ---------- PDF / Excel ----------
+        // 3 Ara 2026 (kullanıcı: "X Ekstresi · R Ekstresi; Aylık / Son 3 Ay / Son 6 Ay / Yıllık / Özel Tarih Aralığı / Güncel Bakiye; ekstreler seçilen aralığa göre otomatik oluşsun"):
+        //   tip (X | R) ve tarih aralığı verilirse DÖNEM EKSTRESİ — devir satırı + aralıktaki hareketler + kapanış bakiyesi (kümülatif bakiye yeniden hesaplanır);
+        //   hiçbiri verilmezse eski ekstre (bütün hareketler, bugünkü kalan / durum, risk özeti) aynen döner.
+        DaBelge EkstreBelgesi(string kod, string tip, DateTime? bas, DateTime? bit)
+        {
+            tip = tip == "X" || tip == "R" ? tip : ""; var bugun = DateTime.Today; var son = (bit ?? bugun).Date; if (tip == "" && bas == null && son >= bugun) return EkstreBelgesi(kod);
+            var c = MutabakatOrnek.Bul(kod) ?? throw new Exception("Cari bulunamadı."); var k = c.Kart; List<MtHareket> hepsi; lock (MutabakatOrnek.Kilit) hepsi = c.Hareketler.Where(h => tip == "" || TipUy(h, tip)).OrderBy(h => h.Tarih).ThenBy(h => h.Id).ToList();
+            string aralik = bas.HasValue ? $"{Trh(bas)} – {Trh(son)}" : $"{Trh(son)} itibarıyla";
+            var belge = new DaBelge { Baslik = tip == "" ? "Cari Hesap Ekstresi" : $"{tip} Ekstresi", AltBaslik = $"{k.Kod} · {k.ResmiUnvan} · VKN {k.VergiNo} · {k.Sirket} · {aralik}", Sirket = k.Sirket, Hazirlayan = Ben().AdSoyad };
+            decimal devirTl = 0, borcTl = 0, alacakTl = 0, kapTl = 0; int adet = 0;
+            foreach (var pb in hepsi.Select(h => h.ParaBirimi).Distinct().OrderBy(p => p == "TL" ? "" : p))
+            {
+                var l0 = hepsi.Where(h => h.ParaBirimi == pb).ToList(); decimal devir = bas.HasValue ? l0.Where(h => h.Tarih.Date < bas.Value.Date).Sum(h => h.Borc - h.Alacak) : 0m;
+                var l = l0.Where(h => (!bas.HasValue || h.Tarih.Date >= bas.Value.Date) && h.Tarih.Date <= son).ToList(); if (l.Count == 0 && Math.Abs(devir) < 0.005m) continue;
+                var bl = new DaBlok { Baslik = $"Hareketler · {pb}", Kolonlar = new List<string> { "Tarih", "Belge Tipi", "Belge No", "Açıklama", "Vade", "Borç", "Alacak", "Bakiye" }, Sag = new List<bool> { false, false, false, false, false, true, true, true } };
+                if (tip == "") { bl.Kolonlar.Insert(5, "Tip"); bl.Sag.Insert(5, false); }
+                string[] Satir(string t, string bt, string bn, string ac, string vd, string tp, string bo, string al, string bk) => tip == "" ? new[] { t, bt, bn, ac, vd, tp, bo, al, bk } : new[] { t, bt, bn, ac, vd, bo, al, bk };
+                decimal yuruyen = devir; if (bas.HasValue) bl.Satirlar.Add(Satir(Trh(bas), "Devir", "", $"{Trh(bas)} öncesi bakiye", "", "", "", "", N2(devir)));
+                foreach (var h in l) { yuruyen += h.Borc - h.Alacak; bl.Satirlar.Add(Satir(Trh(h.Tarih), h.BelgeTipi, h.BelgeNo, h.Aciklama ?? "", Trh(h.Vade), h.IslemTipi, h.Borc > 0 ? N2(h.Borc) : "", h.Alacak > 0 ? N2(h.Alacak) : "", N2(yuruyen))); }
+                decimal bo = l.Sum(h => h.Borc), al = l.Sum(h => h.Alacak); bl.Toplam = Satir(bas.HasValue ? "Dönem Toplamı" : "Toplam", "", "", $"{l.Count} hareket", "", "", N2(bo), N2(al), N2(yuruyen)); belge.Bloklar.Add(bl);
+                decimal kur = KurTl(pb); devirTl += devir * kur; borcTl += bo * kur; alacakTl += al * kur; kapTl += yuruyen * kur; adet += l.Count;
+            }
+            belge.Ozet.Add(("Dönem", aralik)); if (bas.HasValue) belge.Ozet.Add(("Devir", Tl(Math.Round(devirTl, 2)))); belge.Ozet.Add((bas.HasValue ? "Dönem Borç" : "Borç", Tl(Math.Round(borcTl, 2)))); belge.Ozet.Add((bas.HasValue ? "Dönem Alacak" : "Alacak", Tl(Math.Round(alacakTl, 2)))); belge.Ozet.Add(($"Kapanış Bakiyesi · {Trh(son)}", Tl(Math.Round(kapTl, 2)))); belge.Ozet.Add(("Hareket", adet.ToString()));
+            if (belge.Bloklar.Count == 0) belge.Bloklar.Add(new DaBlok { Baslik = "Hareketler", Not = "Bu dönemde hareket ve devreden bakiye yok." });
+            belge.Bloklar[belge.Bloklar.Count - 1].Not = $"Özet kutularındaki ₺ tutarları dövizli bakiyelerin {Trh(MutabakatOrnek.KurTarihi)} kuruyla TL karşılığıdır.";
+            if (son >= bugun)   // açık faturalar yalnız bugünkü durum için anlamlı (kalan tutar bugünkü kapamalara göre)
+            {
+                var acik = hepsi.Where(h => h.BelgeTipi == "Fatura" && h.Kalan > 0.005m).OrderBy(h => h.Vade ?? h.Tarih).ToList(); var ab = new DaBlok { Baslik = "Açık Faturalar", Kolonlar = new List<string> { "Belge No", "Fatura Tarihi", "Vade", "Gecikme", "PB", "Tutar", "Kalan", "Kalan (TL)" }, Sag = new List<bool> { false, false, false, true, false, true, true, true } };
+                foreach (var f in acik) ab.Satirlar.Add(new[] { f.BelgeNo, Trh(f.Tarih), Trh(f.Vade), $"{Math.Max(0, (bugun - (f.Vade ?? f.Tarih).Date).Days)} gün", f.ParaBirimi, N2(f.Borc > 0 ? f.Borc : f.Alacak), N2(f.Kalan), N2(f.Kalan * KurTl(f.ParaBirimi)) });
+                ab.Toplam = new[] { "Toplam", $"{acik.Count} fatura", "", "", "", "", "", N2(acik.Sum(f => f.Kalan * KurTl(f.ParaBirimi))) }; if (acik.Count > 0) belge.Bloklar.Add(ab);
+            }
+            return belge;
+        }
+        /// <summary>Hareket X mi R mi: R dışındaki her kayıt X sayılır (bakiye ve ekstre aynı ayrımı kullanır, R + X = toplam).</summary>
+        static bool TipUy(MtHareket h, string tip) => tip == "R" ? h.IslemTipi == "R" : h.IslemTipi != "R";
         DaBelge EkstreBelgesi(string kod)
         {
             var c = MutabakatOrnek.Bul(kod) ?? throw new Exception("Cari bulunamadı."); var k = c.Kart; var b = TahsilatOrnek.CariBilgi(kod); var r = CariKartOrnek.RiskHesapla(k);
@@ -249,9 +284,16 @@ namespace WebApplication3.Controllers
             sb.Toplam = new[] { "Toplam", "", "", "", "", "", N2(dag), "", "", "", N2(d.Sum(x => x.KurFarki)), N2(d.Sum(x => x.VadeFarki)) }; sb.Not = $"Gün = ödeme tarihi − fatura vadesi (negatif = erken). Vade farkı = kapanan × kur × %{TahsilatOrnek.VadeFarkiAylikOran.ToString("0.##", Tr)} / 30 × gün (yalnız gün > 0). Kur farkı = kapanan × (ödeme kuru − fatura kuru). KDV %{TahsilatOrnek.KdvOran} fark faturasında eklenir."; belge.Bloklar.Add(sb);
             return belge;
         }
-        FileResult Dosya(byte[] b, string ad, bool pdf) => File(b, pdf ? "application/pdf" : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", ad + (pdf ? ".pdf" : ".xlsx"));
-        [HttpGet] public IActionResult EkstrePdf(string kod) => Dosya(DisaAktar.Pdf(EkstreBelgesi(kod)), $"Ekstre_{kod}_{DateTime.Today:yyyyMMdd}", true);
-        [HttpGet] public IActionResult EkstreExcel(string kod) => Dosya(DisaAktar.Excel(EkstreBelgesi(kod)), $"Ekstre_{kod}_{DateTime.Today:yyyyMMdd}", false);
+        /// <summary>Dosya yanıtı. PDF adresine "goster=1" eklenirse belge indirilmez, tarayıcıda (ön izleme çerçevesinde) açılır.</summary>
+        FileResult Dosya(byte[] b, string ad, bool pdf)
+        {
+            if (pdf && Request.Query["goster"] == "1") { Response.Headers["Content-Disposition"] = $"inline; filename=\"{ad}.pdf\""; return File(b, "application/pdf"); }
+            return File(b, pdf ? "application/pdf" : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", ad + (pdf ? ".pdf" : ".xlsx"));
+        }
+        static DateTime? TarihYa(string s) => DateTime.TryParseExact(s ?? "", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var t) ? t : (DateTime?)null;
+        static string EkstreDosyaAdi(string kod, string tip, string bas, string bit) => $"{(tip == "X" || tip == "R" ? tip + "_" : "")}Ekstre_{kod}_{(TarihYa(bas).HasValue ? TarihYa(bas).Value.ToString("yyyyMMdd") + "-" : "")}{(TarihYa(bit) ?? DateTime.Today):yyyyMMdd}";
+        [HttpGet] public IActionResult EkstrePdf(string kod, string tip = "", string bas = "", string bit = "") { if (MutabakatOrnek.Bul(kod ?? "") == null) return NotFound(); return Dosya(DisaAktar.Pdf(EkstreBelgesi(kod, tip, TarihYa(bas), TarihYa(bit))), EkstreDosyaAdi(kod, tip, bas, bit), true); }
+        [HttpGet] public IActionResult EkstreExcel(string kod, string tip = "", string bas = "", string bit = "") { if (MutabakatOrnek.Bul(kod ?? "") == null) return NotFound(); return Dosya(DisaAktar.Excel(EkstreBelgesi(kod, tip, TarihYa(bas), TarihYa(bit))), EkstreDosyaAdi(kod, tip, bas, bit), false); }
         [HttpPost] public IActionResult SimulasyonPdf([FromBody] Istek i) => Dosya(DisaAktar.Pdf(SimulasyonBelgesi(i.Kod, i.Pb ?? "TL", i.Mod, i.Secim, Satirlar(i), i.IslemTipi, "", "", i.Aciklama, i.Tipler)), $"{DosyaOnEk}Simulasyon_{i.Kod}_{DateTime.Today:yyyyMMdd}", true);
         [HttpPost] public IActionResult SimulasyonExcel([FromBody] Istek i) => Dosya(DisaAktar.Excel(SimulasyonBelgesi(i.Kod, i.Pb ?? "TL", i.Mod, i.Secim, Satirlar(i), i.IslemTipi, "", "", i.Aciklama, i.Tipler)), $"{DosyaOnEk}Simulasyon_{i.Kod}_{DateTime.Today:yyyyMMdd}", false);
         [HttpGet] public IActionResult TahsilatPdf(string no) { var t = TahsilatOrnek.TahsilatBul(no); if (t == null) return NotFound(); return Dosya(DisaAktar.Pdf(KayitBelgesi(t)), $"{(t.Odeme ? "Odeme" : "Tahsilat")}_{t.No}", true); }
@@ -598,73 +640,250 @@ namespace WebApplication3.Controllers
         //   ödeme planı faturalarını buradan göndereyim; müşteri WhatsApp'tan talep edince bana uyarı düşsün, otomatik göndersin." Kayıtlar Data/TahsilatTakipKayit.cs (Iletisim / Talep / OtoYanit).
         //   WhatsApp gönderimi: wa.me bağlantısı (metin hazır) + kayıt; e-posta: mailto bağlantısı + kayıt. Gelen WhatsApp mesajı /Tahsilat/WhatsAppGelen ucuna düşer (gerçek webhook aynı uca bağlanır;
         //   ekranda "müşteri yanıtını simüle et" ile denenir): ödeme sözü → görüşme notu (Ödeme Sözü Alındı, tutar / tarih), itiraz → not + e-mutabakat İtirazlı, belge isteği → Talep (+ otomatik gönderim).
-        public class IletisimIstek { public string Kod { get; set; } public List<string> Kanallar { get; set; } public List<string> Icerik { get; set; } public string Mesaj { get; set; } public int TalepId { get; set; } public int KisiId { get; set; } }
+        public class IletisimIstek { public string Kod { get; set; } public List<string> Kanallar { get; set; } public List<string> Icerik { get; set; } public string Mesaj { get; set; } public int TalepId { get; set; } public int KisiId { get; set; }
+            /// <summary>Toplu gönderim: seçilen müşteri kodları (doluysa Kod yerine bunlar; alıcı her müşterinin ana yetkilisi).</summary>
+            public List<string> Kodlar { get; set; }
+            /// <summary>Dönem: guncel | aylik (Ay = yyyy-MM) | son3 | son6 | yillik (Yil) | ozel (Bas – Bit, yyyy-MM-dd).</summary>
+            public string DonemTur { get; set; } public string Ay { get; set; } public int Yil { get; set; } public string Bas { get; set; } public string Bit { get; set; }
+            /// <summary>Müşteriye bildirilecek bakiye: T (toplam) | R | X — birden çok seçilebilir.</summary>
+            public List<string> Bakiye { get; set; }
+            /// <summary>Tek müşteri penceresinde elle düzenlenmiş gönderim metni (boşsa şablon metni gider).</summary>
+            public string Metin { get; set; } }
         public class GelenIstek { public string Kod { get; set; } public string Telefon { get; set; } public string Metin { get; set; } }
         public class OtoIstek { public bool Acik { get; set; } }
-        static object IletisimDto(TahsilatTakipKayit.Iletisim i) => new { id = i.Id, cariKodu = i.CariKodu, cariAd = CariKartOrnek.KartBul(i.CariKodu)?.KisaAd ?? "", zaman = Zmn(i.Zaman), tarih = i.Zaman.ToString("yyyy-MM-dd"), zamanIso = i.Zaman.ToString("yyyy-MM-ddTHH:mm:ss"), yon = i.Yon, kanal = i.Kanal, kullanici = i.Kullanici, icerik = i.Icerik, metin = i.Metin, baglantilar = i.Baglantilar.Select(b => { var p = b.Split('|'); return new { ad = p[0], url = p.Length > 1 ? p[1] : "" }; }).ToList(), sozTarihi = i.SozTarihi, sozTutar = i.SozTutar, otomatik = i.Otomatik, talepId = i.TalepId, kisiId = i.KisiId, kime = i.Kime, ornek = i.Ornek };
-        static object TalepDto(TahsilatTakipKayit.Talep t) => new { id = t.Id, cariKodu = t.CariKodu, cariAd = CariKartOrnek.KartBul(t.CariKodu)?.KisaAd ?? "", zaman = Zmn(t.Zaman), tarih = t.Zaman.ToString("yyyy-MM-dd"), kanal = t.Kanal, tur = t.Tur, metin = t.Metin, durum = t.Durum, iletisimId = t.IletisimId, gonderim = Zmn(t.GonderimZamani) };
-        string Kok() => $"{Request.Scheme}://{Request.Host}";
-        /// <summary>Seçilen içeriklerin belge bağlantıları ("ad|url").</summary>
-        List<string> BelgeBaglantilari(string kod, IEnumerable<string> icerik)
+        public class DurumIstek { public List<int> Idler { get; set; } public string Durum { get; set; } }
+        static string GonderimDurumu(TahsilatTakipKayit.Iletisim i) => i.Yon != "Giden" ? "" : string.IsNullOrEmpty(i.Durum) ? (i.Ornek ? "Gönderildi" : "Hazırlandı") : i.Durum;
+        /// <summary>Mutabakat talebinin yanıt durumu: e-mutabakat kaydı bellekteyse oradan (yanıt geldiyse kayda da işlenir), değilse kayıttaki son bilinen durum.</summary>
+        static string MutabakatCanli(TahsilatTakipKayit.Iletisim i)
         {
-            var l = new List<string>(); string k = Uri.EscapeDataString(kod), kok = Kok();
-            foreach (var i in icerik ?? new List<string>())
+            if (string.IsNullOrEmpty(i.MutabakatBelge)) return i.MutabakatDurum ?? "";
+            var c = MutabakatOrnek.Bul(i.CariKodu); MtGonderim g = null; if (c != null) lock (MutabakatOrnek.Kilit) g = c.Gonderimler.FirstOrDefault(x => x.BelgeNo == i.MutabakatBelge);
+            if (g == null || g.Sonuc == "Bekliyor") return string.IsNullOrEmpty(i.MutabakatDurum) ? "Yanıt Bekliyor" : i.MutabakatDurum;
+            if (i.MutabakatDurum != g.Sonuc && !i.Ornek) TahsilatTakipKayit.MutabakatDurumAyarla(i.CariKodu, i.MutabakatBelge, g.Sonuc);
+            return g.Sonuc;
+        }
+        static object IletisimDto(TahsilatTakipKayit.Iletisim i) => new { id = i.Id, cariKodu = i.CariKodu, cariAd = CariKartOrnek.KartBul(i.CariKodu)?.KisaAd ?? "", zaman = Zmn(i.Zaman), tarih = i.Zaman.ToString("yyyy-MM-dd"), zamanIso = i.Zaman.ToString("yyyy-MM-ddTHH:mm:ss"), yon = i.Yon, kanal = i.Kanal, kullanici = i.Kullanici, icerik = i.Icerik.Select(TahsilatTakipKayit.IcerikAd).ToList(), metin = i.Metin, baglantilar = i.Baglantilar.Select(b => { var p = b.Split('|'); return new { ad = p[0], url = p.Length > 1 ? p[1] : "" }; }).ToList(), sozTarihi = i.SozTarihi, sozTutar = i.SozTutar, otomatik = i.Otomatik, talepId = i.TalepId, kisiId = i.KisiId, kime = i.Kime, ornek = i.Ornek,
+            durum = GonderimDurumu(i), durumNot = i.DurumNot ?? "", donemTur = i.DonemTur ?? "", donemAd = i.DonemAd ?? "", bas = i.Bas ?? "", bit = i.Bit ?? "", bakiyeR = i.BakiyeR, bakiyeX = i.BakiyeX, bakiyeT = i.BakiyeT, bakiyeTip = i.BakiyeTip ?? new List<string>(), bakiyeMetin = i.BakiyeMetin ?? "", topluId = i.TopluId, mutabakatBelge = i.MutabakatBelge ?? "", mutabakatDurum = MutabakatCanli(i) };
+        static object TalepDto(TahsilatTakipKayit.Talep t) => new { id = t.Id, cariKodu = t.CariKodu, cariAd = CariKartOrnek.KartBul(t.CariKodu)?.KisaAd ?? "", zaman = Zmn(t.Zaman), tarih = t.Zaman.ToString("yyyy-MM-dd"), kanal = t.Kanal, tur = TahsilatTakipKayit.IcerikAd(t.Tur), metin = t.Metin, durum = t.Durum, iletisimId = t.IletisimId, gonderim = Zmn(t.GonderimZamani) };
+        string Kok() => $"{Request.Scheme}://{Request.Host}";
+
+        // ---------- DÖNEM · BAKİYE (3 Ara 2026) ----------
+        // Kullanıcı: "Aylık · Son 3 Aylık Dönem · Son 6 Aylık Dönem · Yıllık · Özel Tarih Aralığı · Güncel Bakiye; ekstreler seçilen aralığa göre otomatik oluşsun, bakiye bildirimlerinde dönemin KAPANIŞ bakiyesi esas alınsın."
+        //   Aylık = seçilen takvim ayı (varsayılan son biten ay; içinde bulunulan ay seçilirse bugüne kadar) · Son 3 / 6 Ay = bugünden geriye 3 / 6 ay · Yıllık = seçilen takvim yılı (içinde bulunulan yılda bugüne kadar)
+        //   · Özel = başlangıç – bitiş · Güncel = bugünkü bakiye, hareketlerin tamamı. Kapanış bakiyesi = bitiş gününe kadarki hareketlerin borç − alacak toplamı (R ve X ayrı; R dışındaki her kayıt X).
+        public class DonemB { public string Tur { get; set; } public string Ad { get; set; } public DateTime? Bas { get; set; } public DateTime Bit { get; set; } public string Hata { get; set; }
+            public string Aralik => Bas.HasValue ? $"{Bas.Value:dd.MM.yyyy} – {Bit:dd.MM.yyyy}" : $"{Bit:dd.MM.yyyy} itibarıyla"; }
+        static DonemB DonemCoz(string tur, string ay, int yil, string bas, string bit)
+        {
+            var bugun = DateTime.Today; tur = (tur ?? "").Trim().ToLowerInvariant();
+            if (tur == "aylik")
             {
-                if (i == "Cari Ekstre") l.Add($"Cari Ekstre (PDF)|{kok}/Tahsilat/EkstrePdf?kod={k}");
+                var a = TarihYa((ay ?? "") + "-01") ?? new DateTime(bugun.Year, bugun.Month, 1).AddMonths(-1); if (a > bugun) return new DonemB { Hata = "Seçilen ay henüz başlamadı." };
+                var son = a.AddMonths(1).AddDays(-1); bool acik = son > bugun; return new DonemB { Tur = "aylik", Ad = a.ToString("MMMM yyyy", Tr) + (acik ? " (Bugüne Kadar)" : ""), Bas = a, Bit = acik ? bugun : son };
+            }
+            if (tur == "son3" || tur == "son6") { int n = tur == "son3" ? 3 : 6; return new DonemB { Tur = tur, Ad = $"Son {n} Aylık Dönem", Bas = bugun.AddMonths(-n).AddDays(1), Bit = bugun }; }
+            if (tur == "yillik")
+            {
+                int y = yil >= 2000 && yil <= bugun.Year ? yil : bugun.Year; var son = new DateTime(y, 12, 31); bool acik = son > bugun;
+                return new DonemB { Tur = "yillik", Ad = $"{y} Yılı" + (acik ? " (Bugüne Kadar)" : ""), Bas = new DateTime(y, 1, 1), Bit = acik ? bugun : son };
+            }
+            if (tur == "ozel")
+            {
+                var b1 = TarihYa(bas); var b2 = TarihYa(bit); if (b1 == null || b2 == null) return new DonemB { Hata = "Özel tarih aralığı için başlangıç ve bitiş tarihini girin." };
+                if (b1 > b2) return new DonemB { Hata = "Başlangıç tarihi bitiş tarihinden sonra olamaz." }; if (b2 > bugun) return new DonemB { Hata = "Bitiş tarihi bugünden sonra olamaz." };
+                return new DonemB { Tur = "ozel", Ad = "Özel Tarih Aralığı", Bas = b1, Bit = b2.Value };
+            }
+            return new DonemB { Tur = "guncel", Ad = "Güncel Bakiye", Bas = null, Bit = bugun };
+        }
+        static object DonemDto(DonemB d) => new { tur = d.Tur, ad = d.Ad, bas = d.Bas?.ToString("yyyy-MM-dd") ?? "", bit = d.Bit.ToString("yyyy-MM-dd"), aralik = d.Aralik };
+        public class PbBakiye { public string Pb { get; set; } public decimal R { get; set; } public decimal X { get; set; } public decimal T => R + X; public decimal Kur { get; set; } public decimal Al(string tip) => tip == "R" ? R : tip == "X" ? X : T; }
+        /// <summary>Bitiş günündeki bakiye: para birimi bazında R, X ve toplam (borç − alacak; + müşteri borçlu).</summary>
+        static List<PbBakiye> DonemBakiye(MtCari c, DateTime bit)
+        {
+            lock (MutabakatOrnek.Kilit) return c.Hareketler.Where(h => h.Tarih.Date <= bit.Date).GroupBy(h => h.ParaBirimi).Select(g => new PbBakiye { Pb = g.Key, R = Math.Round(g.Where(h => TipUy(h, "R")).Sum(h => h.Borc - h.Alacak), 2), X = Math.Round(g.Where(h => TipUy(h, "X")).Sum(h => h.Borc - h.Alacak), 2), Kur = KurTl(g.Key) }).OrderBy(b => b.Pb == "TL" ? "" : b.Pb).ToList();
+        }
+        static decimal BakiyeTl(List<PbBakiye> l, string tip) => Math.Round(l.Sum(b => b.Al(tip) * b.Kur), 2);
+        static string BakiyeBaslik(string tip, bool tekToplam = false) => tip == "R" ? "R Bakiyesi" : tip == "X" ? "X Bakiyesi" : tekToplam ? "Cari Hesap Bakiyesi" : "Toplam Bakiye (R + X)";
+        static string YonAd(decimal v) => v > 0.005m ? "Borç" : v < -0.005m ? "Alacak" : "—";
+        static string BakiyeYazi(List<PbBakiye> l, string tip)
+        {
+            var p = l.Where(b => Math.Abs(b.Al(tip)) > 0.005m).Select(b => $"{b.Pb} {Math.Abs(b.Al(tip)).ToString("N2", Tr)} {(b.Al(tip) > 0 ? "borç" : "alacak")}").ToList(); if (p.Count == 0) return "0,00 TL (bakiye yok)";
+            decimal tlk = BakiyeTl(l, tip); bool doviz = l.Any(b => !TahsilatOrnek.TlMi(b.Pb) && Math.Abs(b.Al(tip)) > 0.005m);
+            return string.Join(" · ", p) + (doviz ? $" (TL karşılığı {Math.Abs(tlk).ToString("N2", Tr)} ₺ {(tlk >= 0 ? "borç" : "alacak")})" : "");
+        }
+        /// <summary>Bildirilecek bakiye türleri (T · R · X sırasıyla); zorunluysa ve hiçbiri seçilmediyse toplam.</summary>
+        static List<string> BakiyeTipleri(IEnumerable<string> l, bool zorunlu)
+        {
+            var s = (l ?? new string[0]).Select(x => (x ?? "").Trim().ToUpperInvariant()).Where(x => x == "T" || x == "R" || x == "X").Distinct().OrderBy(x => x == "T" ? 0 : x == "R" ? 1 : 2).ToList();
+            if (s.Count == 0 && zorunlu) s.Add("T"); return s;
+        }
+        static List<string> IstekKodlar(IletisimIstek i) => ((i?.Kodlar != null && i.Kodlar.Count > 0) ? i.Kodlar : new List<string> { i?.Kod }).Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x.Trim()).Distinct().ToList();
+        static List<string> IstekKanallar(IletisimIstek i) => (i?.Kanallar ?? new List<string>()).Where(x => x == "WhatsApp" || x == "E-posta").Distinct().ToList();
+        static List<string> IstekIcerik(IletisimIstek i) => (i?.Icerik ?? new List<string>()).Select(TahsilatTakipKayit.IcerikAd).Where(x => TahsilatTakipKayit.IcerikTurleri.Contains(x)).Distinct().OrderBy(x => Array.IndexOf(TahsilatTakipKayit.IcerikTurleri, x)).ToList();
+        static string MutabakatLink(MtCari c, string ben) { var m = EMutabakatOrnek.Metin(c, "WhatsApp", ben); var ix = m.Govde.IndexOf("http", StringComparison.OrdinalIgnoreCase); return ix >= 0 ? m.Govde.Substring(ix).Split(' ', '\n', '\r')[0] : ""; }
+
+        /// <summary>Seçilen içeriklerin belge bağlantıları ("ad|url"): ekstreler ve bakiye belgeleri seçilen dönemle üretilir.</summary>
+        List<string> BelgeBaglantilari(string kod, IEnumerable<string> icerik, DonemB d = null, List<string> tipler = null, int kisiId = 0)
+        {
+            var l = new List<string>(); string k = Uri.EscapeDataString(kod), kok = Kok(); d ??= DonemCoz("guncel", null, 0, null, null);
+            string q = (d.Bas.HasValue ? "&bas=" + d.Bas.Value.ToString("yyyy-MM-dd") : "") + "&bit=" + d.Bit.ToString("yyyy-MM-dd"), bk = "&bakiye=" + string.Join(",", BakiyeTipleri(tipler, true)) + (kisiId > 0 ? "&kisiId=" + kisiId : "");   // kisiId: belgedeki hitap seçilen alıcıya
+            foreach (var i in (icerik ?? new List<string>()).Select(TahsilatTakipKayit.IcerikAd))
+            {
+                if (i == "X Ekstresi" || i == "R Ekstresi") l.Add($"{i} · {d.Aralik} (PDF)|{kok}/Tahsilat/EkstrePdf?kod={k}&tip={i.Substring(0, 1)}{q}");
+                else if (i == "Cari Ekstre") l.Add($"Cari Ekstre · {d.Aralik} (PDF)|{kok}/Tahsilat/EkstrePdf?kod={k}{q}");
+                else if (i == "Cari Bakiye Bildirimi") l.Add($"Cari Bakiye Bildirimi · {d.Aralik} (PDF)|{kok}/Tahsilat/BakiyeBildirimPdf?kod={k}&tur=bakiye{bk}{q}");
+                else if (i == TahsilatTakipKayit.MutabakatTalebi) l.Add($"Cari Mutabakat Talebi · {d.Aralik} (PDF)|{kok}/Tahsilat/BakiyeBildirimPdf?kod={k}&tur=mutabakat{bk}{q}");
                 else if (i == "Ödeme Planı · Tahsilat Simülasyonu") l.Add($"Ödeme Planı · Tahsilat Simülasyonu (PDF)|{kok}/Tahsilat/OdemePlaniPdf?kod={k}&tur=simulasyon");
                 else if (i == "Ödeme Planı · Faturalar") l.Add($"Ödeme Planı · Faturalar (PDF)|{kok}/Tahsilat/OdemePlaniPdf?kod={k}&tur=faturalar");
             }
             return l;
         }
-        /// <summary>Müşteriye giden metin: hitap, bakiye, mutabakat bağlantısı, belge bağlantıları, serbest mesaj, yanıt yönergesi.</summary>
-        static string IletisimMetni(MtCari c, CariKart k, MtKisi kisi, List<string> icerik, List<string> baglantilar, string mesaj, string gonderen, string mutabakatLink)
+        /// <summary>Müşteriye giden metin: hitap, dönem kapanış bakiyesi (seçilen türler), dönem, mutabakat bağlantısı, belge bağlantıları, serbest mesaj, yanıt yönergesi.</summary>
+        static string IletisimMetni(MtCari c, CariKart k, MtKisi kisi, List<string> icerik, List<string> baglantilar, string mesaj, string gonderen, string mutabakatLink, DonemB d = null, List<PbBakiye> bk = null, List<string> tipler = null)
         {
-            var s = new System.Text.StringBuilder();
+            var s = new System.Text.StringBuilder(); string unvan = $"{k.ResmiUnvan ?? k.KisaAd} ({k.Kod})";
             s.AppendLine($"Sayın {(string.IsNullOrWhiteSpace(kisi?.AdSoyad) ? "Yetkili" : kisi.AdSoyad)},");
-            s.AppendLine($"{k.ResmiUnvan ?? k.KisaAd} ({k.Kod}) cari hesabınızın {DateTime.Today:dd.MM.yyyy} itibarıyla bakiyesi: {EMutabakatOrnek.BakiyeMetni(c)}.");
-            if (icerik.Contains("Mutabakat")) s.AppendLine($"Mutabakat yanıtınız (Mutabıkız / İtiraz) için: {mutabakatLink}");
+            if (bk == null || d == null) s.AppendLine($"{unvan} cari hesabınızın {DateTime.Today:dd.MM.yyyy} itibarıyla bakiyesi: {EMutabakatOrnek.BakiyeMetni(c)}.");
+            else if (tipler == null || tipler.Count == 0) s.AppendLine($"{unvan} cari hesabınıza ilişkin bilgiler aşağıdadır.");
+            else if (tipler.Count == 1) s.AppendLine($"{unvan} cari hesabınızın {d.Bit:dd.MM.yyyy} itibarıyla {(tipler[0] == "T" ? "" : tipler[0] + " ")}bakiyesi: {BakiyeYazi(bk, tipler[0])}.");
+            else { s.AppendLine($"{unvan} cari hesabınızın {d.Bit:dd.MM.yyyy} itibarıyla bakiyesi:"); foreach (var t in tipler) s.AppendLine($"• {(t == "T" ? "Toplam (R + X)" : t)}: {BakiyeYazi(bk, t)}"); }
+            if (d != null && d.Bas.HasValue) s.AppendLine($"Dönem: {d.Ad} ({d.Aralik})");
+            if (icerik.Contains(TahsilatTakipKayit.MutabakatTalebi) && !string.IsNullOrEmpty(mutabakatLink)) s.AppendLine($"Mutabakat yanıtınız (Mutabıkız / İtiraz) için: {mutabakatLink}");
             if (baglantilar.Count > 0) { s.AppendLine("Belgeler:"); foreach (var b in baglantilar) { var p = b.Split('|'); s.AppendLine($"• {p[0]}: {(p.Length > 1 ? p[1] : "")}"); } }
             if (!string.IsNullOrWhiteSpace(mesaj)) { s.AppendLine(); s.AppendLine(mesaj.Trim()); }
             s.AppendLine(); s.AppendLine("Ödeme yapacağınız tutarı ve tarihi bu kanaldan yazabilirsiniz; itirazınız varsa \"itiraz\" ve nedenini, cari ekstre ya da ödeme planı isterseniz \"ekstre\" / \"ödeme planı\" yazmanız yeterlidir.");
             s.AppendLine($"{gonderen} · {k.Sirket} Tahsilat");
             return s.ToString();
         }
-        /// <summary>Gönderim: kanal(lar) × içerik(ler) → her kanal için iletişim kaydı ve açılacak bağlantı (wa.me / mailto); Mutabakat seçiliyse e-mutabakat gönderimi (yanıt bağlantısı) de oluşur.</summary>
+
+        // ---------- GÖNDERİM HAZIRLIĞI · TEK VE TOPLU (3 Ara 2026) ----------
+        // Her müşteri yalnız KENDİ verisiyle hazırlanır: alıcı (tek müşteride seçilen kişi, topluda ana yetkili), dönem kapanış bakiyesi, kendi cari koduyla üretilen belge bağlantıları ve metin.
+        class Hazir { public CariKart K; public MtCari C; public MtKisi Kisi; public List<PbBakiye> Bk; public List<string> Bag; public string Metin, MutLink, Cep; public bool Wa, Mail; public int HareketX, HareketR; }
+        Hazir Hazirla(string kod, int kisiId, List<string> icerik, string mesaj, DonemB d, List<string> tipler, string ben)
+        {
+            var k = CariKartOrnek.KartBul(kod ?? ""); if (k == null || k.KartTipi != "Müşteri") return null; var c = MutabakatOrnek.Bul(k.Kod); if (c == null) return null; var h = new Hazir { K = k, C = c };
+            lock (MutabakatOrnek.Kilit)
+            {
+                h.Kisi = (kisiId > 0 ? c.Kisiler.FirstOrDefault(x => x.Id == kisiId) : null) ?? EMutabakatOrnek.AnaYetkili(c);
+                var ar = c.Hareketler.Where(x => (!d.Bas.HasValue || x.Tarih.Date >= d.Bas.Value.Date) && x.Tarih.Date <= d.Bit.Date).ToList(); h.HareketR = ar.Count(x => TipUy(x, "R")); h.HareketX = ar.Count - h.HareketR;
+            }
+            h.Cep = h.Kisi == null ? "" : EMutabakatOrnek.Cep(h.Kisi); h.Wa = h.Cep != "" && EMutabakatOrnek.WaNumara(h.Cep).Length >= 12; h.Mail = h.Kisi != null && !string.IsNullOrWhiteSpace(h.Kisi.Eposta) && h.Kisi.Eposta.Contains("@");
+            h.Bk = DonemBakiye(c, d.Bit); h.Bag = BelgeBaglantilari(k.Kod, icerik, d, tipler, h.Kisi?.Id ?? 0); h.MutLink = icerik.Contains(TahsilatTakipKayit.MutabakatTalebi) ? MutabakatLink(c, ben) : "";
+            h.Metin = IletisimMetni(c, k, h.Kisi, icerik, h.Bag, mesaj, ben, h.MutLink, d, h.Bk, tipler);
+            return h;
+        }
+        static string KanalEksik(Hazir h, string kanal) => h.Kisi == null ? "Kayıtlı Yetkili Yok" : kanal == "WhatsApp" ? (h.Wa ? "" : "Cep Telefonu Yok") : (h.Mail ? "" : "E-posta Adresi Yok");
+        static string BakiyeOzet(Hazir h, List<string> tipler) => string.Join(" | ", tipler.Select(t => (tipler.Count > 1 ? (t == "T" ? "Toplam" : t) + ": " : "") + BakiyeYazi(h.Bk, t)));
+        object HazirDto(Hazir h, List<string> kanallar, List<string> tipler, DonemB d)
+        {
+            // ön izleme için bütün belge türlerinin adresi (kartında "Önizle" seçili olmayan belgede de çalışır)
+            var tumBelgeler = TahsilatTakipKayit.IcerikTurleri.Select(t => { var p = (BelgeBaglantilari(h.K.Kod, new[] { t }, d, tipler, h.Kisi?.Id ?? 0).FirstOrDefault() ?? "|").Split('|'); return new { tur = t, ad = p[0], url = p.Length > 1 ? p[1] : "" }; }).ToList();
+            var ks = h.Kisi; var eksik = kanallar.Select(kn => KanalEksik(h, kn)).Where(x => x != "").Distinct().ToList(); if (ks == null && eksik.Count == 0) eksik.Add("Kayıtlı Yetkili Yok");
+            return new
+            {
+                kod = h.K.Kod, ad = h.K.KisaAd, unvan = h.K.ResmiUnvan, sirket = h.K.Sirket,
+                alici = ks == null ? null : new { id = ks.Id, ad = ks.AdSoyad, unvan = ks.Unvan, eposta = ks.Eposta, cep = h.Cep, wa = h.Wa, mail = h.Mail },
+                eksik, hazir = ks != null && kanallar.Any(kn => KanalEksik(h, kn) == ""),
+                bakiye = new { r = BakiyeTl(h.Bk, "R"), x = BakiyeTl(h.Bk, "X"), t = BakiyeTl(h.Bk, "T"), dv = h.Bk.Select(b => new { pb = b.Pb, r = b.R, x = b.X, t = b.T }).ToList() },
+                bakiyeMetin = BakiyeOzet(h, tipler), hareketR = h.HareketR, hareketX = h.HareketX,
+                belgeler = h.Bag.Select(b => { var p = b.Split('|'); return new { ad = p[0], url = p.Length > 1 ? p[1] : "" }; }).ToList(), tumBelgeler, metin = h.Metin, mutabakat = EMutabakatOrnek.Durum(h.C), mutLink = h.MutLink
+            };
+        }
+        /// <summary>Gönderim ÖN İZLEMESİ (kayıt oluşturmaz): seçilen müşteri(ler) için alıcı, kanal uygunluğu, dönem kapanış bakiyesi, belge bağlantıları ve gidecek metin. Tek müşteri penceresi ve toplu gönderim aynı ucu kullanır.</summary>
+        [HttpPost]
+        public IActionResult IletisimHazirla([FromBody] IletisimIstek i)
+        {
+            var kodlar = IstekKodlar(i); if (kodlar.Count == 0) return Json(new { success = false, message = "Müşteri seçin." }); EMutabakatOrnek.Hazirla();
+            var d = DonemCoz(i.DonemTur, i.Ay, i.Yil, i.Bas, i.Bit); if (d.Hata != null) return Json(new { success = false, message = d.Hata });
+            var kanallar = IstekKanallar(i); var icerik = IstekIcerik(i); var tipler = BakiyeTipleri(i.Bakiye, icerik.Contains("Cari Bakiye Bildirimi") || icerik.Contains(TahsilatTakipKayit.MutabakatTalebi)); string ben = Ben().AdSoyad; bool tek = kodlar.Count == 1 && !(i.Kodlar != null && i.Kodlar.Count > 0);
+            var satirlar = kodlar.Select(kod => Hazirla(kod, tek ? i.KisiId : 0, icerik, i.Mesaj, d, tipler, ben)).Where(h => h != null).Select(h => HazirDto(h, kanallar, tipler, d)).ToList();
+            return Json(new { success = true, donem = DonemDto(d), icerik, kanallar, bakiyeTip = tipler, satirlar });
+        }
+        /// <summary>Gönderim (tek müşteri ya da toplu): müşteri × kanal başına iletişim kaydı (dönem, bildirilen bakiye, durum) ve açılacak bağlantı (wa.me / mailto);
+        /// Cari Mutabakat Talebi seçiliyse e-mutabakat gönderimi (yanıt bağlantısı, dönem kapanış bakiyesiyle) de oluşur. İletişim bilgisi olmayan kanal "Gönderilemedi" olarak kayda geçer.</summary>
         [HttpPost]
         public IActionResult IletisimGonder([FromBody] IletisimIstek i)
         {
-            var k = CariKartOrnek.KartBul(i?.Kod ?? ""); if (k == null || k.KartTipi != "Müşteri") return Json(new { success = false, message = "Müşteri bulunamadı." });
-            var c = MutabakatOrnek.Bul(k.Kod); if (c == null) return Json(new { success = false, message = "Cari hesap kaydı yok." }); EMutabakatOrnek.Hazirla();
-            var kanallar = (i.Kanallar ?? new List<string>()).Where(x => x == "WhatsApp" || x == "E-posta").Distinct().ToList(); if (kanallar.Count == 0) return Json(new { success = false, message = "Kanal seçin (WhatsApp / E-posta)." });
-            var icerik = (i.Icerik ?? new List<string>()).Where(x => TahsilatTakipKayit.IcerikTurleri.Contains(x)).Distinct().ToList(); if (icerik.Count == 0 && string.IsNullOrWhiteSpace(i.Mesaj)) return Json(new { success = false, message = "İçerik seçin ya da mesaj yazın." });
-            string ben = Ben().AdSoyad; MtKisi kisi; lock (MutabakatOrnek.Kilit) kisi = c.Kisiler.FirstOrDefault(x => x.Id == i.KisiId) ?? EMutabakatOrnek.AnaYetkili(c);   // 19 Kas 2026: alıcı pencereden seçilir (son / sık kullanılan), yoksa ana yetkili
-            if (kisi == null) return Json(new { success = false, message = "Bu caride kayıtlı yetkili kişi yok; önce kişi ekleyin." });
-            var baglantilar = BelgeBaglantilari(k.Kod, icerik); var notlar = new List<string>();
-            string mutLink = ""; if (icerik.Contains("Mutabakat")) { var m = EMutabakatOrnek.Metin(c, "WhatsApp", ben); var r = EMutabakatOrnek.Gonder(new[] { k.Kod }, kanallar.Count == 2 ? "İkisi" : kanallar[0], ben); notlar.AddRange(r.Hatalar); var ix = m.Govde.IndexOf("http", StringComparison.OrdinalIgnoreCase); mutLink = ix >= 0 ? m.Govde.Substring(ix).Split(' ', '\n', '\r')[0] : Kok() + "/EMutabakat/Yanit/" + k.Kod; }
-            string metin = IletisimMetni(c, k, kisi, icerik, baglantilar, i.Mesaj, ben, mutLink); var giden = new List<object>(); string waLink = "", mailLink = "";
-            foreach (var kn in kanallar)
+            var kodlar = IstekKodlar(i); if (kodlar.Count == 0) return Json(new { success = false, message = "Müşteri seçin." }); EMutabakatOrnek.Hazirla();
+            var kanallar = IstekKanallar(i); if (kanallar.Count == 0) return Json(new { success = false, message = "Kanal seçin (WhatsApp / E-posta)." });
+            var icerik = IstekIcerik(i); if (icerik.Count == 0 && string.IsNullOrWhiteSpace(i.Mesaj) && string.IsNullOrWhiteSpace(i.Metin)) return Json(new { success = false, message = "Belge seçin ya da mesaj yazın." });
+            var d = DonemCoz(i.DonemTur, i.Ay, i.Yil, i.Bas, i.Bit); if (d.Hata != null) return Json(new { success = false, message = d.Hata });
+            bool tek = kodlar.Count == 1 && !(i.Kodlar != null && i.Kodlar.Count > 0); var tipler = BakiyeTipleri(i.Bakiye, icerik.Contains("Cari Bakiye Bildirimi") || icerik.Contains(TahsilatTakipKayit.MutabakatTalebi));
+            string ben = Ben().AdSoyad, belgeAd = icerik.Count > 0 ? string.Join(", ", icerik) : "Mesaj"; int topluId = tek ? 0 : TahsilatTakipKayit.YeniTopluId(), tamam = 0, eksikSay = 0;
+            var sonuclar = new List<object>(); var gidenDto = new List<object>(); string waIlk = "", mailIlk = "", metinIlk = "", notIlk = "";
+            foreach (var kod in kodlar)
             {
-                string kime;
-                if (kn == "WhatsApp") { var cep = EMutabakatOrnek.Cep(kisi); if (cep == "") { notlar.Add($"WhatsApp: {kisi.AdSoyad} için cep telefonu yok; Kayıtlı Kişiler'den ekleyin."); continue; } waLink = "https://wa.me/" + EMutabakatOrnek.WaNumara(cep) + "?text=" + Uri.EscapeDataString(metin); kime = $"{kisi.AdSoyad} · {cep}"; }
-                else { if (string.IsNullOrWhiteSpace(kisi.Eposta) || !kisi.Eposta.Contains("@")) { notlar.Add($"E-posta: {kisi.AdSoyad} için e-posta adresi yok; Kayıtlı Kişiler'den ekleyin."); continue; } mailLink = "mailto:" + kisi.Eposta + "?subject=" + Uri.EscapeDataString($"{k.Sirket} · {k.KisaAd} cari hesap bilgilendirmesi {DateTime.Today:dd.MM.yyyy}") + "&body=" + Uri.EscapeDataString(metin); kime = $"{kisi.AdSoyad} · {kisi.Eposta}"; }
-                var ic = icerik.ToList(); if (!string.IsNullOrWhiteSpace(i.Mesaj)) ic.Add("Mesaj");
-                var kayit = TahsilatTakipKayit.IletisimEkle(k.Kod, "Giden", kn, ben, ic, metin, baglantilar, "", 0, false, i.TalepId, kisi.Id, kime); giden.Add(IletisimDto(kayit));
-                if (i.TalepId > 0) TahsilatTakipKayit.TalepGonderildi(i.TalepId, kayit.Id, false);
+                var h = Hazirla(kod, tek ? i.KisiId : 0, icerik, i.Mesaj, d, tipler, ben);
+                if (h == null) { eksikSay++; notIlk = "Müşteri ya da cari hesap kaydı bulunamadı."; sonuclar.Add(new { kod, ad = kod, alici = "", durum = "Gönderilemedi", not = notIlk, waLink = "", mailLink = "", metin = "", kayitlar = new List<object>() }); continue; }
+                var k = h.K; var c = h.C; var kisi = h.Kisi; string metin = tek && !string.IsNullOrWhiteSpace(i.Metin) ? i.Metin.Trim() : h.Metin; var uygun = kanallar.Where(kn => KanalEksik(h, kn) == "").ToList();
+                string Kime(string kn) => kisi == null ? "" : kn == "WhatsApp" ? $"{kisi.AdSoyad} · {h.Cep}" : $"{kisi.AdSoyad} · {kisi.Eposta}";
+                var mut = new Dictionary<string, string>();   // kanal → e-mutabakat belge no
+                if (icerik.Contains(TahsilatTakipKayit.MutabakatTalebi))
+                {
+                    string mt = tipler.Contains("T") ? "T" : tipler[0];
+                    foreach (var kn in uygun) { var g = MutabakatOrnek.GonderimEkle(c, new MtGonderim { Kanal = kn, Kime = Kime(kn), Sonuc = "Bekliyor", YanitAciklama = "", Ozet = BakiyeYazi(h.Bk, mt), TlKarsiligi = BakiyeTl(h.Bk, mt) }, ben); lock (MutabakatOrnek.Kilit) g.BakiyeTarihi = d.Bit; mut[kn] = g.BelgeNo; }
+                }
+                var ic = icerik.ToList(); if (!string.IsNullOrWhiteSpace(i.Mesaj)) ic.Add("Mesaj"); string waLink = "", mailLink = ""; var kayitlar = new List<object>(); var eksikler = new List<string>();
+                foreach (var kn in kanallar)
+                {
+                    string neden = KanalEksik(h, kn); bool ok = neden == ""; if (!ok) eksikler.Add($"{kn}: {neden}");
+                    if (ok && kn == "WhatsApp") waLink = "https://wa.me/" + EMutabakatOrnek.WaNumara(h.Cep) + "?text=" + Uri.EscapeDataString(metin);
+                    if (ok && kn == "E-posta") mailLink = "mailto:" + kisi.Eposta + "?subject=" + Uri.EscapeDataString($"{k.Sirket} · {k.KisaAd} · {belgeAd} · {d.Ad}") + "&body=" + Uri.EscapeDataString(metin);
+                    string mb = ok && mut.TryGetValue(kn, out var b0) ? b0 : "";
+                    var kayit = TahsilatTakipKayit.IletisimEkle(k.Kod, "Giden", kn, ben, ic, metin, h.Bag, "", 0, false, tek ? i.TalepId : 0, kisi?.Id ?? 0, Kime(kn), x =>
+                    {
+                        x.Durum = ok ? "Hazırlandı" : "Gönderilemedi"; x.DurumNot = neden; x.DonemTur = d.Tur; x.DonemAd = d.Ad; x.Bas = d.Bas?.ToString("yyyy-MM-dd") ?? ""; x.Bit = d.Bit.ToString("yyyy-MM-dd");
+                        x.BakiyeR = BakiyeTl(h.Bk, "R"); x.BakiyeX = BakiyeTl(h.Bk, "X"); x.BakiyeT = BakiyeTl(h.Bk, "T"); x.BakiyeTip = tipler.ToList(); x.BakiyeMetin = BakiyeOzet(h, tipler); x.TopluId = topluId; x.MutabakatBelge = mb; x.MutabakatDurum = mb != "" ? "Yanıt Bekliyor" : "";
+                    });
+                    kayitlar.Add(new { id = kayit.Id, kanal = kn, durum = kayit.Durum, not = neden }); gidenDto.Add(IletisimDto(kayit)); if (ok && tek && i.TalepId > 0) TahsilatTakipKayit.TalepGonderildi(i.TalepId, kayit.Id, false);
+                }
+                if (uygun.Count > 0) { tamam++; CariKartOrnek.Gunluk(k, DateTime.Now, ben, "Müşteri İletişimi", "", string.Join(" + ", uygun) + " · " + belgeAd + " · " + d.Ad + (d.Bas.HasValue ? " (" + d.Aralik + ")" : ""), "Tahsilat"); if (waIlk == "") waIlk = waLink; if (mailIlk == "") mailIlk = mailLink; if (metinIlk == "") metinIlk = metin; }
+                else { eksikSay++; notIlk = string.Join(" · ", eksikler); }
+                sonuclar.Add(new { kod = k.Kod, ad = k.KisaAd, alici = kisi?.AdSoyad ?? "", durum = uygun.Count == 0 ? "Gönderilemedi" : uygun.Count < kanallar.Count ? "Kısmen Hazırlandı" : "Hazırlandı", not = string.Join(" · ", eksikler), waLink, mailLink, metin, kayitlar });
             }
-            if (giden.Count == 0) return Json(new { success = false, message = string.Join(" ", notlar) });
-            CariKartOrnek.Gunluk(k, DateTime.Now, ben, "Müşteri İletişimi", "", string.Join(" + ", kanallar) + " · " + string.Join(", ", icerik.Count > 0 ? icerik : new List<string> { "Mesaj" }), "Tahsilat");
-            return Json(new { success = true, message = $"{k.KisaAd}: {string.Join(" + ", kanallar)} ile {(icerik.Count > 0 ? string.Join(", ", icerik) : "mesaj")} hazırlandı; açılan bağlantıdan gönderin.{(notlar.Count > 0 ? " " + string.Join(" ", notlar) : "")}", waLink, mailLink, metin, iletisimler = giden });
+            if (tamam == 0) return Json(new { success = false, message = tek ? (string.IsNullOrEmpty(notIlk) ? "Gönderim hazırlanamadı." : notIlk + "; Kayıtlı Kişiler'den ekleyin.") : "Hiçbir müşteri için gönderim hazırlanamadı: seçilen kanalda iletişim bilgisi yok.", sonuclar, iletisimler = gidenDto });
+            string m = tek ? $"{CariKartOrnek.KartBul(kodlar[0])?.KisaAd ?? kodlar[0]}: {string.Join(" + ", kanallar)} ile {belgeAd} ({d.Ad}) hazırlandı; açılan bağlantıdan gönderin."
+                : $"{tamam} müşteri için gönderim hazırlandı: {belgeAd} · {d.Ad}{(eksikSay > 0 ? $" · {eksikSay} müşteride iletişim bilgisi eksik (Gönderilemedi)" : "")}. Her müşterinin bağlantısını açıp gönderin.";
+            return Json(new { success = true, message = m, topluId, donem = DonemDto(d), sonuclar, waLink = tek ? waIlk : "", mailLink = tek ? mailIlk : "", metin = tek ? metinIlk : "", iletisimler = gidenDto });
         }
-        /// <summary>Gönderilecek metnin önizlemesi (kayıt oluşturmaz): seçilen kişi, içerik ve mesajla; Mutabakat için yanıt bağlantısı dahil. İçerik kartına tıklanınca ne gideceği buradan gösterilir.</summary>
-        [HttpGet]
-        public IActionResult IletisimOnizle(string kod, int kisiId, string icerik, string mesaj)
+        /// <summary>Gönderim durumu: bağlantı açılınca / elle "Gönderildi", geri alınca "Hazırlandı". "Gönderilemedi" kayıtları değişmez.</summary>
+        [HttpPost]
+        public IActionResult IletisimDurum([FromBody] DurumIstek i)
         {
-            var k = CariKartOrnek.KartBul(kod ?? ""); var c = k == null ? null : MutabakatOrnek.Bul(k.Kod); if (k == null || c == null) return Json(new { success = false, message = "Müşteri bulunamadı." }); EMutabakatOrnek.Hazirla();
-            MtKisi kisi; lock (MutabakatOrnek.Kilit) kisi = c.Kisiler.FirstOrDefault(x => x.Id == kisiId) ?? EMutabakatOrnek.AnaYetkili(c);
-            var ic = (icerik ?? "").Split('|', ',').Select(x => x.Trim()).Where(x => TahsilatTakipKayit.IcerikTurleri.Contains(x)).Distinct().ToList(); var bag = BelgeBaglantilari(k.Kod, ic);
-            string mutLink = ""; if (ic.Contains("Mutabakat")) { var m = EMutabakatOrnek.Metin(c, "WhatsApp", Ben().AdSoyad); var ix = m.Govde.IndexOf("http", StringComparison.OrdinalIgnoreCase); mutLink = ix >= 0 ? m.Govde.Substring(ix).Split(' ', '\n', '\r')[0] : ""; }
-            var acik = TahsilatOrnek.AcikFaturalar(k.Kod);
-            return Json(new { success = true, metin = IletisimMetni(c, k, kisi, ic, bag, mesaj, Ben().AdSoyad, mutLink), kime = kisi == null ? "" : kisi.AdSoyad, mutabakat = new { bakiye = EMutabakatOrnek.BakiyeMetni(c), link = mutLink, acikAdet = acik.Count, acikTl = Tl(Math.Round(acik.Sum(f => f.Kalan * KurTl(f.ParaBirimi)), 2)), sablon = EMutabakatOrnek.Metin(c, "WhatsApp", Ben().AdSoyad).Govde }, baglantilar = bag.Select(b => { var p = b.Split('|'); return new { ad = p[0], url = p[1] }; }) });
+            string durum = i?.Durum == "Hazırlandı" ? "Hazırlandı" : "Gönderildi"; int n = TahsilatTakipKayit.IletisimDurumAyarla(i?.Idler, durum);
+            return Json(new { success = true, adet = n, message = n > 0 ? $"{n} gönderim \"{durum}\" olarak işaretlendi." : "Değişen gönderim yok." });
+        }
+        /// <summary>Cari Bakiye Bildirimi / Cari Mutabakat Talebi PDF'i: dönem kapanış bakiyesi (seçilen türler: toplam, R, X; para birimi kırılımı + TL karşılığı), dönem hareket özeti; mutabakatta yanıt bağlantısı ve onay alanı.</summary>
+        [HttpGet]
+        public IActionResult BakiyeBildirimPdf(string kod, string tur = "bakiye", string bas = "", string bit = "", string bakiye = "T", int kisiId = 0)
+        {
+            var k = CariKartOrnek.KartBul(kod ?? ""); var c = k == null ? null : MutabakatOrnek.Bul(k.Kod); if (c == null) return NotFound(); EMutabakatOrnek.Hazirla();
+            bool mut = tur == "mutabakat"; var son = (TarihYa(bit) ?? DateTime.Today).Date; var b1 = TarihYa(bas); var tipler = BakiyeTipleri((bakiye ?? "").Split(','), true); var bk = DonemBakiye(c, son); string ben = Ben().AdSoyad; bool tekToplam = tipler.Count == 1 && tipler[0] == "T";
+            MtKisi kisi; List<MtHareket> hl; lock (MutabakatOrnek.Kilit) { kisi = (kisiId > 0 ? c.Kisiler.FirstOrDefault(x => x.Id == kisiId) : null) ?? EMutabakatOrnek.AnaYetkili(c); hl = c.Hareketler.Where(h => h.Tarih.Date <= son).ToList(); }
+            var belge = new DaBelge { Baslik = mut ? "Cari Mutabakat Talebi" : "Cari Bakiye Bildirimi", AltBaslik = $"{k.Kod} · {k.ResmiUnvan} · VKN {k.VergiNo} · {k.Sirket}", Sirket = k.Sirket, Hazirlayan = ben, Yatay = false };
+            belge.Ozet.Add(("Bakiye Tarihi", Trh(son))); belge.Ozet.Add(("Dönem", b1.HasValue ? $"{Trh(b1)} – {Trh(son)}" : "Güncel Bakiye"));
+            foreach (var t in tipler) { decimal v = BakiyeTl(bk, t); belge.Ozet.Add(((t == "T" ? "Toplam" : t) + " · TL Karşılığı", $"{N2(Math.Abs(v))} ₺ {YonAd(v)}")); }
+            belge.Bloklar.Add(new DaBlok { Baslik = $"Sayın {(string.IsNullOrWhiteSpace(kisi?.AdSoyad) ? "Yetkili" : kisi.AdSoyad)},", Not = $"{k.Sirket} nezdindeki {k.Kod} kodlu cari hesabınız {Trh(son)} tarihi itibarıyla aşağıdaki bakiyeyi vermektedir." + (mut ? " Bakiyeyi kayıtlarınızla karşılaştırıp mutabık olup olmadığınızı bildirmenizi rica ederiz." : " Bakiyede farklılık görmeniz hâlinde tarafımıza bilgi vermenizi rica ederiz.") });
+            foreach (var t in tipler)
+            {
+                var bl = new DaBlok { Baslik = $"{BakiyeBaslik(t, tekToplam)} · {Trh(son)}", Kolonlar = new List<string> { "Para Birimi", "Bakiye", "Borç / Alacak", "Kur", "TL Karşılığı" }, Sag = new List<bool> { false, true, false, true, true } };
+                foreach (var b in bk.Where(x => Math.Abs(x.Al(t)) > 0.005m)) bl.Satirlar.Add(new[] { b.Pb, N2(Math.Abs(b.Al(t))), YonAd(b.Al(t)), TahsilatOrnek.TlMi(b.Pb) ? "" : b.Kur.ToString("N4", Tr), N2(Math.Abs(b.Al(t) * b.Kur)) });
+                if (bl.Satirlar.Count == 0) bl.Satirlar.Add(new[] { "TL", "0,00", "—", "", "0,00" });
+                decimal top = BakiyeTl(bk, t); bl.Toplam = new[] { "Toplam", "", YonAd(top), "", N2(Math.Abs(top)) }; belge.Bloklar.Add(bl);
+            }
+            if (b1.HasValue)
+            {
+                var hb = new DaBlok { Baslik = $"Dönem Hareket Özeti · {Trh(b1)} – {Trh(son)}", Kolonlar = new List<string> { "Bakiye Türü", "Para Birimi", "Devir", "Dönem Borç", "Dönem Alacak", "Kapanış Bakiyesi" }, Sag = new List<bool> { false, false, true, true, true, true }, Not = "Devir ve kapanış bakiyesinde (+) borç, (−) alacak bakiyesidir." };
+                foreach (var t in tipler) foreach (var g in hl.Where(h => t == "T" || TipUy(h, t)).GroupBy(h => h.ParaBirimi).OrderBy(g => g.Key == "TL" ? "" : g.Key))
+                {
+                    decimal devir = g.Where(h => h.Tarih.Date < b1.Value.Date).Sum(h => h.Borc - h.Alacak), bo = g.Where(h => h.Tarih.Date >= b1.Value.Date).Sum(h => h.Borc), al = g.Where(h => h.Tarih.Date >= b1.Value.Date).Sum(h => h.Alacak);
+                    if (Math.Abs(devir) < 0.005m && bo < 0.005m && al < 0.005m) continue; hb.Satirlar.Add(new[] { t == "T" ? "Toplam" : t, g.Key, N2(devir), N2(bo), N2(al), N2(devir + bo - al) });
+                }
+                if (hb.Satirlar.Count > 0) belge.Bloklar.Add(hb);
+            }
+            if (mut) belge.Bloklar.Add(new DaBlok { Baslik = "Mutabakat Yanıtı", Not = $"Yanıt bağlantısı: {MutabakatLink(c, ben)}\nBağlantıdan \"Mutabıkız\" ya da \"İtiraz\" seçebilir ya da bu belgeyi kaşe ve imza ile onaylayıp tarafımıza iletebilirsiniz.\n\n[    ]  Mutabıkız                    [    ]  Mutabık Değiliz · Açıklama: ......................................................................\n\nTarih: ....... / ....... / ..............                    Kaşe / İmza:" });
+            belge.Bloklar.Add(new DaBlok { Baslik = "", Not = $"TL karşılıkları {Trh(MutabakatOrnek.KurTarihi)} tarihli kurlarla hesaplanmıştır. {ben} · {k.Sirket} Tahsilat" });
+            return Dosya(DisaAktar.Pdf(belge), $"{(mut ? "MutabakatTalebi" : "BakiyeBildirimi")}_{k.Kod}_{son:yyyyMMdd}", true);
         }
         /// <summary>Gelen WhatsApp mesajı (webhook / simülasyon): ödeme sözü → görüşme notu; itiraz / mutabık → e-mutabakat yanıtı + not; belge isteği → talep (otomatik yanıt açıksa hemen gönderilir); diğer → gelen mesaj.</summary>
         [HttpPost]
@@ -679,7 +898,7 @@ namespace WebApplication3.Controllers
             if (m.Contains("ekstre")) talepler.Add("Cari Ekstre");
             if (m.Contains("simulasyon") || m.Contains("simülasyon") || (m.Contains("odeme plan") && !m.Contains("fatura"))) talepler.Add("Ödeme Planı · Tahsilat Simülasyonu");
             if (m.Contains("fatura") && !m.Contains("itiraz")) talepler.Add("Ödeme Planı · Faturalar");
-            if (m.Contains("mutabakat") && !m.Contains("mutabik") && !m.Contains("itiraz")) talepler.Add("Mutabakat");
+            if (m.Contains("mutabakat") && !m.Contains("mutabik") && !m.Contains("itiraz")) talepler.Add(TahsilatTakipKayit.MutabakatTalebi);
             // ödeme sözü: ilk tutar (≥ 1.000) + tarih (gg.aa.yyyy / gg.aa) ya da "yarin" / "haftaya" / "ay sonu"
             var tutarE = System.Text.RegularExpressions.Regex.Matches(metin, @"\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d{4,}(?:,\d+)?").Cast<System.Text.RegularExpressions.Match>().Select(x => decimal.TryParse(x.Value.Replace(".", "").Replace(',', '.'), NumberStyles.Any, CultureInfo.InvariantCulture, out var v) ? v : 0).FirstOrDefault(v => v >= 1000);
             if (m.Contains("milyon")) { var mm = System.Text.RegularExpressions.Regex.Match(metin, @"(\d+(?:[,.]\d+)?)\s*milyon"); if (mm.Success && decimal.TryParse(mm.Groups[1].Value.Replace(',', '.'), NumberStyles.Any, CultureInfo.InvariantCulture, out var mv)) tutarE = mv * 1_000_000m; }
@@ -690,11 +909,12 @@ namespace WebApplication3.Controllers
             {
                 icerik.Add("İtiraz"); TahsilatTakipKayit.NotEkle(k.Kod, "WhatsApp", yet, "İtiraz Var", "", 0, "WhatsApp: " + metin, kul, out _);
                 var h = cari == null ? "e-mutabakat yok" : EMutabakatOrnek.Yanit(k.Kod, 0, "İtirazlı", "WhatsApp: " + metin, kul); sonuc.Add("İtiraz görüşme notu olarak kaydedildi" + (h == null ? "; e-mutabakat İtirazlı işaretlendi." : ".")); uyari.Add($"{k.KisaAd} WhatsApp'tan İTİRAZ etti: {metin}");
+                TahsilatTakipKayit.MutabakatDurumAyarla(k.Kod, null, "İtirazlı");   // 3 Ara 2026: yanıt bekleyen mutabakat talebi gönderimleri (İletişim ve Mutabakat Geçmişi) de güncellenir
             }
             else if (m.Contains("mutabik") || m.Contains("mutabık") || m.Contains("onayliyoruz") || m.Contains("dogrudur"))
             {
                 icerik.Add("Mutabık"); var h = cari == null ? "e-mutabakat yok" : EMutabakatOrnek.Yanit(k.Kod, 0, "Mutabık", "WhatsApp: " + metin, kul); TahsilatTakipKayit.NotEkle(k.Kod, "WhatsApp", yet, "Bilgi Verildi", "", 0, "WhatsApp mutabakat yanıtı: " + metin, kul, out _);
-                sonuc.Add(h == null ? "E-mutabakat MUTABIK işaretlendi." : "Mutabık yanıtı not olarak kaydedildi (" + h + ").");
+                sonuc.Add(h == null ? "E-mutabakat MUTABIK işaretlendi." : "Mutabık yanıtı not olarak kaydedildi (" + h + ")."); TahsilatTakipKayit.MutabakatDurumAyarla(k.Kod, null, "Mutabık");
             }
             if (tutarE >= 1000 && (m.Contains("ode") || m.Contains("öde") || m.Contains("havale") || m.Contains("gonder") || m.Contains("yat") || soz != null))
             {
@@ -709,9 +929,10 @@ namespace WebApplication3.Controllers
                 var talep = TahsilatTakipKayit.TalepEkle(k.Kod, "WhatsApp", t, metin);
                 if (oto && cari != null)
                 {
-                    var bag = BelgeBaglantilari(k.Kod, new[] { t }); string mutLink = ""; if (t == "Mutabakat") { var mt = EMutabakatOrnek.Metin(cari, "WhatsApp", "Tahsilat (otomatik)"); EMutabakatOrnek.Gonder(new[] { k.Kod }, "WhatsApp", "Tahsilat (otomatik)"); var ix = mt.Govde.IndexOf("http", StringComparison.OrdinalIgnoreCase); mutLink = ix >= 0 ? mt.Govde.Substring(ix).Split(' ', '\n', '\r')[0] : ""; }
+                    var bag = BelgeBaglantilari(k.Kod, new[] { t }); string mutLink = "", mutBelge = ""; if (t == TahsilatTakipKayit.MutabakatTalebi) { var mr = EMutabakatOrnek.Gonder(new[] { k.Kod }, "WhatsApp", "Tahsilat (otomatik)"); mutBelge = (mr.Gidenler.FirstOrDefault() ?? EMutabakatOrnek.Son(cari))?.BelgeNo ?? ""; mutLink = MutabakatLink(cari, "Tahsilat (otomatik)"); }
                     var mesaj = IletisimMetni(cari, k, EMutabakatOrnek.AnaYetkili(cari), new List<string> { t }, bag, $"Talebiniz üzerine {t} ekte / bağlantıda.", "Tahsilat (otomatik yanıt)", mutLink);
-                    var gid = TahsilatTakipKayit.IletisimEkle(k.Kod, "Giden", "WhatsApp", "Otomatik Yanıt", new[] { t }, mesaj, bag, "", 0, true, talep.Id); TahsilatTakipKayit.TalepGonderildi(talep.Id, gid.Id, true);
+                    var obk = DonemBakiye(cari, DateTime.Today);
+                    var gid = TahsilatTakipKayit.IletisimEkle(k.Kod, "Giden", "WhatsApp", "Otomatik Yanıt", new[] { t }, mesaj, bag, "", 0, true, talep.Id, 0, "", x => { x.Durum = "Gönderildi"; x.DonemTur = "guncel"; x.DonemAd = "Güncel Bakiye"; x.Bit = DateTime.Today.ToString("yyyy-MM-dd"); x.BakiyeR = BakiyeTl(obk, "R"); x.BakiyeX = BakiyeTl(obk, "X"); x.BakiyeT = BakiyeTl(obk, "T"); x.BakiyeTip = new List<string> { "T" }; x.BakiyeMetin = BakiyeYazi(obk, "T"); x.MutabakatBelge = mutBelge; x.MutabakatDurum = mutBelge != "" ? "Yanıt Bekliyor" : ""; }); TahsilatTakipKayit.TalepGonderildi(talep.Id, gid.Id, true);
                     sonuc.Add($"{t} talebi OTOMATİK gönderildi (WhatsApp)."); uyari.Add($"{k.KisaAd} WhatsApp'tan {t} istedi; otomatik gönderildi.");
                 }
                 else { sonuc.Add($"{t} talebi kaydedildi; Aylık Süreç › Gelen Talepler'den gönderin."); uyari.Add($"{k.KisaAd} WhatsApp'tan {t} istiyor — gönderim bekliyor."); }

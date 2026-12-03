@@ -609,7 +609,7 @@
     const satir = (ad, deger, alt, sekme) => `<tr class="tik"><td class="ad" style="text-align:left"><a href="#" class="ib-git-th" data-sekme="${sekme}" title="Tahsilat Takibi · Yurtdışı › ${esc(ad)}">${esc(ad)}</a>${alt ? `<small>${esc(alt)}</small>` : ''}</td><td class="para genel">${deger}</td></tr>`;
     tablo('ozetTahsilatTakip', ['Yurtdışı Tahsilat Göstergesi', 'Değer'], [
       satir('Açık Alacak', tlH(top(L, k => k.acikToplam)), `${L.length} yurtdışı müşteri · ${top(L, k => k.acikAdet)} açık fatura`, 'cari'),
-      satir('Gecikmiş Alacak', tlH(top(L, k => k.gecmis)), `${L.filter(k => k.gecmis > 0).length} müşteri · ${top(L, k => k.gecmisAdet)} fatura`, 'acik'),
+      satir('Vadesi Geçmiş Alacak', tlH(top(L, k => k.gecmis)), `${L.filter(k => k.gecmis > 0).length} müşteri · ${top(L, k => k.gecmisAdet)} fatura`, 'acik'),
       satir('Bu Hafta Vadesi Gelen', tlH(top(L, k => k.buHafta)), `${L.filter(k => k.buHafta > 0).length} müşteri`, 'hafta'),
       satir('Son 30 Gün Tahsilat', tlH(top(L, k => k.son30Tahsilat)), `${top(L, k => k.son30Adet)} tahsilat (Tahsilat raporu kaydı)`, 'liste'),
       satir(`Bu Ay Tahsilat (${bugunYm ? AYLAR[+bugunYm.slice(5, 7) - 1] + ' ' + bugunYm.slice(0, 4) : ''})`, tlH(top(buAy, x => x.tutarTl)), `${buAy.length} tahsilat kaydı · İhracat banka girişi: ${ihr.filter(x => String(x.tarihIso || '').startsWith(bugunYm)).length} (${tlH(top(ihr.filter(x => String(x.tarihIso || '').startsWith(bugunYm)), x => x.tl))})`, 'aylik'),

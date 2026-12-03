@@ -75,7 +75,7 @@
 <link rel="stylesheet" href="/css/cari-islem.css?v=2" />
 <link rel="stylesheet" href="/css/tahsilat.css?v=11" />
 <link rel="stylesheet" href="/css/suzgec-cubuk.css?v=2" />
-<link rel="stylesheet" href="/css/tahsilat-takip.css?v=73" />
+<link rel="stylesheet" href="/css/tahsilat-takip.css?v=81" />
 @if (ihracat) { <link rel="stylesheet" href="/css/ihracat-finans.css?v=7" /> }
 }
 @{ bool gomulu = Context.Request.Query["gomulu"] == "1"; /* 19 Kas 2026: İhracat Finansal Takibi › Tahsilat Takibi · Yurtdışı sekmesi bu raporu çerçevede açar (?gomulu=1&bolge=Yurtdışı): başlık gizli, bölge kilitli */ }
@@ -129,6 +129,7 @@
     }
     @* 20 Kas 2026 (kullanıcı, ikinci istek: "iki katlı grup şeridi çok kötü olmuş; hepsi açık, sabit dursun; Tahsilat'ın sekmelerine hiç dokunma; İhracat'ta yalnız hizalama, tüm sekme adlarını aynı anda görebileyim"):
        bütün sekmeler her zaman görünür. Tahsilat şeridi eski hâliyle (tek satır, sola dayalı, grup ayraçlı). İhracat'ta iki ORTALI satır: üstte Özet | Alacak · Müşteri | Tahsilat, altta İhracat · İBKB (satır kırıcı .tk-satir-kir). *@
+    @* 3 Ara 2026 (kullanıcı: "başlık sekmeleri görseldeki gibi sağa sola kaydırmalı yap"): şerit iki raporda da TEK SATIR, yatay kaydırmalı (tahsilat-takip.css › #tkSekmeler, tahsilat-takip.js › seritGoster); yukarıdaki çok satırlı düzen notları geçersiz *@
     <div class="na-sekme" id="tkSekmeler" data-dinamik="kapali">
         @foreach (var s in sekmeler) { if (ihracat && s.Item1 == "ibSatis") { <span class="tk-satir-kir" aria-hidden="true"></span> } <button type="button" data-p="@s.Item1" data-grup="@sekmeGrup[s.Item1]" class="@(grupIlk.Contains(s.Item1) ? "grup-ilk" : "") @(s.Item1 == "yeni" ? "sekme-yeni" : "")"><i class="fas @s.Item3 me-1"></i>@s.Item2</button> }
     </div>
@@ -341,6 +342,8 @@
         <div class="alt-serit" id="tkKAltSerit"></div>
     </section></div>
 
+    @* 3 Ara 2026: aynı pencere TOPLU MÜŞTERİ İLETİŞİMİ · MUTABAKAT GÖNDER için de kullanılır (Aylık Süreç'te seçilen müşteriler); belge türleri X Ekstresi · R Ekstresi · Cari Bakiye Bildirimi ·
+       Cari Mutabakat Talebi (+ öncekiler), dönem (Aylık · Son 3 / 6 Aylık · Yıllık · Özel · Güncel) ve gönderilecek bakiye seçimi; gönderimler İletişim ve Mutabakat Geçmişi'ne düşer. Uçlar: IletisimHazirla · IletisimGonder · IletisimDurum · BakiyeBildirimPdf *@
     @* MÜŞTERİ İLETİŞİMİ (19 Kas 2026; Aylık Süreç › İletişim): kanal (WhatsApp / E-posta / ikisi) × içerik (Mutabakat, Cari Ekstre, Ödeme Planı · Tahsilat Simülasyonu, Ödeme Planı · Faturalar) + mesaj → wa.me / mailto bağlantısı ve kayıt;
        altta müşteriyle yazışma geçmişi (giden / gelen) ve "müşteri yanıtını simüle et" (gerçek WhatsApp webhook'u /Tahsilat/WhatsAppGelen ucuna bağlanır). Uçlar: IletisimGonder · WhatsAppGelen · OtoYanitAyarla · OdemePlaniPdf *@
     <div class="tk-perde" id="tkIlt" hidden><section class="tk-pencere genis" role="dialog" aria-modal="true">
@@ -376,8 +379,8 @@
 @section Scripts {
 <script src="/js/tablo-excel.js?v=16"></script>
 <script src="/js/suzgec-cubuk.js?v=2"></script>
-<script src="/js/tahsilat-takip.js?v=102"></script>
+<script src="/js/tahsilat-takip.js?v=111"></script>
 <script src="/js/tahsilat.js?v=32"></script>
 <script src="/js/adat.js?v=7"></script>
-@if (ihracat) { <script src="/js/tablo-hizala.js?v=14"></script><script src="/js/ihracat-finans.js?v=28"></script> }
+@if (ihracat) { <script src="/js/tablo-hizala.js?v=14"></script><script src="/js/ihracat-finans.js?v=29"></script> }
 }
