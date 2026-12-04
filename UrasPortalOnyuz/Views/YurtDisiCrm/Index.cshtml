@@ -1,0 +1,56 @@
+﻿@{
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    string sekme = (string)ViewBag.Sekme ?? "ozet";
+    // 25 sekme (IT Geliştirme Talebi Rev. 2.0, s. 2): anahtar, ad, ikon. "ayrac" listesindeki sekmelerin önüne grup çizgisi konur.
+    var sekmeler = new[] {
+        ("ozet", "Yönetim Özeti", "fa-chart-pie"),
+        ("takvim", "Aylık Sipariş Ve Sevkiyat Takvimi", "fa-calendar-days"), ("acik", "Açık Siparişler", "fa-hourglass-half"), ("siparis", "Tüm Siparişler", "fa-file-invoice"), ("uretim", "Üretim Takibi", "fa-industry"), ("sevkiyat", "Sevkiyat Ve Lojistik Takibi", "fa-truck-fast"),
+        ("numune", "Numune Takibi", "fa-vial"), ("teklif", "Teklif Takibi", "fa-file-signature"), ("firsat", "Satış Fırsatları", "fa-bullseye"), ("performans", "Satış Temsilcisi Performansı", "fa-user-check"), ("analiz", "Satış Analizi", "fa-chart-column"),
+        ("mevcut", "Mevcut Müşteriler", "fa-building"), ("potansiyel", "Potansiyel Müşteriler", "fa-user-plus"), ("yeni", "Yeni Kazanılan Müşteriler", "fa-award"), ("kayip", "Kaybedilen Ve Pasif Müşteriler", "fa-user-slash"), ("iletisim", "Müşteri İletişimi", "fa-comments"), ("ziyaret", "Müşteri Ziyaretleri", "fa-handshake"), ("fuar", "Fuar Takibi", "fa-store"),
+        ("ulke", "Ülke Ve Pazar Analizi", "fa-earth-europe"), ("rakip", "Rakip Analizi", "fa-chess-knight"), ("hedef", "Satış Hedefleri", "fa-flag-checkered"), ("tahmin", "Satış Tahminleri", "fa-chart-line"),
+        ("gorev", "Görev Ve Aksiyonlar", "fa-list-check"), ("finans", "Finans Ve Tahsilat Durumu", "fa-coins"), ("sikayet", "Müşteri Şikâyetleri Ve Teknik Destek", "fa-headset")
+    };
+    var ayrac = new[] { "takvim", "numune", "mevcut", "ulke", "gorev" };
+}
+@* YURT DIŞI SATIŞ CRM YÖNETİM MERKEZİ (/YurtDisiCrm, 4 Ara 2026) — kullanıcının "Uras Holding Yurt Dışı Satış CRM · IT Geliştirme Talebi Rev. 2.0" belgesine göre.
+   25 sekme tek veri kümesi üzerinde çalışır; süzgeçler sekmeler arasında korunur (ortak SuzgecCubuk, çoklu seçim). Sekme şeridi tek satır, yatay kaydırmalı.
+   Tasarım: açık zemin, büyük harfli başlıklar, ince sütun çizgileri, kompakt tablolar; durumlar renk + yazıyla. Tablolar data-dinamik="kapali", kaydırma kabı <section>.
+   Veri: müşteriler Cari Master'dan (/YurtDisiCrm/Veri), tahsilat özeti Tahsilat raporundan (/Tahsilat/KonsolideTakip); sipariş / teklif / numune kayıtları TEMSİLİ (yurtdisi-crm-ornek.js). *@
+<link rel="stylesheet" href="/css/suzgec-cubuk.css?v=2" />
+<link rel="stylesheet" href="/css/yurtdisi-crm.css?v=4" />
+
+<div class="container-fluid py-2 yc" id="yc" data-sekme="@sekme" data-dinamik="kapali">
+    <div class="yc-ust">
+        <h4><span class="yc-ikon"><i class="fas fa-earth-americas"></i></span>Yurt Dışı Satış CRM Yönetim Merkezi</h4>
+        <span class="yc-hap temsili" id="ycTemsili" title="Canlı SAP B1 / üretim / depo / sevkiyat bağlantısı henüz yok: sipariş, teklif, numune, üretim, sevkiyat, ziyaret ve görev kayıtları temsilidir. Müşteriler Cari Master'dan, tahsilat özeti Tahsilat raporundan gelir."><i class="fas fa-flask"></i>Temsili Kayıtlar</span>
+        <span class="yc-hap" id="ycBilgi"></span>
+        <span class="yc-sag">
+            <span id="ycDonemYer"></span>
+            <button type="button" class="yc-dgm" id="ycExcel" title="Açık sekmedeki tabloyu Excel olarak indir (.xlsx)"><i class="fas fa-file-excel"></i>Excel</button>
+            <button type="button" class="yc-dgm" id="ycPdf" title="Açık sekmedeki tabloyu PDF olarak indir"><i class="fas fa-file-pdf"></i>PDF</button>
+        </span>
+    </div>
+    <div id="ycSonuc" class="alert py-2 px-3 mb-2" style="display:none"></div>
+    <div id="ycSuzgec" data-dinamik="kapali"></div>
+    <div class="yc-sekme" id="ycSekmeler" data-dinamik="kapali">
+        @foreach (var s in sekmeler)
+        {
+            if (ayrac.Contains(s.Item1)) { <span class="cizgi"></span> }
+            <button type="button" data-p="@s.Item1" title="@s.Item2"><i class="fas @s.Item3"></i>@s.Item2</button>
+        }
+    </div>
+    <div id="ycGovde" data-dinamik="kapali"><div class="yc-bos">Yükleniyor…</div></div>
+</div>
+
+@* kayıt çekmecesi: sipariş · numune · teklif · müşteri 360° · fırsat (birinden öbürüne tıklayarak geçilir; geri düğmesi önceki kayda döner) *@
+<div class="yc-perde" id="ycCekmece" hidden>
+    <aside class="yc-cekmece" role="dialog" aria-modal="true">
+        <div class="bas"><button type="button" class="yc-dgm" id="ycCGeri" title="Önceki kayda dön" hidden><i class="fas fa-arrow-left"></i>Geri</button><div class="ad" id="ycCAd"></div><button type="button" class="yc-kapat" id="ycCKapat" title="Kapat (Esc)"><i class="fas fa-xmark"></i></button></div>
+        <section class="govde" id="ycCGovde" data-dinamik="kapali"></section>
+    </aside>
+</div>
+
+<script src="/js/suzgec-cubuk.js?v=2"></script>
+<script src="/js/tablo-excel.js?v=16"></script>
+<script src="/js/yurtdisi-crm-ornek.js?v=3"></script>
+<script src="/js/yurtdisi-crm.js?v=4"></script>

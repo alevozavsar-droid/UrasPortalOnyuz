@@ -37,6 +37,7 @@
     const a = e.target.closest('a[href^="#"]');
     if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
     e.preventDefault();
+    if (a.classList.contains('km-kok')) acik.clear();   // modül adına tıklandı: sol menü de ilk hâline (gruplar kapalı) döner
     const h = a.getAttribute('href').slice(1);
     if (decodeURIComponent(location.hash.slice(1)) === h) git(); else location.hash = h;
   });
@@ -64,7 +65,9 @@
       ? grup.raporlar.map((r, i) => `<a class="rap ${durum(r)} ${grup === (l2 || l1) && i === rIdx ? 'active' : ''}" href="#${yol}/r${i}" title="${esc(r.ad)}"><span class="dot"></span><span class="ad">${esc(r.ad)}</span>${yeniRozet(r)}</a>`).join('')
       : '<div class="rap-bos">Rapor kaydı yok, ekran planlanıyor</div>';
     // Başlık sağındaki sol ok menüyü daraltır (km-dar: 52px dikey şerit, içerik genişler); şeritteki sağ ok geri açar
-    $('#kmSide').innerHTML = `<h4><span class="ad">${esc(modul.ad)}</span><button type="button" class="km-daralt" title="Modül menüsünü daralt — içerik genişler"><i class="fas fa-chevron-left"></i></button></h4>` +
+    // 4 Ara 2026 (kullanıcı: "Yurtdışı Satış'a tıkladım diyelim; SATIŞ VE OPERASYON yazısına tıkladığımda beni tekrar detaylı şemaya götürmesi lazım — bunu tüm raporda düzenle"):
+    //   modül adı bağlantıdır → modül kökündeki tam kırılım şeması (bütün alt menüler ve raporlar); sol menüdeki açık gruplar da kapanır. Bütün modül sayfaları bu betiği kullanır.
+    $('#kmSide').innerHTML = `<h4><a class="ad km-kok" href="#" title="${esc(modul.ad)} Şemasına Dön — Bütün Alt Menüler Ve Raporlar">${esc(modul.ad)}</a><button type="button" class="km-daralt" title="Modül menüsünü daralt — içerik genişler"><i class="fas fa-chevron-left"></i></button></h4>` +
       `<div class="km-serit" title="Modül menüsünü genişlet"><i class="fas fa-chevron-right"></i><span class="dik">${esc(modul.ad)}</span></div>` +
       modul.alt.map(a => {
         const yol1 = a.key;

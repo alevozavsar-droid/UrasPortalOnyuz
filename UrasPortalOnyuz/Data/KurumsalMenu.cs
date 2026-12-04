@@ -306,6 +306,8 @@ namespace WebApplication3.Data
                     G("satis-islemleri", "Satış İşlemleri", R("Yurtiçi Satış Siparişi", "Rapor94", "Index"), R("Taslak Faturalar"), R("Satış Faturası"), R("Müşteri İade Faturası"), R("Bedelsiz Satış Raporu"), R("Grup İçi Satış (Uras > Selvi > Müşteri)")),
                     G("satis-analizleri", "Satış Analizleri ve Performans", R("Konsolide Satış Raporu", "SatisRaporu", "Index"), R("Satış Raporu"), R("Satış Ekstre Raporu"), R("Satış Analiz Raporu"), R("Satış Analiz Dashboard"), R("Satışçı Analiz Raporu"), R("Konsolide Prim Raporu"), R("Tahsilat Prim Tablosu"))),
                   U("yurtdisi-satis", "Yurtdışı Satış",
+                    // 4 Ara 2026: Yurt Dışı Satış CRM Yönetim Merkezi (/YurtDisiCrm) — müşteri, numune, teklif, sipariş, üretim, sevkiyat takvimi ve satış temsilcisi performansı tek ekranda (25 sekme)
+                    G("crm-satis-yonetimi", "CRM ve Satış Yönetimi", R("Yurt Dışı Satış CRM Yönetim Merkezi", "YurtDisiCrm", "Index")),
                     G("ihracat-satis", "İhracat Satış İşlemleri", R("Yurtdışı Satış Siparişi", "Rapor94", "Ihracat")),
                     // İhracat Belge Gönderim Takibi: akreditif ibrazı / vesaik / orijinal evrak gönderileri — kargo firması, takip no, ibraz son tarihi, banka sonucu (Data/IhracatBelgeOrnek.cs)
                     G("ihracat-operasyon", "İhracat Operasyon Takibi", R("İhracat Dosya Raporu"), R("İhracat Belge Gönderim Takibi", "IhracatBelge", "Index"), R("İhracat Finansal Takibi", "IhracatFinans", "Index"), R("İhracat Finansal Takibi (Eski)", "IhracatFinans", "Eski"), R("Uras Portekiz Raporu", "UrasPortekiz", "Index"), R("Yurtdışı Müşteri Kartları"))),   // 11 Kas 2026: İhracat Finansal Takibi (tahsilat + İBKB birleşik) iki menüde de doğrudan açılır

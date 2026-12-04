@@ -526,8 +526,7 @@
 .tk .tk-tablo td small.tk-son-g { margin-top: 3px; white-space: nowrap; }
 /* SÜTUN ÇİZGİLERİ (3 Ara 2026, kullanıcı: "Aylık Süreç sekmesindeki tüm sütunlar ince ve açık gri dikey çizgilerle ayrılsın"; Bakiye Onayı aynı tablo standardında olduğundan o da):
    gövdede hücre kenarlığı; yapışkan başlık ve dip satırında iç gölge (birleşik kenarlıklı tabloda yapışkan hücrenin kenarlığı kayarken yerinde kalmaz). */
-.tk #tkTablo-surec tbody td + td, .tk #tkTablo-onay tbody td + td { border-left: 1px solid #e2e8f0; }
-.tk #tkTablo-surec thead th + th, .tk #tkTablo-onay thead th + th, .tk #tkTablo-surec tfoot td + td, .tk #tkTablo-onay tfoot td + td { box-shadow: inset 1px 0 0 #e2e8f0; }
+/* 4 Ara 2026 (kullanıcı: "Aylık Süreç sekmesinde sütun çizgilerini kaldıralım" · sonra "Bakiye Onayı sütun çizgilerini kaldır"): iki tabloda da dikey sütun çizgisi YOK (3 Ara'da eklenen kurallar kaldırıldı; geri ekleme). */
 /* TUTAR · TARİH · GÜN hücresi (3 Ara 2026): tutarın altında tarih, onun altında gün; her satır bölünmez */
 .tk .tk-tablo td small.tk-ttg { white-space: nowrap; }
 /* ADAT VE FATURA YAŞLANDIRMA (3 Ara 2026; Aylık Süreç › Vadesi Geçmiş · Ay Sonuna Kadar · Açık Toplam · Toplam Bakiye): tutar ↗ (tıklanır) · en eski fatura tarihi · Adat / En Eski / Ort.
@@ -537,12 +536,52 @@
 .tk a.tk-yas-t { position: relative; } .tk a.tk-yas-t::after { content: '\2197'; position: absolute; left: 100%; top: 0; margin-left: 2px; font-size: .72em; font-weight: 400; color: #64748b; }   /* ok sütunu genişletmesin diye akış dışında */
 .tk a.tk-yas { display: flex; flex-wrap: nowrap; justify-content: center; align-items: baseline; font-size: .66rem; line-height: 1.3; color: #64748b; text-decoration: none; white-space: nowrap; cursor: pointer; }
 .tk a.tk-yas:hover { color: #0f172a; } .tk a.tk-yas span + span::before { content: '·'; margin: 0 4px; }
-.tk table[data-yas="iki"] a.tk-yas { flex-wrap: wrap; } .tk table[data-yas="iki"] a.tk-yas span:nth-child(3) { flex-basis: 100%; } .tk table[data-yas="iki"] a.tk-yas span:nth-child(3)::before { content: none; }
-.tk table[data-yas="uc"] a.tk-yas { flex-direction: column; align-items: center; letter-spacing: -.02em; } .tk table[data-yas="uc"] a.tk-yas span::before { content: none; }
-.tk table[data-yas="uc"] a.tk-yas-t { margin-right: 9px; }   /* dar sütunda ok sütun çizgisine değmesin: ok için yer ayrılır (sütunu genişletmez, en geniş satır yaşlandırma satırıdır) */
-.tk table[data-yas="uc"] td:has(> a.tk-yas) { padding-left: 3px; padding-right: 3px; }   /* alt alta kipte "En Eski: 104 Gün" satırı sütunu tutardan daha geniş yapmasın */
+/* 4 Ara 2026 (kullanıcı: "1.214.107 ₺ / 18.08.2026 / Ort: 55 Gün / Adat: 59 Gün · En Eski: 108 Gün — bu şekilde yaz"): iki satır, kısa satır üstte — Ort, altında Adat · En Eski (sıra: Ort, Adat, En Eski) */
+.tk table[data-yas-kip^="iki"] a.tk-yas { display: block; } .tk table[data-yas-kip^="iki"] a.tk-yas span:first-child { display: block; } .tk table[data-yas-kip^="iki"] a.tk-yas span:nth-child(2)::before { content: none; }
+.tk table[data-yas-kip^="uc"] a.tk-yas { flex-direction: column; align-items: center; letter-spacing: -.02em; } .tk table[data-yas-kip^="uc"] a.tk-yas span::before { content: none; }
+.tk table[data-yas-kip^="uc"] a.tk-yas-t { margin-right: 9px; }   /* dar sütunda ok sütun çizgisine değmesin: ok için yer ayrılır (sütunu genişletmez, en geniş satır yaşlandırma satırıdır) */
+.tk table[data-yas-kip^="uc"] td:has(> a.tk-yas) { padding-left: 3px; padding-right: 3px; }   /* alt alta kipte "En Eski: 104 Gün" satırı sütunu tutardan daha geniş yapmasın */
+/* SIKIŞIK DÜZEN (4 Ara 2026; Aylık Süreç'e Fatura Dışı · Açık Ödeme · Çek / Senet · Toplam Risk sütunları eklenince): yasSigdir tabloya data-sik verir —
+   "dar": hücre yan boşlukları daralır; "sik": ayrıca İşlem ve Robot hücresindeki düğmeler alt alta dizilir (sütun daralır). Yazı boyu ve bilgi aynı kalır. */
+/* GENİŞLİK DAĞITIMI (4 Ara 2026): metni bölünmeyen sütunlar içeriği kadar dar kalır (%1); artan genişlik Müşteri ve Son Görüşme sütununa gider. Eşit genişlikli iki sütun kümesinin ölçüsünü yasSigdir (tahsilat-takip.js) bu dar hâlden alıp başlık hücresine yazar.
+   İhracat sayfasındaki ortak tablo-hizala başlığı iki satıra bölüp sütuna en az genişlik verir; 18 sütunlu bu tabloda başlık Tahsilat'taki gibi serbest kırılır (iki raporda aynı görünüm). */
+.tk #tkTablo-surec[data-yas-kip] thead th:not([data-k="_sec"]):not([data-k="musteri"]):not([data-k="sonNot"]) { width: 1%; }   /* yalnız müşteri listesi görünümünde (data-yas-kip); Görüşme Notları / Gönderim Geçmişi / Gelen Talepler görünümleri eskisi gibi */
+/* tek satırlı yaşlandırma kipinde (geniş ekran) müşteri kodu + adı bölünmez: ad tek satır + alt bilgi en çok iki satır = üç satır → satır 56 px kalır (on sütun eşit genişlik alınca Müşteri daralmasın) */
+/* MÜŞTERİ HÜCRESİ ÜÇ SATIR (4 Ara 2026 akşam, kullanıcı: "120.001 / ABC Tekstil / Yurtiçi · Ticari Müşteriler · Uras Kimya — bu şekilde sığacak şekilde sütun genişliğini ayarla"):
+   kod · ad · alt bilgi ayrı satır; geniş kipte hiçbiri bölünmez ve sütun içeriği kadar (artan genişlik Son Görüşme'ye). Dar kiplerde alt bilgi bölünebilir (yatay kaydırma kuralı önce gelir). */
+.tk #tkTablo-surec[data-yas-kip^="iki"] td.mus b, .tk #tkTablo-surec[data-yas-kip^="iki"] td.mus .ad { display: block; }   /* dar kiplerde (uc) kod ile ad aynı satırda kalır: satır uzamasın */
+.tk #tkTablo-surec[data-yas-kip="iki"] td.mus, .tk #tkTablo-surec[data-yas-kip="iki"] td.mus small { white-space: nowrap; }
+.tk #tkTablo-surec[data-yas-kip="iki"] thead th[data-k="musteri"] { width: 1%; }
+.tk #tkTablo-surec[data-yas-kip="tek"] td.mus { white-space: nowrap; } .tk #tkTablo-surec[data-yas-kip="tek"] td.mus small { white-space: normal; }
+.tk #tkTablo-surec[data-yas-kip="tek"] thead th[data-k="musteri"] { width: 1%; }   /* bu kipte Müşteri (ad tek satır) içeriği kadar; artan genişliğin hepsi Son Görüşme'ye → notlar üç satırda kalır */
+.tk #tkTablo-surec td.robot small { white-space: normal; }   /* Robot hücresinin alt bilgisi ("yurtdışı · dövizli tahsilat", hariç tutma nedeni) sütunu genişletmesin: on eşit sütunun ölçüsünü bu satır belirlemesin */
+.tk #tkTablo-surec[data-yas-kip] thead th { min-width: 0 !important; } .tk #tkTablo-surec[data-yas-kip] thead th br.bsk { display: none; }
+.tk #tkTablo-surec[data-sik] th, .tk #tkTablo-surec[data-sik] td { padding-left: 3px; padding-right: 3px; }
+.tk #tkTablo-surec[data-sik="sik"] td.islem .tk-dgm { display: flex; width: max-content; margin: 1px auto; }
+.tk #tkTablo-surec[data-sik="sik"] td.islem, .tk #tkTablo-surec[data-sik="sik"] td.islem small, .tk #tkTablo-surec[data-sik="sik"] td small.tk-son-g { white-space: normal; }   /* İşlem / Robot alt bilgileri sütunu genişletmesin */
 .tk-yas-kpi { grid-template-columns: repeat(6, minmax(0, 1fr)); } .tk-yas-kpi .l { white-space: normal; line-height: 1.15; min-height: 2.3em; } .tk-yas-kpi > div.esas { border-left-color: #0f172a; background: #f8fafc; }
 .tk-dtablo.tk-yas-tablo td { white-space: nowrap; }
+/* R / X / T AYRIMI (4 Ara 2026, kullanıcı: "Toplam Bakiye ve Toplam Risk X ve R ayrı ve toplam ayrı; X ve R ayrımı çok net olmalı"):
+   = Toplam Bakiye hücresi: solda R / X / T bloğu, sağda en eski fatura tarihi + yaşlandırma (yan yana → satır yükselmez; dar kipte alt alta). Toplam Risk: R / X / T alt alta. */
+.tk .tk-byan { display: inline-flex; align-items: center; justify-content: center; gap: 12px; vertical-align: middle; } .tk .tk-bsag { display: inline-block; text-align: center; min-width: var(--bsag, 0); }
+/* 4 Ara 2026 akşam (kullanıcı: "26.09.2026 / Ort: 37 Gün / Adat: 35 Gün / En Eski: 69 Gün — Toplam Bakiye sütununda bu şekilde yaz, genişlik daralır"): sağ blok her kipte dört satır alt alta;
+   genişliği bütün satırlarda aynı (--bsag, byanHizala) → R / X / T blokları satırlarda ve dip toplamda aynı dikey çizgide ("Toplam Bakiye kısmı sağa kaymış, en alt toplamı hizala") */
+.tk table[data-yas-kip] .tk-bsag a.tk-yas { display: flex; flex-direction: column; align-items: center; } .tk table[data-yas-kip] .tk-bsag a.tk-yas span { display: block; } .tk table[data-yas-kip] .tk-bsag a.tk-yas span::before { content: none; }
+.tk table[data-yas-kip="uc"] .tk-byan { gap: 8px; } .tk table[data-yas-kip="ucd"] .tk-byan { flex-direction: column; gap: 2px; }
+.tk table[data-yas-kip] .tk-oxr a.tk-yas-t { margin-right: 0; } .tk .tk-oxr a.tk-rxl, .tk .tk-oxr a.tk-kova { color: inherit; text-decoration: none; border-bottom: 0; cursor: pointer; } .tk .tk-oxr a.tk-rxl:hover b, .tk .tk-oxr a.tk-kova:hover b { text-decoration: underline; }
+.tk #tkTablo-surec tfoot .tk-oxr b { font-weight: 800; }
+/* işlem tipi çipi (R mavi · X kehribar): kalem listelerindeki İşlem Tipi sütunu, özet tabloları, dip satırları */
+.tk-rx { display: inline-block; font-style: normal; font-size: .58rem; font-weight: 800; line-height: 1.3; border-radius: 3px; padding: 0 4px; min-width: 15px; text-align: center; } .tk-rx.r { background: #dbeafe; color: #1e40af; } .tk-rx.x { background: #fef3c7; color: #92400e; }
+/* R / X / Toplam özet tablosu (müşteri detayı, Toplam Risk penceresi): üç satır — R, X, Toplam (üstü çizgili, kalın) */
+.tk-dtablo.tk-rxozet { margin: 2px 0 8px; font-size: .7rem; } .tk-dtablo.tk-rxozet th, .tk-dtablo.tk-rxozet td { white-space: nowrap; padding: 4px 8px; } .tk-dtablo.tk-rxozet th { position: static; white-space: normal; }
+.tk-dtablo.tk-rxozet .tk-rx { font-size: .68rem; padding: 1px 8px; } .tk-dtablo.tk-rxozet tbody tr.r td { background: #f8fbff; } .tk-dtablo.tk-rxozet tbody tr.x td { background: #fffdf5; } .tk-dtablo.tk-rxozet tfoot td { border-top: 1px solid #475569; }
+/* PENCERE TABLOLARINDA SEÇİM (4 Ara 2026, kullanıcı: "açılan tüm ekranlarda hepsi toplanabilir, dinamik olmalı"): satır başı kutusu, seçili satır, dipte "Seçili" toplam satırı.
+   Dip satırları birden çok olabildiği için (R / X / Toplam / Seçili) yapışkanlık hücrede değil dip kümesinde. */
+.tk-dtablo tfoot:has(tr + tr) td { position: static; } .tk-dtablo tfoot tr.ds-secili td { position: sticky; bottom: 0; z-index: 1; } .tk-dtablo tfoot tr + tr td { border-top: 1px solid #e2e8f0; }
+.tk-dtablo th.ds, .tk-dtablo td.ds { width: 22px; padding-left: 4px; padding-right: 4px; } .tk-dtablo .ds input { vertical-align: middle; cursor: pointer; margin: 0; }
+.tk-dtablo tbody tr.secili td { background: #fffbeb; } .tk-dtablo tbody tr.soluk td { color: #94a3b8; } .tk-dtablo tbody tr.soluk td b, .tk-dtablo tbody tr.soluk td a { color: #94a3b8; }
+.tk-dtablo tfoot tr.ds-secili td { background: #fffbeb; border-top: 1px solid #f59e0b; } .tk-dtablo tfoot tr.rx td { font-weight: 600; background: #f8fafc; }
+.tk-yas-sec { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; padding: 4px 8px; background: #fffbeb; border: 1px solid #fde68a; border-radius: 6px; font-size: .7rem; color: #334155; } .tk-yas-sec .tk-dgm { margin-left: auto; }
 /* Aylık Süreç araç çubuğu: Toplu Müşteri İletişimi ve Gönderim Geçmişi düğmeleriyle uzadı → dar ekranda başlık tek satır kalır, düğmeler alt satıra sarar (taşma yok) */
 .tk .na-kart-b:has(> #tkIslem-surec) { flex-wrap: wrap; row-gap: 4px; } .tk .na-kart-b:has(> #tkIslem-surec) > span:first-child { white-space: nowrap; }
 .tk #tkIslem-surec { flex-wrap: wrap; justify-content: flex-end; row-gap: 4px; margin-left: auto; }
