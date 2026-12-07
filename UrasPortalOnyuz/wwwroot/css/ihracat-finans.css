@@ -50,3 +50,13 @@
 .ib2-incele { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 10px; } .ib2-incele > div { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 5px 9px; } .ib2-incele .l { font-size: .54rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: #94a3b8; } .ib2-incele .v { font-size: .8rem; font-weight: 800; color: #0f172a; } .ib2-incele .s { font-size: .58rem; color: #64748b; }
 /* gömülü: Tahsilat raporu (İhracat Finansal Takibi) içinde — kendi sekme şeridi gizli, araç satırı */
 #ibkb.ib-gomulu > .na-sekme { display: none; } #ibkb.ib-gomulu { padding: 0 !important; } .ib2-arac { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; } .ib2-arac .btn { font-size: .68rem; padding: 2px 9px; }
+
+/* CRM KIPI (4 Ara 2026): sayfa Yurt Disi Satis CRM Yonetim Merkezi'nin icinde acilir (?crm=1). Rapor adi, suzgec denetimleri ve sekme seridi CRM sayfasindadir;
+   burada baglanti rozetleri + kurlar + Excel, cubugun ek alani (Hizli Donem, Dovizli Getir, $ PB Getir, kapsam sayaci, Yeni Tahsilat) ve paneller kalir. */
+.tk-crm { padding-top: 2px !important; }
+.tk-crm .na-ust h4, .tk-crm #tkSekmeler { display: none !important; }
+.tk-crm #tkFiltreKart .sz-ara, .tk-crm #tkFiltreKart .sz-cs, .tk-crm #tkFiltreKart .sz-tum, .tk-crm #tkFiltreKart .sz-cipler, .tk-crm #tkFiltreKart .sz-temizle, .tk-crm #tkFiltreKart .sz-panel { display: none !important; }
+.tk-crm .na-ust { margin-bottom: 6px; }
+/* CRM kipinde yan bosluk CRM sayfasinindir: icteki kap ve sayfa dolgusu sifir -> tablolar ayri rapordaki genislikte kalir (Aylik Surec'te esit sutun kumeleri bozulmaz) */
+.tk-crm { padding-left: 0 !important; padding-right: 0 !important; }
+html body:has(.tk-crm) .main-content { padding-left: 0 !important; padding-right: 0 !important; padding-top: 0 !important; }

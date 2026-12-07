@@ -47,8 +47,9 @@
   const HIZLI = ['sirket', 'tip', 'bolge', 'iliski', 'temsilci', 'sinif'];   // çubukta her zaman görünen sabit süzgeçler
   const PANEL = [{ ad: 'Cari Kart', alanlar: ['ulke', 'rol', 'durum', 'vadeSarti'] }, { ad: 'Faaliyet', alanlar: ['anaGrup', 'grup'] }, { ad: 'Takip', alanlar: ['risk', 'limit', 'satis', 'mutabakat'] }];
   const F = { ara: '', cari: '' }; SUZ.forEach(s => { F[s.k] = []; });
-  const suzUyar = (k, haric) => SUZ.every(s => s.k === haric || !F[s.k].length || s.v(k).some(x => F[s.k].includes(x)));
-  const suzAktif = haric => SUZ.some(s => s.k !== haric && F[s.k].length);
+  // F.adlar: CRM sayfasının müşteri kümesi (CRM'e özgü süzgeçler — müşteri, müşteri durumu, ürün kırılımı … — müşteri adlarına çevrilip gelir; boşsa kısıt yok). Yalnız CRM kipinde dolar.
+  const suzUyar = (k, haric) => SUZ.every(s => s.k === haric || !F[s.k].length || s.v(k).some(x => F[s.k].includes(x))) && (!F.adlar || !F.adlar.length || F.adlar.includes(k.kisaAd));
+  const suzAktif = haric => SUZ.some(s => s.k !== haric && F[s.k].length) || !!(F.adlar && F.adlar.length);
   // süzgeç seçenekleri: diğer seçimlere uyan müşterilerdeki değerler + kayıt sayısı (kademeli)
   function secenekler(a) {
     const s = SUZ.find(x => x.k === a), m = new Map();
@@ -63,6 +64,9 @@
   //   19 Kas 2026 gece (kullanıcı: "iki ayrı rapor oldu, tek raporda birleştirelim"): İHRACAT KİPİ (data-ihracat="1", /IhracatFinans): bu sayfa İhracat Finansal Takibi'nin kendisidir — bölge Yurtdışı kilitli (seçenekte Yurtiçi yok),
   //   şeridin başında ib* sekmeleri (İhracat Özeti, Beyanname / İBKB Dosyaları, İBKB Belgeleri, Müşteri Bazlı, Şube Bakiyeleri, DAB Bağlantıları → tek panel data-p="ib", ihracat-finans.js çizer; window.IhracatFinans ↔ window.TahsilatTakip).
   const IHRACAT = kok.dataset.ihracat === '1', BOLGE_KILIT = kok.dataset.bolge || new URLSearchParams(location.search).get('bolge') || '';
+  // CRM KİPİ (4 Ara 2026, kullanıcı: "İhracat Finansal Takibi raporundaki tüm sekmeleri Yurt Dışı Satış CRM Yönetim Merkezi'ne taşı, tek bir rapor olsun"): sayfa CRM raporunun içinde açılır (?crm=1 → data-crm="1");
+  //   sekme şeridi ve süzgeç çubuğu CRM sayfasındadır, bu sayfadaki karşılıkları gizlidir (ihracat-finans.css › .tk-crm). CRM seçimleri window.tkCrm.suzgec(...) ile gelir (aşağıda).
+  const CRM = kok.dataset.crm === '1';
   const IB = p => /^ib[A-Z]/.test(p || '');
   function bolgeKilit() { if (BOLGE_KILIT && (F.bolge.length !== 1 || F.bolge[0] !== BOLGE_KILIT)) { F.bolge = [BOLGE_KILIT]; SZ.yaz(); } }
   bolgeKilit();
@@ -2159,6 +2163,7 @@
     aktif = p; $$('#tkSekmeler button').forEach(b => b.classList.toggle('aktif', b.dataset.p === p)); seritGoster(true); setTimeout(() => seritGoster(), 90);   // seçilen sekme görünür alana; ikinci çağrı çizimden sonraki genişlik değişimi için
     const panel = IB(p) ? 'ib' : TH[p] ? 'th' : p; $$('.na-panel', kok).filter(x => x.parentElement === kok).forEach(x => x.classList.toggle('aktif', x.dataset.p === panel));
     if (!ilk) { const q = new URLSearchParams(location.search); q.set('sekme', p); history.replaceState(null, '', location.pathname + '?' + q.toString()); }
+    if (CRM) { try { const ust = window.parent !== window && window.parent.YdCrm; if (ust && ust.finansSekme) ust.finansSekme(p); } catch (x) { } }   // CRM şeridi bu sayfadaki sekmeyi gösterir (iç bağlantılarla değişen sekme dâhil)
   }
   // AYLIK SÜREÇ · BÖLGE VARSAYILANI (3 Ara 2026, kullanıcı: "Aylık Süreç'te bölge seçimi otomatik Yurtiçi seçili gelsin, istenirse elle Yurtdışı da seçilir"):
   //   Aylık Süreç'in kendi bölge seçimi vardır — sayfa açıldığında Yurtiçi; kullanıcı çubuktan Yurtdışı ekler / kaldırırsa bu sekmede öyle kalır (sayfa yenilenene kadar).
@@ -2184,6 +2189,12 @@
     if (!RAPOR.includes(p)) kirli = true;   // giriş / adat panellerinde kayıt değişmiş olabilir: rapor sekmesine dönünce veri yeniden okunur
   }
   window.TahsilatTakip = { sekme: p => sekme(p), isaretle: p => isaretle(p), aktif: () => aktif }; window.__tkSZ = SZ;
+  // CRM köprüsü: CRM sayfası sekmeyi tkCrm.sekme(p) ile değiştirir, kendi süzgeç çubuğundaki seçimleri tkCrm.suzgec({ alan: [değerler], ara, adlar }) ile buraya yazar (bölge Yurtdışı'na kilitli kalır), Excel düğmesini tkCrm.excel() ile tetikler
+  window.tkCrm = { aktif: () => aktif, sekme: p => { if (p && p !== aktif) sekme(p); }, excel: () => { const b = $('#tkExcel'); if (b) b.click(); },
+    sigdir: () => { const t = $('#tkTablo-surec'); if (t) t._yasSon = null; if (window.tkYasSigdir) window.tkYasSigdir(); },   // Aylık Süreç düzenini önbelleksiz yeniden ölç (çerçeve açılışında ilk ölçüm erken kalabiliyor)
+    suzgec: f => { f = f || {}; SUZ.forEach(s => { if (s.k !== 'bolge' && Array.isArray(f[s.k])) F[s.k] = f[s.k].slice(); }); F.ara = f.ara || ''; F.adlar = Array.isArray(f.adlar) ? f.adlar.slice() : []; const a = $('#tkFiltreKart .sz-ara input'); if (a) a.value = F.ara; bolgeKilit(); SZ.yaz(); try { ciz(); } catch (x) { } } };
+  // CRM kipinde başka sayfaya giden düz bağlantılar (Cari Ekstre, Takip Paneli …) çerçevenin içinde değil, CRM sayfasının yerinde açılır — ayrı raporda olduğu gibi bulunulan sayfa o ekrana gider
+  if (CRM) document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[href]'); if (!a || a.target) return; const h = a.getAttribute('href') || ''; if (h[0] === '/' && h.indexOf('/IhracatFinans?crm=1') !== 0) a.target = '_parent'; }, true);
   // tahsilat.js kendi panelini değiştirirse (kayıttan sonra Tahsilatlar'a geçer, ?no ile açılır) üst şerit de onu gösterir
   const icSerit = $('#thSekmeler'); if (icSerit) new MutationObserver(() => { const a = $('button.aktif', icSerit); if (!a || !TH[aktif] || TH[aktif] === a.dataset.p) return; aktif = a.dataset.p; $$('#tkSekmeler button').forEach(b => b.classList.toggle('aktif', b.dataset.p === aktif)); ciz(); }).observe(icSerit, { attributes: true, subtree: true, attributeFilter: ['class'] });
   window.addEventListener('thHazir', () => { if (TH[aktif]) { const ic = $(`#thSekmeler button[data-p="${TH[aktif]}"]`); if (ic && !ic.classList.contains('aktif') && !q0.get('no') && !kok.dataset.no) ic.click(); } });

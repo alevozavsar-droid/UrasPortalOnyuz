@@ -29,7 +29,11 @@ namespace WebApplication3.Controllers
         public IActionResult Index(string sekme, int gorev = 0)
         {
             // 20 Kas 2026 (kullanıcı: "Eski kaldır"): tek sayfa; ?gorev=ID (e-posta / portal mesajı) Cari Bakiyeler sekmesini görev penceresiyle açar
-            if (gorev > 0 && string.IsNullOrEmpty(sekme)) return Redirect("/IhracatFinans?sekme=ibBakiye&gorev=" + gorev);
+            if (gorev > 0 && string.IsNullOrEmpty(sekme)) sekme = "ibBakiye";
+            // 4 Ara 2026 (kullanıcı: "İhracat Finansal Takibi raporundaki tüm sekmeleri Yurt Dışı Satış CRM Yönetim Merkezi'ne taşı, tek bir rapor olsun"): bu rapor artık ayrı sayfa DEĞİL —
+            //   sekmeleri CRM sayfasının şeridindedir (anahtar "f-<sekme>"); CRM sayfası bu görünümü ?crm=1 ile kendi içinde açar (başlık adı, süzgeç denetimleri ve sekme şeridi CRM'de).
+            //   ?crm=1 olmadan gelen her adres (menü, eski bağlantılar, e-posta / portal mesajındaki ?gorev=ID) CRM'deki karşılığına yönlenir.
+            if (Request.Query["crm"] != "1") return Redirect("/YurtDisiCrm?sekme=f-" + System.Uri.EscapeDataString(string.IsNullOrEmpty(sekme) ? "ibOzet" : sekme) + (gorev > 0 ? "&gorev=" + gorev : ""));
             ViewData["Title"] = "İhracat Finansal Takibi"; ViewBag.Ihracat = true; ViewBag.Kod = ""; ViewBag.No = ""; ViewBag.Gorev = gorev;
             return View("~/Views/Rapor117/Index.cshtml");
         }

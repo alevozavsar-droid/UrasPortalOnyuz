@@ -12,7 +12,10 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
+using System.Text.Encodings.Web;
+using System.Text.Json;
 
 namespace WebApplication3.Data
 {
@@ -23,6 +26,8 @@ namespace WebApplication3.Data
     public class SsKalem { public int Sira { get; set; } public string UrunKod { get; set; } public string Urun { get; set; } public string Grup { get; set; } public string HsKodu { get; set; } public decimal Miktar { get; set; } public string Birim { get; set; } = "kg"; public decimal KoliKg { get; set; } = 25; public int Koli => KoliKg > 0 ? (int)Math.Ceiling(Miktar / KoliKg) : 0; public decimal NetKg => Miktar; public decimal BrutKg => Math.Round(Miktar * 1.04m + Koli * 0.4m, 1); public decimal BirimFiyat { get; set; } public decimal Tutar => Math.Round(Miktar * BirimFiyat, 2); public string Not { get; set; } = ""; }
     public class SsHareket { public DateTime Zaman { get; set; } public string Kullanici { get; set; } public string Islem { get; set; } public string Aciklama { get; set; } }
     public class SsBelge { public string Tur { get; set; } public string No { get; set; } public DateTime Tarih { get; set; } public string Kullanici { get; set; } public string Marka { get; set; } }
+    /// <summary>Yükleme tarihi (termin) değişikliği: önceki / yeni tarih, gerekçe, kullanıcı ve saat (Yurt Dışı Satış CRM "Termin Geçmişi" bu listeden okur).</summary>
+    public class SsTermin { public string Eski { get; set; } public string Yeni { get; set; } public string Gerekce { get; set; } public string Kullanici { get; set; } public string Zaman { get; set; } }
 
     public class SsSiparis
     {
@@ -46,6 +51,8 @@ namespace WebApplication3.Data
         public DateTime? YuklemeTarihi { get; set; } public string YuklemeSaati { get; set; } = ""; public string YuklemeYeri { get; set; } = ""; public string Nakliye { get; set; } = ""; public string NakliyeFirmasi { get; set; } = ""; public string YuklemeNotu { get; set; } = "";
         public string Durum { get; set; } = "Talep";    // Talep | Sipariş | Hazırlanıyor | Yüklemeye Hazır | Yüklendi | Faturalandı | Reddedildi | İptal
         public DateTime? SiparisTarihi { get; set; } public DateTime? YuklendiTarihi { get; set; } public string FaturaNo { get; set; } = ""; public DateTime? FaturaTarihi { get; set; }
+        public DateTime? IlkYuklemeTarihi { get; set; }   // ilk verilen yükleme tarihi; termin değişince korunur (CRM "İlk Termin")
+        public List<SsTermin> TerminGecmisi { get; set; } = new List<SsTermin>();
         public List<SsBelge> Belgeler { get; set; } = new List<SsBelge>();
         public List<SsHareket> Hareketler { get; set; } = new List<SsHareket>();
         public string Olusturan { get; set; } public string Not { get; set; } = "";
@@ -124,6 +131,7 @@ namespace WebApplication3.Data
             lock (Kilit)
             {
                 if (_tohumlandi) return; _tohumlandi = true;
+                if (KaliciYukle()) return;   // ekrandan işlem yapılmışsa kayıtlar dosyadan gelir; örnek tohum üretilmez
                 var rnd = new Random(20261029); var bugun = DateTime.Today; var urunler = FiyatOrnek.Urunler;
                 SsSiparis Yap(string bolge, CariKart k, string marka, string durum, int gunOnce, int yuklemeGun, string saat, string kaynak, string teklifNo, string olusturan)
                 {
@@ -189,7 +197,43 @@ namespace WebApplication3.Data
         // ---------- erişim ----------
         public static List<SsSiparis> Liste(string bolge) { Tohumla(); lock (Kilit) return _liste.Where(s => string.IsNullOrEmpty(bolge) || s.Bolge == bolge).OrderByDescending(s => s.Tarih).ThenByDescending(s => s.Id).ToList(); }
         public static SsSiparis Bul(string no) { Tohumla(); if (string.IsNullOrEmpty(no)) return null; lock (Kilit) return _liste.FirstOrDefault(s => string.Equals(s.No, no, StringComparison.OrdinalIgnoreCase) || string.Equals(s.TalepNo, no, StringComparison.OrdinalIgnoreCase)); }
-        static void Log(SsSiparis s, string islem, string aciklama, string kullanici) => s.Hareketler.Add(new SsHareket { Zaman = DateTime.Now, Kullanici = kullanici ?? "", Islem = islem, Aciklama = aciklama });
+        /// <summary>İşlem günlüğü: ekrandan yapılan her değişiklik buradan geçer (hep kilit altında ve alanlar güncellendikten sonra) → liste aynı anda dosyaya yazılır (Yaz).</summary>
+        static void Log(SsSiparis s, string islem, string aciklama, string kullanici) { s.Hareketler.Add(new SsHareket { Zaman = DateTime.Now, Kullanici = kullanici ?? "", Islem = islem, Aciklama = aciklama }); Yaz(); }
+
+        // ---------- kalıcılık (6 Ara 2026) ----------
+        // Ekrandan yapılan İLK işlemden (sipariş / talep kaydı, siparişe dönüştürme, yükleme planı, termin, durum, marka, şirket, belge) itibaren bütün liste App_Data/satis-siparis.json dosyasına yazılır
+        // ve portal yeniden başlayınca oradan yüklenir (örnek tohum yeniden üretilmez). Hiç işlem yapılmamışsa dosya oluşmaz; tohum her açılışta bugüne göre kurulur.
+        // Neden: Yurt Dışı Satış CRM Yönetim Merkezi bu siparişleri ortak kayıt olarak kullanır (takvim, Açık Siparişler, termin); girilen sipariş ve termin değişiklikleri yeniden başlatmada kaybolmamalı.
+        class SsDepo { public List<SsSiparis> Liste { get; set; } = new List<SsSiparis>(); public Dictionary<string, int> Sayac { get; set; } = new Dictionary<string, int>(); public string Yazildi { get; set; } }
+        static readonly JsonSerializerOptions KaliciSecenek = new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, PropertyNameCaseInsensitive = true, WriteIndented = true, IgnoreReadOnlyProperties = true };
+        static string KaliciDosya => string.IsNullOrEmpty(PersonelMaliyetKalici.Dizin) ? null : Path.Combine(PersonelMaliyetKalici.Dizin, "App_Data", "satis-siparis.json");
+        /// <summary>Dosya varsa listeyi ve sayaçları ondan kurar (true); yoksa ya da okunamazsa false → örnek tohum. Kilit altında çağrılır.</summary>
+        static bool KaliciYukle()
+        {
+            try
+            {
+                var f = KaliciDosya; if (f == null || !File.Exists(f)) return false;
+                var d = JsonSerializer.Deserialize<SsDepo>(File.ReadAllText(f), KaliciSecenek); if (d?.Liste == null || d.Liste.Count == 0) return false;
+                foreach (var s in d.Liste) { s.Kalemler ??= new List<SsKalem>(); s.Belgeler ??= new List<SsBelge>(); s.Hareketler ??= new List<SsHareket>(); s.TerminGecmisi ??= new List<SsTermin>(); }
+                _liste.Clear(); _liste.AddRange(d.Liste);
+                int Say(string k) => d.Sayac != null && d.Sayac.TryGetValue(k, out var v) ? v : 0;
+                _sonId = Math.Max(Say("id"), _liste.Max(x => x.Id)); _sonTalep = Say("talep"); _sonSs = Say("ss"); _sonIhr = Say("ihr"); _sonPrf = Say("prf"); _sonCi = Say("ci"); _sonPl = Say("pl"); _sonSf = Say("sf"); _sonFat = Say("fat");
+                Console.WriteLine($"[Kalıcı] Satış siparişleri: {_liste.Count} kayıt dosyadan yüklendi ({f})");
+                return true;
+            }
+            catch (Exception ex) { Console.WriteLine($"[Kalıcı] Satış siparişleri okunamadı, örnek tohumla açılıyor: {ex.Message}"); _liste.Clear(); return false; }
+        }
+        /// <summary>Listeyi ve numara sayaçlarını dosyaya yazar. Kilit altında çağrılır.</summary>
+        static void Yaz()
+        {
+            var f = KaliciDosya; if (f == null) return;
+            try
+            {
+                var d = new SsDepo { Liste = _liste, Yazildi = DateTime.Now.ToString("yyyy-MM-dd HH:mm"), Sayac = new Dictionary<string, int> { ["id"] = _sonId, ["talep"] = _sonTalep, ["ss"] = _sonSs, ["ihr"] = _sonIhr, ["prf"] = _sonPrf, ["ci"] = _sonCi, ["pl"] = _sonPl, ["sf"] = _sonSf, ["fat"] = _sonFat } };
+                Directory.CreateDirectory(Path.GetDirectoryName(f)); File.WriteAllText(f, JsonSerializer.Serialize(d, KaliciSecenek));
+            }
+            catch (Exception ex) { Console.WriteLine($"[Kalıcı] Satış siparişleri yazılamadı: {ex.Message}"); }
+        }
 
         // ---------- kayıt: yeni sipariş / talep ya da mevcut kaydın başlık ve kalem güncellemesi ----------
         public static (bool ok, string mesaj, SsSiparis s) Kaydet(SsKayitIstek i, string kullanici)
@@ -254,10 +298,33 @@ namespace WebApplication3.Data
             lock (Kilit)
             {
                 string eski = s.YuklemeTarihi != null ? $"{s.YuklemeTarihi:dd.MM.yyyy} {s.YuklemeSaati}" : "—";
-                s.YuklemeTarihi = yt; s.YuklemeSaati = (i.YuklemeSaati ?? "").Trim(); if (!string.IsNullOrEmpty(i.YuklemeYeri)) s.YuklemeYeri = i.YuklemeYeri; if (!string.IsNullOrEmpty(i.Nakliye)) s.Nakliye = i.Nakliye; if (i.NakliyeFirmasi != null) s.NakliyeFirmasi = i.NakliyeFirmasi; if (i.YuklemeNotu != null) s.YuklemeNotu = i.YuklemeNotu.Trim();
+                if (s.YuklemeTarihi != null && s.YuklemeTarihi.Value.Date != yt.Value) TerminYaz(s, yt.Value, string.IsNullOrWhiteSpace(i.YuklemeNotu) ? "Yükleme Planı Güncellendi (Sipariş Ekranı)" : i.YuklemeNotu.Trim(), kullanici); else s.YuklemeTarihi = yt;
+                s.YuklemeSaati = (i.YuklemeSaati ?? "").Trim(); if (!string.IsNullOrEmpty(i.YuklemeYeri)) s.YuklemeYeri = i.YuklemeYeri; if (!string.IsNullOrEmpty(i.Nakliye)) s.Nakliye = i.Nakliye; if (i.NakliyeFirmasi != null) s.NakliyeFirmasi = i.NakliyeFirmasi; if (i.YuklemeNotu != null) s.YuklemeNotu = i.YuklemeNotu.Trim();
                 Log(s, "Yükleme Planlandı", $"{eski} → {yt:dd.MM.yyyy} {s.YuklemeSaati} · {s.YuklemeYeri} · {s.Nakliye} {s.NakliyeFirmasi}" + (s.YuklemeNotu != "" ? " · " + s.YuklemeNotu : ""), kullanici);
             }
             return (true, $"{s.No ?? s.TalepNo}: yükleme {yt:dd.MM.yyyy} {s.YuklemeSaati} olarak planlandı; satışçı takip ekranında görünür.", s);
+        }
+        /// <summary>Termin kaydı: ilk yükleme tarihini korur, önceki → yeni tarihi gerekçe, kullanıcı ve saatle geçmişe yazar. Kilit altında çağrılır.</summary>
+        static void TerminYaz(SsSiparis s, DateTime yeni, string gerekce, string kullanici)
+        {
+            if (s.IlkYuklemeTarihi == null) s.IlkYuklemeTarihi = s.YuklemeTarihi ?? yeni;
+            s.TerminGecmisi.Add(new SsTermin { Eski = s.YuklemeTarihi?.ToString("yyyy-MM-dd") ?? "", Yeni = yeni.ToString("yyyy-MM-dd"), Gerekce = gerekce ?? "", Kullanici = kullanici ?? "", Zaman = DateTime.Now.ToString("yyyy-MM-dd HH:mm") });
+            s.YuklemeTarihi = yeni.Date;
+        }
+        /// <summary>Yükleme tarihini (termini) gerekçeyle değiştirir. Yurt Dışı Satış CRM takviminden çağrılır (/YurtDisiCrm/TerminDegistir): sipariş ekranındaki yükleme planı ile CRM'deki çıkış tarihi AYNI KAYITTIR.</summary>
+        public static (bool ok, string mesaj, SsSiparis s) TerminDegistir(string no, DateTime yeni, string gerekce, string kullanici)
+        {
+            var s = Bul(no); if (s == null) return (false, "Sipariş bulunamadı.", null);
+            if (!s.Acik) return (false, $"{s.No ?? s.TalepNo} {s.Durum} durumunda; çıkış tarihi değiştirilemez.", s);
+            if (string.IsNullOrWhiteSpace(gerekce)) return (false, "Termin değişikliği için gerekçe yazılmalı.", s);
+            lock (Kilit)
+            {
+                if (s.YuklemeTarihi != null && s.YuklemeTarihi.Value.Date == yeni.Date) return (false, "Yeni tarih mevcut çıkış tarihiyle aynı.", s);
+                string eski = s.YuklemeTarihi != null ? $"{s.YuklemeTarihi:dd.MM.yyyy}" : "—";
+                TerminYaz(s, yeni.Date, gerekce.Trim(), kullanici);
+                Log(s, "Termin Değişti", $"{eski} → {yeni:dd.MM.yyyy} · {gerekce.Trim()} (Yurt Dışı Satış CRM)", kullanici);
+            }
+            return (true, $"{s.No}: çıkış tarihi {yeni:dd.MM.yyyy} olarak güncellendi.", s);
         }
         public static (bool ok, string mesaj, SsSiparis s) MarkaDegistir(SsMarkaIstek i, string kullanici)
         {
@@ -305,7 +372,7 @@ namespace WebApplication3.Data
             bool set = tur == "set"; var turler = set ? (s.Bolge == "Yurtdışı" ? BelgeTurleriYurtdisi : BelgeTurleriYurtici) : new[] { tur };
             if (!set && !BelgeTurleriYurtdisi.Contains(tur) && !BelgeTurleriYurtici.Contains(tur)) return (false, "Belge türü bilinmiyor.", null);
             if (s.Talep) return (false, "Önce talebi siparişe dönüştürün.", null);
-            lock (Kilit) foreach (var t in turler) BelgeKaydet(s, t, kullanici, DateTime.Now);
+            lock (Kilit) { foreach (var t in turler) BelgeKaydet(s, t, kullanici, DateTime.Now); Yaz(); }
             var m = MarkaBul(s.Marka); var b = new DaBelge { Baslik = set ? (s.Bolge == "Yurtdışı" ? "EXPORT DOCUMENTS" : "SİPARİŞ BELGELERİ") : turler[0].ToUpperInvariant(), AltBaslik = $"{m.Slogan} · {m.Unvan} · {m.Adres} · {m.Eposta} · {m.Tel}", Sirket = m.BelgeAdi, Hazirlayan = kullanici, Yatay = false };
             bool en = s.Bolge == "Yurtdışı"; var kur = FiyatOrnek.Kur; string pbAd = s.ParaBirimi == "TL" ? "TRY" : s.ParaBirimi;
             if (!set) b.Ozet.AddRange(OzetSatirlari(s, turler[0], en));

@@ -91,3 +91,58 @@
 .yc a.yc-parti, a.yc-parti, .yc .yc-isler a, .yc .yc-kpi > a, .yc-cekmece .yc-kpi > a, .yc .yc-pano a.f, .yc-zincir a { color: #0f172a !important; text-decoration: none !important; } .yc .yc-isler .grp a, .yc .yc-gun .no a { color: #0f766e !important; }
 /* suzgec cubugu 1440 px genislikte tek satir kalsin (alti sabit suzgec + Tum Suzgecler + Temizle): arama kutusu ve secim kutulari biraz dar -> Yonetim Ozeti 1440 x 900'e sigar */
 #ycSuzgec .sz-ara { flex: 0 1 150px; min-width: 110px; } #ycSuzgec .sz-cs { padding-left: 8px; padding-right: 22px; gap: 4px; }
+
+/* kayit giris formu (gorev, numune sonucu, teklif durumu, ziyaret, gorusme): uc sutunlu izgara, etiket ustte */
+.yc-form.cok { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 10px; align-items: end; }
+.yc-form.cok label { display: flex; flex-direction: column; gap: 2px; min-width: 0; } .yc-form.cok label.genis { grid-column: 1 / -1; }
+.yc-form.cok input, .yc-form.cok select, .yc-form.cok textarea { width: 100%; min-width: 0; flex: none; border: 1px solid #cbd5e1; border-radius: 6px; padding: 4px 7px; font-size: .74rem; font-family: inherit; text-transform: none; letter-spacing: 0; font-weight: 500; color: #0f172a; background: #fff; }
+.yc-form.cok textarea { resize: vertical; } .yc-form.cok button { justify-self: start; }
+.yc-islem { margin: 8px 0 2px; } .yc-geri { font-size: .62rem; margin-left: 6px; text-decoration: underline; cursor: pointer; }
+.yc-onizle { color: #92400e; background: #fef3c7; border-radius: 4px; padding: 0 5px; }
+.yc-yetki select { border: 1px solid #cbd5e1; border-radius: 6px; padding: 2px 6px; font-size: .72rem; max-width: 190px; }
+/* islem sonucu bildirimi cekmecenin ustunde de gorunsun */
+#ycSonuc { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 1200; min-width: 280px; max-width: 70vw; text-align: center; box-shadow: 0 8px 24px rgba(15,23,42,.18); }
+
+/* kisisel ayarlar: sutun secimi ve kayitli gorunum acilir kutusu */
+.yc { position: relative; }
+.yc-pop { position: absolute; z-index: 60; min-width: 220px; max-width: 320px; max-height: 70vh; overflow: auto; background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; box-shadow: 0 12px 32px rgba(15,23,42,.18); padding: 8px 10px; font-size: .74rem; }
+.yc-pop .b { font-size: .62rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: #64748b; margin-bottom: 6px; }
+.yc-pop label { display: flex; align-items: center; gap: 7px; padding: 2px 0; font-weight: 600; cursor: pointer; } .yc-pop label input { accent-color: #1f2937; }
+.yc-pop .yok { color: #94a3b8; padding: 4px 0; } .yc-pop .g { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 3px 0; border-bottom: 1px dashed #f1f5f9; } .yc-pop .g .sil { cursor: pointer; color: #94a3b8 !important; font-weight: 800; text-decoration: none !important; padding: 0 4px; }
+.yc-pop form { display: flex; gap: 6px; margin-top: 8px; } .yc-pop form input { flex: 1; min-width: 0; border: 1px solid #cbd5e1; border-radius: 6px; padding: 3px 7px; font-size: .72rem; }
+.yc-pop > a.yc-link { display: inline-block; margin-top: 6px; font-size: .68rem; text-decoration: underline; cursor: pointer; }
+/* baslik satiri dar ekranda tek satir kalsin: yardimci dugmeler yalniz simge */
+@media (max-width: 1900px) { .yc-dgm.kisa span { display: none; } .yc-dgm.kisa i { margin-right: 0; } }
+/* takvimde surukle-birak termin */
+.yc-parti[draggable="true"] { cursor: grab; } .yc-gun.birak { outline: 2px dashed #0f766e; outline-offset: -2px; background: #f0fdfa; } .yc-form.oneri { border-color: #0f766e; box-shadow: 0 0 0 3px rgba(15,118,110,.15); }
+/* temsilci karsilastirma: aylik net satis / hedef egilimi — temsilci basina kucuk, sabit boylu kart, ortak olcek */
+.yc-trend { display: flex; flex-wrap: wrap; gap: 10px; }
+.yc-trend .k { width: 176px; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px; cursor: pointer; text-decoration: none !important; color: #0f172a !important; background: #fff; } .yc-trend .k:hover { border-color: #94a3b8; }
+.yc-trend .ad { font-size: .7rem; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.yc-trend .cubuklar { height: 72px; display: flex; align-items: flex-end; gap: 10px; border-bottom: 1px solid #cbd5e1; margin-top: 6px; padding: 0 4px; }
+.yc-trend .c { position: relative; flex: 1; height: 100%; display: flex; align-items: flex-end; justify-content: center; }
+.yc-trend .c i { display: block; width: 10px; min-height: 1px; background: #94a3b8; border-radius: 3px 3px 0 0; } .yc-trend .c.secili i { background: #334155; }
+.yc-trend .c .h { position: absolute; left: 50%; width: 22px; margin-left: -11px; height: 2px; background: #b45309; }
+.yc-trend .ek { display: flex; gap: 10px; padding: 2px 4px 0; } .yc-trend .ek span { flex: 1; text-align: center; font-size: .58rem; font-weight: 700; color: #64748b; }
+.yc-trend .son { margin-top: 4px; font-size: .78rem; font-weight: 800; font-variant-numeric: tabular-nums; } .yc-trend .son small { margin-left: 6px; font-weight: 700; color: #64748b; }
+.yc-lej2 { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: .66rem; font-weight: 700; color: #475569; } .yc-lej2 .cb { width: 8px; height: 10px; background: #94a3b8; border-radius: 2px 2px 0 0; margin-left: 10px; } .yc-lej2 .cb:first-child { margin-left: 0; } .yc-lej2 .cb.secili { background: #334155; } .yc-lej2 .cz { width: 16px; height: 2px; background: #b45309; margin-left: 10px; }
+
+/* baslik satiri her genislikte TEK SATIR: bilgi seridi daralir (tam metin ipucunda), sag dugme kumesi sabit -> Yonetim Ozeti 1440 x 900'e sigar */
+.yc-ust { flex-wrap: nowrap; } .yc-ust h4, .yc-ust #ycTemsili, .yc-ust .yc-sag { flex: none; }
+.yc-ust #ycBilgi { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* finans sekmeleri (Ihracat Finansal Takibi'nden tasinan): icerik ayni sayfada bu cercevede; yukseklik ekranin kalanini doldurur (yurtdisi-crm.js finansBoy) */
+.yc-finans { display: block; width: calc(100% + 8px); margin: 0 -4px; height: 640px; border: 0; background: transparent; }   /* +8 px: tablolar ayri rapordaki genislikte (2750 px ekranda Aylik Surec satirlari 70 px, olculdu) */ .yc-finans[hidden] { display: none; }
+
+/* SEKME PANELI (6 Ara 2026): seridin solunda sabit "Sekmeler" dugmesi -> butun sekmeler grup grup, arama kutusu, yildizla seridin basina sabitleme (tarayicida saklanir). Serit tek satir, yatay kaydirmali kalir. */
+.yc-serit { display: flex; align-items: center; gap: 8px; } .yc-serit .yc-sekme { flex: 1; min-width: 0; } .yc-serit #ycTumSekme { flex: none; }
+.yc-sekme button.sabit { color: #0f172a; } .yc-sekme button.sabit i { color: #b45309; } .yc-sekme .cizgi.kalin { width: 2px; height: 22px; background: #94a3b8; }
+.yc-sekme-panel { position: absolute; z-index: 55; left: 12px; right: 12px; max-height: 72vh; overflow: auto; background: #fff; border: 1px solid #cbd5e1; border-radius: 12px; box-shadow: 0 16px 40px rgba(15,23,42,.2); padding: 10px 12px 12px; }
+.yc-sekme-panel .ust { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; } .yc-sekme-panel .ust input { flex: 0 1 320px; min-width: 160px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 5px 10px; font-size: .78rem; }
+.yc-sekme-panel .ust .say { font-size: .66rem; font-weight: 700; color: #64748b; } .yc-sekme-panel .ust .bos { flex: 1; }
+.yc-sekme-panel .liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px 18px; align-items: start; }
+.yc-sekme-panel .g .b { font-size: .6rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #64748b; border-bottom: 1px solid #e2e8f0; padding-bottom: 3px; margin-bottom: 3px; }
+.yc-sekme-panel .s { display: flex; align-items: center; gap: 4px; border-radius: 6px; } .yc-sekme-panel .s:hover { background: #f1f5f9; } .yc-sekme-panel .s.aktif a { font-weight: 800; color: var(--yc-vurgu) !important; }
+.yc-sekme-panel .s a { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 4px 6px; font-size: .76rem; font-weight: 600; color: #0f172a !important; text-decoration: none !important; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.yc-sekme-panel .s a i { width: 16px; text-align: center; color: #64748b; } .yc-sekme-panel .yildiz { flex: none; border: 0; background: none; padding: 3px 6px; cursor: pointer; color: #cbd5e1; font-size: .74rem; } .yc-sekme-panel .yildiz:hover { color: #94a3b8; } .yc-sekme-panel .yildiz.dolu { color: #d97706; }
+.yc-sekme-panel .yok { color: #94a3b8; padding: 10px 4px; font-size: .78rem; }

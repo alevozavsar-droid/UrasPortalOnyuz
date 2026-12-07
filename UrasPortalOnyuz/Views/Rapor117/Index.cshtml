@@ -76,10 +76,11 @@
 <link rel="stylesheet" href="/css/tahsilat.css?v=11" />
 <link rel="stylesheet" href="/css/suzgec-cubuk.css?v=2" />
 <link rel="stylesheet" href="/css/tahsilat-takip.css?v=99" />
-@if (ihracat) { <link rel="stylesheet" href="/css/ihracat-finans.css?v=7" /> }
+@if (ihracat) { <link rel="stylesheet" href="/css/ihracat-finans.css?v=9" /> }
 }
 @{ bool gomulu = Context.Request.Query["gomulu"] == "1"; /* 19 Kas 2026: İhracat Finansal Takibi › Tahsilat Takibi · Yurtdışı sekmesi bu raporu çerçevede açar (?gomulu=1&bolge=Yurtdışı): başlık gizli, bölge kilitli */ }
-<div class="container-fluid py-3 na ci th tk @(gomulu ? "tk-gomulu" : "") @(ihracat ? "tk-ihracat" : "")" id="tk" data-sekme="@onSekme" data-kod="@onKod" data-no="@onNo" data-gorev="@(ihracat ? "" : Context.Request.Query["gorev"].ToString())" data-ihracat="@(ihracat ? "1" : "")" data-bolge="@(ihracat ? "Yurtdışı" : "")">
+@{ bool crm = ihracat && Context.Request.Query["crm"] == "1"; /* 4 Ara 2026: Yurt Dışı Satış CRM Yönetim Merkezi bu görünümü kendi içinde açar (?crm=1) — başlık adı, süzgeç denetimleri ve sekme şeridi CRM sayfasında (ihracat-finans.css › .tk-crm; tahsilat-takip.js › tkCrm) */ }
+<div class="container-fluid py-3 na ci th tk @(gomulu ? "tk-gomulu" : "") @(ihracat ? "tk-ihracat" : "") @(crm ? "tk-crm" : "")" id="tk" data-crm="@(crm ? "1" : "")" data-sekme="@onSekme" data-kod="@onKod" data-no="@onNo" data-gorev="@(ihracat ? "" : Context.Request.Query["gorev"].ToString())" data-ihracat="@(ihracat ? "1" : "")" data-bolge="@(ihracat ? "Yurtdışı" : "")">
     <div class="na-ust">
         @if (ihracat)
         {
@@ -379,7 +380,7 @@
 @section Scripts {
 <script src="/js/tablo-excel.js?v=16"></script>
 <script src="/js/suzgec-cubuk.js?v=2"></script>
-<script src="/js/tahsilat-takip.js?v=130"></script>
+<script src="/js/tahsilat-takip.js?v=133"></script>
 <script src="/js/tahsilat.js?v=32"></script>
 <script src="/js/adat.js?v=7"></script>
 @if (ihracat) { <script src="/js/tablo-hizala.js?v=14"></script><script src="/js/ihracat-finans.js?v=29"></script> }
