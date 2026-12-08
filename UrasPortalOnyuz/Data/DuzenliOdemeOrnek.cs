@@ -99,11 +99,11 @@ namespace WebApplication3.Data
                 S("YNS Asansör", "Asansör Bakımı", "Uras Kimya", "Nakit", 4_500m, "Hizmet", 10); S("Opera Catering", "Catering Hizmeti", "Uras Kimya", "Çek", 450_000m, "Hizmet", 10);
                 S("Elze Kurumsal", "Kırtasiye Malzemesi", "Uras Kimya", "Çek", 35_000m, "Malzeme", 15); S("Han Grup", "Damacana Su", "Alv Kimya", "Nakit", 4_500m, "Malzeme", 15); S("Karahan Su", "Damacana Su", "Uras Kimya", "Nakit", 22_000m, "Malzeme", 15);
                 S("Doğuş Palet", "Palet Alımı", "Uras Kimya", "Çek", 100_000m, "Malzeme", 25); S("Plastiksan", "Ambalaj Alımı", "Uras Kimya", "Çek", 230_000m, "Malzeme", 25);
-                S("Güveniş İş Sağlığı", "İSG ve Doktor Hizmeti", "Uras Kimya", "Çek", 22_000m, "Hizmet", 10); S("Güveniş İş Sağlığı", "İSG ve Doktor Hizmeti", "Alv Kimya", "Çek", 47_000m, "Hizmet", 10); S("Güveniş İş Sağlığı", "İSG ve Doktor Hizmeti", "Selvi", "Çek", 55_000m, "Hizmet", 10);
-                S("Proses", "Filtre", "Alv Kimya", "Çek", 500_000m, "Malzeme", 25); S("Yıldıray Toprak", "Forklift Kira Bedeli", "Selvi", "Nakit", 48_000m, "Kira", 5); S("Arı Group", "Personel Servisi", "Selvi", "Nakit", 80_000m, "Hizmet", 5);
-                S("Kuzey Personel", "Güvenlik Hizmeti", "Alv Kimya", "Çek", 185_000m, "Hizmet", 10); S("A3 Catering", "Catering Hizmeti", "Alv Kimya", "Çek", 150_000m, "Hizmet", 10); S("Hakel Ambalaj", "Kafes", "Selvi", "Nakit", 50_000m, "Malzeme", 15);
+                S("Güveniş İş Sağlığı", "İSG ve Doktor Hizmeti", "Uras Kimya", "Çek", 22_000m, "Hizmet", 10); S("Güveniş İş Sağlığı", "İSG ve Doktor Hizmeti", "Alv Kimya", "Çek", 47_000m, "Hizmet", 10); S("Güveniş İş Sağlığı", "İSG ve Doktor Hizmeti", "Selvi Kimya", "Çek", 55_000m, "Hizmet", 10);
+                S("Proses", "Filtre", "Alv Kimya", "Çek", 500_000m, "Malzeme", 25); S("Yıldıray Toprak", "Forklift Kira Bedeli", "Selvi Kimya", "Nakit", 48_000m, "Kira", 5); S("Arı Group", "Personel Servisi", "Selvi Kimya", "Nakit", 80_000m, "Hizmet", 5);
+                S("Kuzey Personel", "Güvenlik Hizmeti", "Alv Kimya", "Çek", 185_000m, "Hizmet", 10); S("A3 Catering", "Catering Hizmeti", "Alv Kimya", "Çek", 150_000m, "Hizmet", 10); S("Hakel Ambalaj", "Kafes", "Selvi Kimya", "Nakit", 50_000m, "Malzeme", 15);
                 S("Çınar Orman", "MDF Alımı", "Uras Kimya", "Çek", 90_000m, "Malzeme", 25); S("Globus", "Güvenlik Hizmeti", "Uras Kimya", "Çek", 86_000m, "Hizmet", 10); S("Uzun Otomotiv", "Motorin Alımı", "Alv Kimya", "Nakit", 250_000m, "Enerji", 20);
-                S("Bulutpark", "Bulut Sistemi", "Selvi", "Nakit / Çek", 140_000m, "Abonelik", 1); S("Bulutpark", "Bulut Sistemi", "Uras Holding", "Nakit / Çek", 30_000m, "Abonelik", 1);
+                S("Bulutpark", "Bulut Sistemi", "Selvi Kimya", "Nakit / Çek", 140_000m, "Abonelik", 1); S("Bulutpark", "Bulut Sistemi", "Uras Holding", "Nakit / Çek", 30_000m, "Abonelik", 1);
                 S("Öztürk Plastik", "Ambalaj Alımı", "Uras Kimya", "Çek", 1_200_000m, "Malzeme", 25); S("Öztürk Plastik", "Ambalaj Alımı", "Alv Kimya", "Çek", 300_000m, "Malzeme", 25); S("Makrosel", "IT Danışmanlığı", "Uras Kimya", "Çek", 85_000m, "Hizmet", 10);
                 S("Velimeşe OSB", "OSB Katılım Ücreti ve Atık Gönderim", "Alv Kimya", "Çek", 35_000m, "Hizmet", 15); S("Nora Çevre", "Çevre Danışmanlığı", "Uras Kimya", "Çek", 13_609m, "Hizmet", 10); S("Nora Çevre", "Çevre Danışmanlığı", "Alv Kimya", "Çek", 13_609m, "Hizmet", 10);
                 S("Balkan Geri Dönüşüm", "IBC Temizleme", "Uras Kimya", "Çek", 75_000m, "Hizmet", 15); S("Çorlu Deri OSB", "Atık Gönderimi", "Alv Kimya", "Çek", 100_000m, "Hizmet", 15);
@@ -154,7 +154,7 @@ namespace WebApplication3.Data
                 var gelen = new NakitAkisViewModel
                 {
                     U_Kurum = d.Tedarikci, U_UrunHizmet = $"{d.UrunHizmet} · {AyAdi(ay)}", U_OdemeYontemi = yontem, U_BagliBelgeTipi = "Diğer", U_KayitTipi = "Düzenli Ödeme", U_FaturaSiparisNo = $"{d.No} · {ay}",
-                    U_PlanlananTarih = tarih, U_SonOdemeTarihi = tarih, BelgeTarihi = tarih.AddDays(-5), U_Tutar = d.AylikTutar, U_ParaBirimi = "TRY", U_Kur = 1, U_TutarTL = d.AylikTutar, U_FaturaTutari = d.AylikTutar, U_IslemTipi = "X",
+                    U_PlanlananTarih = tarih, U_SonOdemeTarihi = tarih, BelgeTarihi = tarih.AddDays(-5), U_Tutar = d.AylikTutar, U_ParaBirimi = "TRY", U_Kur = 1, U_TutarTL = d.AylikTutar, U_FaturaTutari = d.AylikTutar, U_IslemTipi = AkisIslemTipi,
                     U_TalepEden = d.Sorumlu, U_Satinalmaci = "", U_FaturaSahibi = d.Sirket, U_OdeyenSirket = d.Sirket, U_Durum = "Planlandı", U_TeslimAlan = yontem == "Nakit" ? d.Tedarikci : null,
                     U_Notlar = $"Planlı düzenli ödeme {d.No} ({d.Kategori}) · ort. aylık {d.AylikTutar.ToString("N0", Tr)} ₺ · sorumlu {d.Sorumlu}" + (d.OdemeSekli == "Nakit / Çek" ? " · nakit ya da çek" : "") + (string.IsNullOrEmpty(d.Not) ? "" : " · " + d.Not)
                 };
@@ -246,6 +246,8 @@ namespace WebApplication3.Data
             if (a == null) return null; var m = NakitAkisOrnek.Bul(a.DbName, a.DocEntry);
             return new { a.Ay, a.DocEntry, durum = NakitAkisOrnek.TalepBekliyor(m) ? "Onay Bekliyor" : m?.U_Durum ?? "—", onay = m?.U_OnayDurumu, odenme = m?.U_OdenmeTarihi?.ToString("yyyy-MM-dd"), planlanan = (m?.U_PlanlananTarih ?? a.PlanlananTarih).ToString("yyyy-MM-dd"), tutar = m?.U_TutarTL ?? a.Tutar, yontem = m?.U_OdemeYontemi ?? a.Yontem, makbuz = m?.U_MakbuzNo, yevmiye = m?.U_YevmiyeNo, zaman = a.Zaman.ToString("yyyy-MM-dd HH:mm"), a.Kullanici, link = $"/Rapor79?sirket={a.DbName}&sekme={(a.Yontem == "Nakit" ? "nakit" : a.Yontem == "Çek" ? "cek" : "havale")}" };
         }
+        /// <summary>Düzenli ödemeden Nakit Akış Planlama'ya akan satırın işlem tipi (akış hep X yazar); listede İşlem Tipi sütununda gösterilir.</summary>
+        public const string AkisIslemTipi = "X";
         public static object Json(DuzenliOdeme d)
         {
             var bugun = DateTime.Today; string gecen = AyKodu(bugun.AddMonths(-1));
@@ -253,7 +255,7 @@ namespace WebApplication3.Data
             var cp = CekPlanHesapla(d); string kalem = string.IsNullOrEmpty(d.ButceKalem) ? KalemOner(d.Kategori, d.UrunHizmet) : d.ButceKalem;
             return new
             {
-                d.Id, d.No, d.Tedarikci, d.UrunHizmet, d.Sirket, d.DbName, d.OdemeSekli, yontem = Yontem(d.OdemeSekli), d.Kategori, d.Gun, d.AylikTutar, d.PB, d.Sorumlu, d.Durum, d.Not, olusturma = d.Olusturma.ToString("yyyy-MM-dd"), d.Olusturan,
+                d.Id, d.No, islemTipi = AkisIslemTipi, d.Tedarikci, d.UrunHizmet, d.Sirket, d.DbName, d.OdemeSekli, yontem = Yontem(d.OdemeSekli), d.Kategori, d.Gun, d.AylikTutar, d.PB, d.Sorumlu, d.Durum, d.Not, olusturma = d.Olusturma.ToString("yyyy-MM-dd"), d.Olusturan,
                 butceKalem = kalem, butceKalemAd = ButceOrnek.KalemBul(kalem)?.Ad ?? "",
                 gecenAy = AkisJson(ak.FirstOrDefault(a => a.Ay == gecen)), buAy = AkisJson(ak.FirstOrDefault(a => a.Ay == BuAy)), sonrakiAy = AkisJson(ak.FirstOrDefault(a => a.Ay == SonrakiAy)),
                 akisSayisi = ak.Count, toplamAkan = ak.Sum(a => a.Tutar), akislar = ak.OrderByDescending(a => a.Ay).Select(AkisJson).ToList(),

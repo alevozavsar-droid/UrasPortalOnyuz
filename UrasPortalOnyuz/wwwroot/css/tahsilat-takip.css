@@ -586,3 +586,10 @@
 .tk .na-kart-b:has(> #tkIslem-surec) { flex-wrap: wrap; row-gap: 4px; } .tk .na-kart-b:has(> #tkIslem-surec) > span:first-child { white-space: nowrap; }
 .tk #tkIslem-surec { flex-wrap: wrap; justify-content: flex-end; row-gap: 4px; margin-left: auto; }
 @media (max-width: 1100px) { .tk-ilt.v3 { grid-template-areas: "alici" "kisi" "form" "onz" "kayit" "gecmis" "sim"; } .tk-ilt.toplu { grid-template-areas: "form" "onz" "liste"; } }
+
+/* 7 Ara 2026: gönderim formunda İşlem Tipi (R · X) + Belge Düzeni (ortak · ayrı) satırı; ayrı düzende ön izlemede R ve X belgeleri alt alta */
+.tk-ilt .satir.islem .tk-gtip { display: inline-flex; align-items: center; gap: 4px; margin-right: 8px; cursor: pointer; }
+.tk-ilt .satir.islem .tk-gtip i { font-style: normal; font-weight: 800; font-size: .7rem; min-width: 24px; text-align: center; border-radius: 5px; padding: 0 6px; line-height: 1.6; border: 1px solid #93c5fd; background: #dbeafe; color: #1d4ed8; }
+.tk-ilt .satir.islem .tk-gtip.x i { border-color: #fcd34d; background: #fef3c7; color: #a16207; }
+.tk-ilt .satir.islem #tkGDuzen { margin-left: 6px; } .tk-ilt .satir.islem #tkGDuzen .tk-dgm:disabled { opacity: .4; cursor: default; }
+.tk-ilt .tk-ilt-onz iframe.yari { min-height: 210px; } .tk-ilt iframe.yari + iframe.yari { margin-top: 6px; }

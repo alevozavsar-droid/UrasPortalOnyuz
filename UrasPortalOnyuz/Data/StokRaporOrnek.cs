@@ -40,7 +40,7 @@ namespace WebApplication3.Data
 
         private static List<Kalem> Katalog()
         {
-            const string U = "Uras Kimya", A = "Alv Kimya", S = "Selvi", P = "Avrupa Paper", D = "Daf Kimya";
+            const string U = "Uras Kimya", A = "Alv Kimya", S = "Selvi Kimya", P = "Avrupa Paper", D = "Daf Kimya";
             var l = new List<Kalem>
             {
                 // ---- HAMMADDE
@@ -87,7 +87,7 @@ namespace WebApplication3.Data
                 var mamul = K("Mamul", u.Kod, u.Ad, u.Birim ?? "kg", Math.Round(FiyatOrnek.GercekMaliyet(u) * kur, 2), 6_000, true, "", "Uras Kimya");
                 mamul.AnaGrup = u.AnaGrup; mamul.Grup = u.Grup; mamul.Sinif = u.UrunSinifi; mamul.UrunGrubu = u.UrunGrubu; mamul.Seri = u.Seri; l.Add(mamul);
                 int t = Tohum(u.Kod) % 5;
-                if (t <= 2) { var tm = K("Ticari Mal", u.Kod, u.Ad, u.Birim ?? "kg", Math.Round(FiyatOrnek.SaticiFiyati(FiyatOrnek.Saticilar[t == 2 ? 1 : 0], u) * kur, 2), 1_800, true, "Uras Kimya", t == 2 ? "Alv Kimya" : "Selvi"); tm.AnaGrup = u.AnaGrup; tm.Grup = u.Grup; tm.Sinif = u.UrunSinifi; tm.UrunGrubu = u.UrunGrubu; tm.Seri = u.Seri; l.Add(tm); }
+                if (t <= 2) { var tm = K("Ticari Mal", u.Kod, u.Ad, u.Birim ?? "kg", Math.Round(FiyatOrnek.SaticiFiyati(FiyatOrnek.Saticilar[t == 2 ? 1 : 0], u) * kur, 2), 1_800, true, "Uras Kimya", t == 2 ? "Alv Kimya" : "Selvi Kimya"); tm.AnaGrup = u.AnaGrup; tm.Grup = u.Grup; tm.Sinif = u.UrunSinifi; tm.UrunGrubu = u.UrunGrubu; tm.Seri = u.Seri; l.Add(tm); }
             }
             foreach (var gr in new[] { 45, 57, 70, 90, 100 })
             {
@@ -116,7 +116,7 @@ namespace WebApplication3.Data
             //   Dönem içi girişlerin ay toplamı aylık hareketteki "Ay İçi Giriş" ile aynıdır (fiili ve muhasebe ayrı ayrı). Stok satırındaki partinin geliş tarihi ve sayım sonrası giriş de
             //   birer giriş belgesidir (zorunlu girişler); dönem öncesi girişler örnek geçmiş kayıtlardır. ÖRNEKTİR — portalda gerçek alım / irsaliye kaynağı bağlı değildir.
             var girisler = new List<object>(); int girisNo = 0; DateTime donemBasT = bugun.AddDays(-TuketimDonemGunu), ilkAyBasi = new DateTime(donemBasT.Year, donemBasT.Month, 1);
-            string[] grupSirketleri = { "Uras Kimya", "Alv Kimya", "Selvi", "Avrupa Paper", "Daf Kimya", "Uras Holding", "Uras Power" };
+            string[] grupSirketleri = { "Uras Kimya", "Alv Kimya", "Selvi Kimya", "Avrupa Paper", "Daf Kimya", "Uras Holding", "Uras Power" };
             DateTime donemBas = bugun.AddDays(-TuketimDonemGunu), donemBit = bugun.AddDays(-1);
             var dilimler = new List<(string Ay, DateTime Bas, DateTime Bit)>();
             for (var a = new DateTime(donemBas.Year, donemBas.Month, 1); a <= donemBit; a = a.AddMonths(1))

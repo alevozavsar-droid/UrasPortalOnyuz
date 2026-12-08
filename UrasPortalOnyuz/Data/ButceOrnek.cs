@@ -71,7 +71,7 @@ namespace WebApplication3.Data
         public static readonly int[] Yillar = { 2025, 2026 };
         public static readonly string[] Aylar = { "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık" };
         /// <summary>Şirket ölçeği (Uras Kimya = 1).</summary>
-        public static readonly Dictionary<string, decimal> Olcek = new Dictionary<string, decimal> { ["Uras Kimya"] = 1.00m, ["Selvi"] = 0.32m, ["Avrupa Paper"] = 0.42m, ["Alv Kimya"] = 0.28m, ["Daf Kimya"] = 0.24m, ["URS Makine"] = 0.18m };
+        public static readonly Dictionary<string, decimal> Olcek = new Dictionary<string, decimal> { ["Uras Kimya"] = 1.00m, ["Selvi Kimya"] = 0.32m, ["Avrupa Paper"] = 0.42m, ["Alv Kimya"] = 0.28m, ["Daf Kimya"] = 0.24m, ["URS Makine"] = 0.18m };
         /// <summary>Yıl çarpanı (2026 = 1; önceki yıl enflasyon etkisiyle daha düşük).</summary>
         public static readonly Dictionary<int, decimal> YilCarpani = new Dictionary<int, decimal> { [2025] = 0.74m, [2026] = 1.00m };
         /// <summary>Kapanmış (gerçekleşeni kesinleşmiş) ay sayısı: geçmiş yıl 12, içinde bulunulan yıl bir önceki ay.</summary>
@@ -80,7 +80,7 @@ namespace WebApplication3.Data
         public static int GeciciAy(int yil) => yil == DateTime.Today.Year ? DateTime.Today.Month : 0;
 
         static readonly string[] URETICI = { "Uras Kimya", "Daf Kimya" };
-        static readonly string[] SATICI = { "Selvi", "Alv Kimya", "Avrupa Paper" };
+        static readonly string[] SATICI = { "Selvi Kimya", "Alv Kimya", "Avrupa Paper" };
         static readonly string[] MAKINE = { "URS Makine" };
         static readonly string[] KAGIT = { "Uras Kimya", "Avrupa Paper" };
         static readonly string[] ITHALATCI = { "Uras Kimya", "Avrupa Paper", "Daf Kimya", "URS Makine" };
@@ -249,7 +249,7 @@ namespace WebApplication3.Data
             R("Uras Kimya", "GG-01", Math.Min(12, ay + 2), 1.15m, "Sanayi elektrik tarifesi artışı (EPDK)", 6, "Nazlı Erdem");
             R("Uras Kimya", "GG-01", Math.Min(12, ay + 3), 1.15m, "Sanayi elektrik tarifesi artışı (EPDK)", 6, "Nazlı Erdem");
             R("Uras Kimya", "GG-08", Math.Min(12, ay + 1), 1.30m, "Ekim fuar stant alanı büyütüldü (yönetim kararı)", 12, "Nazlı Erdem");
-            R("Selvi", "TZ-05", Math.Min(12, ay + 1), 1.10m, "Q4 satış hedefi artışına bağlı ticari mal alımı", 3, "Nazlı Erdem");
+            R("Selvi Kimya", "TZ-05", Math.Min(12, ay + 1), 1.10m, "Q4 satış hedefi artışına bağlı ticari mal alımı", 3, "Nazlı Erdem");
             Revizyonlar.Sort((a, b) => b.Zaman.CompareTo(a.Zaman));
         }
 

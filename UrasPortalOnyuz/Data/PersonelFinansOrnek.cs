@@ -24,7 +24,7 @@ namespace WebApplication3.Data
     public static class PersonelFinansOrnek
     {
         private static readonly CultureInfo Tr = new CultureInfo("tr-TR");
-        private static readonly Dictionary<string, string> Esleme = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["ALV Kimya"] = "Alv Kimya", ["Alv Kimya"] = "Alv Kimya", ["Selvi Kimya"] = "Selvi", ["Selvi"] = "Selvi", ["Uras Kimya"] = "Uras Kimya", ["Uras Holding"] = "Uras Holding", ["Avrupa Paper"] = "Avrupa Paper", ["URS Makine"] = "URS Makine", ["URS Makina"] = "URS Makine", ["Daf Kimya"] = "Daf Kimya" };
+        private static readonly Dictionary<string, string> Esleme = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["ALV Kimya"] = "Alv Kimya", ["Alv Kimya"] = "Alv Kimya", ["Selvi Kimya"] = "Selvi Kimya", ["Selvi"] = "Selvi Kimya", ["Uras Kimya"] = "Uras Kimya", ["Uras Holding"] = "Uras Holding", ["Avrupa Paper"] = "Avrupa Paper", ["URS Makine"] = "URS Makine", ["URS Makina"] = "URS Makine", ["Daf Kimya"] = "Daf Kimya" };
         /// <summary>Personel Maliyet şirket adının Nakit Akış Planlama şirketi (CekAkibetOrnek.Sirketler); tanımlı değilse null (Alv Filo, Uras Power).</summary>
         public static string KasaSirketi(string sirket) { if (string.IsNullOrWhiteSpace(sirket)) return null; var ad = Esleme.TryGetValue(sirket.Trim(), out var e) ? e : sirket.Trim(); return CekAkibetOrnek.Sirketler.Any(s => s.Ad == ad) ? ad : null; }
         public static string Anahtar(string donem, string sirket, string kanal) => $"{donem}|{sirket}|{kanal}";

@@ -726,11 +726,15 @@ namespace WebApplication3.Controllers
         List<string> BelgeBaglantilari(string kod, IEnumerable<string> icerik, DonemB d = null, List<string> tipler = null, int kisiId = 0)
         {
             var l = new List<string>(); string k = Uri.EscapeDataString(kod), kok = Kok(); d ??= DonemCoz("guncel", null, 0, null, null);
-            string q = (d.Bas.HasValue ? "&bas=" + d.Bas.Value.ToString("yyyy-MM-dd") : "") + "&bit=" + d.Bit.ToString("yyyy-MM-dd"), bk = "&bakiye=" + string.Join(",", BakiyeTipleri(tipler, true)) + (kisiId > 0 ? "&kisiId=" + kisiId : "");   // kisiId: belgedeki hitap seçilen alıcıya
+            string q = (d.Bas.HasValue ? "&bas=" + d.Bas.Value.ToString("yyyy-MM-dd") : "") + "&bit=" + d.Bit.ToString("yyyy-MM-dd"), kisi = kisiId > 0 ? "&kisiId=" + kisiId : "", bk = "&bakiye=" + string.Join(",", BakiyeTipleri(tipler, true)) + kisi;   // kisiId: belgedeki hitap seçilen alıcıya
+            // 7 Ara 2026 (kullanıcı: "X ve R ortak mı belgede gönderilsin yoksa ayrı ayrı mı, seçilebilir olsun"): bakiye türü yalnız R ve X ise (ayrı düzen) bakiye bildirimi ve mutabakat talebi her işlem tipi için AYRI belge olur; ortak düzende (T, R, X) tek belge
+            var bt = BakiyeTipleri(tipler, true); bool ayri = bt.Count == 2 && bt.Contains("R") && bt.Contains("X");
             foreach (var i in (icerik ?? new List<string>()).Select(TahsilatTakipKayit.IcerikAd))
             {
                 if (i == "X Ekstresi" || i == "R Ekstresi") l.Add($"{i} · {d.Aralik} (PDF)|{kok}/Tahsilat/EkstrePdf?kod={k}&tip={i.Substring(0, 1)}{q}");
                 else if (i == "Cari Ekstre") l.Add($"Cari Ekstre · {d.Aralik} (PDF)|{kok}/Tahsilat/EkstrePdf?kod={k}{q}");
+                else if (i == "Cari Bakiye Bildirimi" && ayri) foreach (var t in bt) l.Add($"Cari Bakiye Bildirimi · {t} · {d.Aralik} (PDF)|{kok}/Tahsilat/BakiyeBildirimPdf?kod={k}&tur=bakiye&bakiye={t}{kisi}{q}");
+                else if (i == TahsilatTakipKayit.MutabakatTalebi && ayri) foreach (var t in bt) l.Add($"Cari Mutabakat Talebi · {t} · {d.Aralik} (PDF)|{kok}/Tahsilat/BakiyeBildirimPdf?kod={k}&tur=mutabakat&bakiye={t}{kisi}{q}");
                 else if (i == "Cari Bakiye Bildirimi") l.Add($"Cari Bakiye Bildirimi · {d.Aralik} (PDF)|{kok}/Tahsilat/BakiyeBildirimPdf?kod={k}&tur=bakiye{bk}{q}");
                 else if (i == TahsilatTakipKayit.MutabakatTalebi) l.Add($"Cari Mutabakat Talebi · {d.Aralik} (PDF)|{kok}/Tahsilat/BakiyeBildirimPdf?kod={k}&tur=mutabakat{bk}{q}");
                 else if (i == "Ödeme Planı · Tahsilat Simülasyonu") l.Add($"Ödeme Planı · Tahsilat Simülasyonu (PDF)|{kok}/Tahsilat/OdemePlaniPdf?kod={k}&tur=simulasyon");
@@ -777,7 +781,7 @@ namespace WebApplication3.Controllers
         object HazirDto(Hazir h, List<string> kanallar, List<string> tipler, DonemB d)
         {
             // ön izleme için bütün belge türlerinin adresi (kartında "Önizle" seçili olmayan belgede de çalışır)
-            var tumBelgeler = TahsilatTakipKayit.IcerikTurleri.Select(t => { var p = (BelgeBaglantilari(h.K.Kod, new[] { t }, d, tipler, h.Kisi?.Id ?? 0).FirstOrDefault() ?? "|").Split('|'); return new { tur = t, ad = p[0], url = p.Length > 1 ? p[1] : "" }; }).ToList();
+            var tumBelgeler = TahsilatTakipKayit.IcerikTurleri.Select(t => { var bl = BelgeBaglantilari(h.K.Kod, new[] { t }, d, tipler, h.Kisi?.Id ?? 0); var p = (bl.FirstOrDefault() ?? "|").Split('|'); return new { tur = t, ad = p[0], url = p.Length > 1 ? p[1] : "", url2 = bl.Count > 1 ? bl[1].Split('|').Last() : "" }; }).ToList();   // url2: ayrı düzende ikinci (X) belge
             var ks = h.Kisi; var eksik = kanallar.Select(kn => KanalEksik(h, kn)).Where(x => x != "").Distinct().ToList(); if (ks == null && eksik.Count == 0) eksik.Add("Kayıtlı Yetkili Yok");
             return new
             {

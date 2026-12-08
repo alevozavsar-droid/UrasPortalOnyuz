@@ -105,7 +105,7 @@ namespace WebApplication3.Data
         public static string OdemeSirketiX(PmPersonel p) => FiiliSirket(p);
         /// <summary>Satırın kanalına göre ödeme şirketi: X → fiili görev yeri şirketi, R → Uras Power.</summary>
         public static string OdemeSirketiKanal(PmPersonel p, string xr) => xr == "X" ? OdemeSirketiX(p) : OdemeSirketiRKisi(p);
-        private static string MasterSirket(string s) => s == "ALV Kimya" || s == "Alv Filo" ? "Alv Kimya" : s == "Selvi Kimya" ? "Selvi" : s;
+        private static string MasterSirket(string s) => s == "ALV Kimya" || s == "Alv Filo" ? "Alv Kimya" : s == "Selvi" ? "Selvi Kimya" : s;
         public static string DbName(string sirket) => CekAkibetOrnek.DbName(MasterSirket(sirket));
         public static bool OdemeYapilmiyor(PmPersonel p) => !p.BankaBlokeli && (p.Not ?? "").IndexOf("Ödeme Yapılmıyor", StringComparison.OrdinalIgnoreCase) >= 0;   // bloke hesapta ödeme elden yapılır; eski not bu durumda ödemeyi engellemez
 

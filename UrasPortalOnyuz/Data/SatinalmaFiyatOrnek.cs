@@ -98,7 +98,7 @@ namespace WebApplication3.Data
                 if (!Katalog.TryGetValue(k.Kod, out var liste)) continue;
                 var c = MutabakatOrnek.Bul(k.Kod); if (c == null) continue;
                 List<MtHareket> har; lock (MutabakatOrnek.Kilit) har = c.Hareketler.Where(h => h.BelgeTipi == "Fatura" && h.Alacak > 0).OrderBy(h => h.Tarih).ThenBy(h => h.Id).ToList();
-                string temsilci = Temsilci(k), sirket = k.Sirket == "Selvi Kimya" ? "Selvi" : (k.Sirket ?? ""); bool yurtici = k.Bolge == "Yurtiçi";
+                string temsilci = Temsilci(k), sirket = k.Sirket == "Selvi" ? "Selvi Kimya" : (k.Sirket ?? ""); bool yurtici = k.Bolge == "Yurtiçi";
                 foreach (var h in har)
                 {
                     string pb = Pb(h.ParaBirimi); decimal kur = Kur(pb, h.Tarih), kurUsd = Kur("USD", h.Tarih), kurEur = Kur("EUR", h.Tarih);

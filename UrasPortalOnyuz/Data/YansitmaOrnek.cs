@@ -209,7 +209,7 @@ namespace WebApplication3.Data
         public static readonly Dictionary<string, string> ParametreEtiketler = new Dictionary<string, string> { ["direktorEsik"] = "Bu KDV dahil tutarı aşan yansıtmada Direktör onayı (TL)", ["karUstSinir"] = "Bu ağırlıklı kâr oranını (%) aşan işlemde Direktör onayı", ["kurTolerans"] = "Kur farkı toleransı (%)", ["tutarTolerans"] = "Tutar farkı toleransı (TL)" };
 
         // ---- Şirket kısa kodları ve karşı cari eşlemesi (merkezi konfigürasyon) ----
-        public static readonly Dictionary<string, string> SirketKisa = new Dictionary<string, string> { ["Uras Kimya"] = "URAS", ["Selvi"] = "SELVI", ["Avrupa Paper"] = "AVPAP", ["Alv Kimya"] = "ALV", ["Daf Kimya"] = "DAF", ["Uras Kimya A.Ş."] = "URASAS", ["Uras Power"] = "UPOWER", ["Uras Holding"] = "UHOLD" };
+        public static readonly Dictionary<string, string> SirketKisa = new Dictionary<string, string> { ["Uras Kimya"] = "URAS", ["Selvi Kimya"] = "SELVI", ["Avrupa Paper"] = "AVPAP", ["Alv Kimya"] = "ALV", ["Daf Kimya"] = "DAF", ["Uras Kimya A.Ş."] = "URASAS", ["Uras Power"] = "UPOWER", ["Uras Holding"] = "UHOLD" };
         public static string Kisa(string s) => SirketKisa.TryGetValue(s ?? "", out var k) ? k : (s ?? "").ToUpperInvariant().Replace(" ", "");
         /// <summary>Yansıtan tarafta karşı şirket alacak carisi (120) ve yansıtılan tarafta borç carisi (320).</summary>
         public static string AlacakCari(string karsi) => "120.02." + Kisa(karsi);
@@ -684,7 +684,7 @@ namespace WebApplication3.Data
                 //   a) Uras Kimya → Selvi 300 KG (§4.7 "daha önce yansıtılan") → Uyumlu
                 //   b) Uras Kimya → Alv Kimya 100 KG, kâr %10 → birim 550, net 55.000, KDV 11.000, genel toplam 66.000 TL (§18 uçtan uca senaryo) → Uyumlu; kalan 600 KG
                 var fa = F.First(f => f.FaturaNo == "URS2026100099001");
-                var i0a = Yap(28, "Uras Kimya", "Selvi", "Stok", fa, new[] { (1, 0.3m, 10m) }, "Hammadde A: Selvi üretim hattına 300 KG devir (kâr %10).");
+                var i0a = Yap(28, "Uras Kimya", "Selvi Kimya", "Stok", fa, new[] { (1, 0.3m, 10m) }, "Hammadde A: Selvi Kimya üretim hattına 300 KG devir (kâr %10).");
                 Gonder(i0a); OnaylaHepsi(i0a); Fatura(i0a); Fis(i0a, "uyumlu");
                 var i0b = Yap(24, "Uras Kimya", "Alv Kimya", "Stok", fa, new[] { (1, 0.1m, 10m) }, "Hammadde A: Alv Kimya'ya 100 KG × 500 TL maliyet, kâr %10 → birim yansıtma 550 TL, net 55.000 TL, KDV 11.000 TL, genel toplam 66.000 TL.");
                 Gonder(i0b); OnaylaHepsi(i0b); Fatura(i0b); Fis(i0b, "uyumlu");
@@ -696,7 +696,7 @@ namespace WebApplication3.Data
                 var i2 = Yap(22, "Uras Kimya", "Alv Kimya", "Stok", f2, new[] { (1, 0.4m, 10m) }, "Alv Kimya üretimi için LDPE granül devri; grup içi kâr %10.");
                 Gonder(i2); OnaylaHepsi(i2); Fatura(i2); Fis(i2, "uyumlu");
                 // 3 Uras Kimya → Selvi · Stok (PET cips, %30, kâr 8) → Muhasebeleşti · HESAP HATASI
-                var i3 = Yap(19, "Uras Kimya", "Selvi", "Stok", Fat("Uras Kimya", "Sasa"), new[] { (1, 0.3m, 8m) }, "Selvi'nin dönem üretimi için PET cips devri.");
+                var i3 = Yap(19, "Uras Kimya", "Selvi Kimya", "Stok", Fat("Uras Kimya", "Sasa"), new[] { (1, 0.3m, 8m) }, "Selvi Kimya'nın dönem üretimi için PET cips devri.");
                 Gonder(i3); OnaylaHepsi(i3); Fatura(i3); Fis(i3, "hesap");
                 // 4 Uras Kimya → Uras Holding · Hizmet (denetim, tamamı, kâr 5) → Muhasebeleşti · KONTROL GEREKLİ (fişte yansıtma no referansı eksik)
                 var i4 = Yap(17, "Uras Kimya", "Uras Holding", "Hizmet", Fat("Uras Kimya", "Bureau"), new[] { (1, 1m, 5m) }, "ISO 9001 gözetim denetimi holding ortak sertifikasyonu; hizmet bedeli yansıtması (transfer fiyatlandırması dosyası ekli).", "CC43 - Kalite");
@@ -711,21 +711,21 @@ namespace WebApplication3.Data
                 var i7 = Yap(3, "Uras Kimya", "Uras Power", "Stok", Fat("Uras Kimya", "Petkim", 2), new[] { (1, 0.6m, 15m) }, "LDPE granül iki grup şirketine dağıtıldı; Uras Power için proje bazlı.", null, "PRJ-2026-07 Enerji Verimliliği", new List<YnDagitimGiris> { new YnDagitimGiris { Sirket = "Uras Power", Miktar = 0.4m, KarPct = 15m }, new YnDagitimGiris { Sirket = "Daf Kimya", Miktar = 0.2m, KarPct = 12m } });
                 Gonder(i7); Onayla(i7, "Onayla", "Kaynak fatura ve dağıtım miktarları kontrol edildi.", "Muhasebe", muh, Z(i7, 5));
                 // 8 Selvi → Alv Kimya · Fatura (Brenntag, kullanıcı firma Alv Kimya, tamamı, kâr 10) → Onaylandı (fatura oluşmamış)
-                var i8 = Yap(6, "Selvi", "Alv Kimya", "Fatura", Fat("Selvi", "Brenntag", 0, "Alv Kimya"), new[] { (1, 1m, 10m) }, "Alv Kimya adına alınan hammadde faturasının tamamı yansıtılıyor (kullanıcı firma Alv Kimya).");
+                var i8 = Yap(6, "Selvi Kimya", "Alv Kimya", "Fatura", Fat("Selvi Kimya", "Brenntag", 0, "Alv Kimya"), new[] { (1, 1m, 10m) }, "Alv Kimya adına alınan hammadde faturasının tamamı yansıtılıyor (kullanıcı firma Alv Kimya).");
                 Gonder(i8); OnaylaHepsi(i8);
                 // 9 Uras Kimya → Uras Holding · Hizmet (nakliye, %30, kâr 20) → Reddedildi
                 var i9 = Yap(9, "Uras Kimya", "Uras Holding", "Hizmet", Fat("Uras Kimya", "Ekol"), new[] { (1, 0.3m, 20m) }, "Holding sevkiyatları için nakliye payı.", "CC30 - Operasyon");
                 Gonder(i9); Onayla(i9, "Onayla", "", "Muhasebe", muh, Z(i9, 4)); Onayla(i9, "Reddet", "Kâr oranı %20 grup transfer fiyatlandırması politikasının (%5 hizmet) üstünde; %5 ile revize edilmeli.", "Yönetici / Onaycı", NakitAvansOrnek.UstYonetim(ben).AdSoyad, Z(i9, 30));
                 // 10 Uras Kimya → Selvi · Stok (i2 ile aynı kaynak satır, %20 daha; kalan %40) → Taslak
-                var i10 = Yap(1, "Uras Kimya", "Selvi", "Stok", f2, new[] { (1, 0.2m, 10m) }, "Aynı LDPE partisinden Selvi'ye kısmi devir (kalan miktar üzerinden).");
+                var i10 = Yap(1, "Uras Kimya", "Selvi Kimya", "Stok", f2, new[] { (1, 0.2m, 10m) }, "Aynı LDPE partisinden Selvi Kimya'ya kısmi devir (kalan miktar üzerinden).");
                 // 11 Avrupa Paper → Uras Kimya · Masraf (rulman, %50, kâr 5) → Muhasebeleşti · CARİ HESAP HATASI
                 var i11 = Yap(15, "Avrupa Paper", "Uras Kimya", "Masraf", Fat("Avrupa Paper", "SKF"), new[] { (1, 0.5m, 5m) }, "Ortak bakım stoğundan Uras Kimya hattına verilen rulmanlar.", "CC41 - Bakım");
                 Gonder(i11); OnaylaHepsi(i11); Fatura(i11); Fis(i11, "cari");
                 // 12 Selvi → Uras Kimya · Masraf (sarf, tamamı, kâr 0) → Muhasebeleşti · MÜKERRER KAYIT
-                var i12 = Yap(11, "Selvi", "Uras Kimya", "Masraf", Fat("Selvi", "Ofix"), new[] { (1, 1m, 0m) }, "Ortak satın alınan kırtasiye / sarf malzemesinin Uras Kimya payı.", "CC05 - İdari İşler");
+                var i12 = Yap(11, "Selvi Kimya", "Uras Kimya", "Masraf", Fat("Selvi Kimya", "Ofix"), new[] { (1, 1m, 0m) }, "Ortak satın alınan kırtasiye / sarf malzemesinin Uras Kimya payı.", "CC05 - İdari İşler");
                 Gonder(i12); OnaylaHepsi(i12); Fatura(i12); Fis(i12, "mukerrer");
                 // 13 Uras Holding → Selvi · Hizmet (ERP bakım, EUR, %50, kâr 5) → Uyumlu (dövizli örnek)
-                var i13 = Yap(20, "Uras Holding", "Selvi", "Hizmet", Fat("Uras Holding", "Logo"), new[] { (1, 0.5m, 5m) }, "ERP yıllık bakım bedelinin Selvi kullanıcı payı (EUR).", "CC10 - Bilgi Teknolojileri");
+                var i13 = Yap(20, "Uras Holding", "Selvi Kimya", "Hizmet", Fat("Uras Holding", "Logo"), new[] { (1, 0.5m, 5m) }, "ERP yıllık bakım bedelinin Selvi Kimya kullanıcı payı (EUR).", "CC10 - Bilgi Teknolojileri");
                 Gonder(i13); OnaylaHepsi(i13); Fatura(i13); Fis(i13, "uyumlu");
                 // 14 Avrupa Paper → Alv Kimya · Masraf (temizlik hizmeti, tamamı, manuel fiyat) → Muhasebeleşti · MASRAF MERKEZİ HATASI
                 var f14 = Fat("Avrupa Paper", "Anadolu"); var k14 = f14.Kalemler[0];

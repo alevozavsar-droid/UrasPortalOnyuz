@@ -59,7 +59,7 @@ namespace WebApplication3.Data
 
         // ---------- Personel Maliyet kişileri → talep modüllerinin NaKisi'si ----------
         private static readonly Dictionary<int, NaKisi> _kisiler = new Dictionary<int, NaKisi>();
-        private static string MasterSirket(string sgk) => sgk == "ALV Kimya" || sgk == "Alv Filo" ? "Alv Kimya" : sgk == "Selvi Kimya" ? "Selvi" : sgk == "URS Makine" ? "URS Makina" : sgk;
+        private static string MasterSirket(string sgk) => sgk == "ALV Kimya" || sgk == "Alv Filo" ? "Alv Kimya" : sgk == "Selvi" ? "Selvi Kimya" : sgk == "URS Makine" ? "URS Makina" : sgk;
         public static NaKisi NaKisi(PmPersonel p)
         {
             lock (_kisiler)

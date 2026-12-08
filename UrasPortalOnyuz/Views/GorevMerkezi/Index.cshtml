@@ -1,0 +1,122 @@
+@{
+    ViewData["Title"] = "Görev, Bildirim ve Talep Yönetim Merkezi";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+@* ============================================================
+   GÖREV, BİLDİRİM VE TALEP YÖNETİM MERKEZİ — 8 Ara 2026 kapsamlı yapı (kullanıcı şartnamesi, 25 başlık).
+   Sekmeler: Yönetim Özeti · Bana Atananlar · Açtıklarım · Onayımı Bekleyenler · Tüm Görevler · Tamamlanan Görevler · Aylık Takvim · Toplantı Yönetimi ·
+             Sabit Ve Periyodik Görevler · Personel Görev Tanımları · Personel Performans Analizi · Departman Performans Analizi.
+   Kayıt · iş akışı · yetki: Data/GorevMerkezi.cs + Data/GorevMerkeziEk.cs; ekran: wwwroot/js/gorev-merkezi.js (çekirdek: listeler, görev penceresi, belge) + gorev-merkezi-ek.js (özet, takvim, toplantı, sabit görevler, tanımlar, performans).
+   Adres: /GorevMerkezi · ?sekme=ozet|bende|acan|onay|tumu|tamam|takvim|toplanti|sabit|tanim|performans|departman · ?gorev=GM-12 · ?toplanti=3 · ?yeni=1&modul=…&url=…&sirket=…&baslik=…
+   ============================================================ *@
+@section Styles {
+    <link rel="stylesheet" href="/css/suzgec-cubuk.css?v=2" />
+    <link rel="stylesheet" href="/css/mizan-islem.css?v=23" />
+    <link rel="stylesheet" href="/css/gorev-merkezi.css?v=5" />
+}
+
+<div class="container-fluid pb-4 pt-2" id="gm" data-sekme="@((string)ViewBag.Sekme ?? "")">
+    @Html.AntiForgeryToken()
+    <div class="mzi-serit gm-serit">
+        <div class="mzi-sekmeler" id="gmSekmeler">
+            <button type="button" class="mzi-sekme" data-p="ozet"><i class="fas fa-gauge-high me-1"></i>Yönetim Özeti</button>
+            <button type="button" class="mzi-sekme aktif" data-p="bende"><i class="fas fa-inbox me-1"></i>Bana Atananlar</button>
+            <button type="button" class="mzi-sekme" data-p="acan"><i class="fas fa-paper-plane me-1"></i>Açtıklarım</button>
+            <button type="button" class="mzi-sekme" data-p="onay"><i class="fas fa-clipboard-check me-1"></i>Onayımı Bekleyenler</button>
+            <button type="button" class="mzi-sekme" data-p="tumu"><i class="fas fa-list-check me-1"></i>Tüm Görevler</button>
+            <button type="button" class="mzi-sekme" data-p="tamam"><i class="fas fa-circle-check me-1"></i>Tamamlanan Görevler</button>
+            <button type="button" class="mzi-sekme" data-p="takvim"><i class="fas fa-calendar-days me-1"></i>Aylık Takvim</button>
+            <button type="button" class="mzi-sekme" data-p="toplanti"><i class="fas fa-people-group me-1"></i>Toplantı Yönetimi</button>
+            <button type="button" class="mzi-sekme" data-p="sabit"><i class="fas fa-repeat me-1"></i>Sabit Ve Periyodik Görevler</button>
+            <button type="button" class="mzi-sekme" data-p="tanim"><i class="fas fa-id-card me-1"></i>Personel Görev Tanımları</button>
+            <button type="button" class="mzi-sekme" data-p="performans"><i class="fas fa-chart-simple me-1"></i>Personel Performans Analizi</button>
+            <button type="button" class="mzi-sekme" data-p="departman"><i class="fas fa-sitemap me-1"></i>Departman Performans Analizi</button>
+        </div>
+        <div class="mzi-serit-sag"><span id="gmMesaj"></span><span class="gm-kim" id="gmKim"></span>
+            <button type="button" class="mzi-dgm gm-zil" id="gmZil" title="Hatırlatmalar"><i class="fas fa-bell"></i><b id="gmZilSay"></b></button>
+            <button type="button" class="mzi-dgm" id="gmTpYeni"><i class="fas fa-people-group me-1"></i>Yeni Toplantı</button>
+            <button type="button" class="mzi-dgm koyu" id="gmYeniAc"><i class="fas fa-plus me-1"></i>Yeni Talep</button></div>
+    </div>
+    <div class="gm-zil-liste" id="gmZilListe" hidden></div>
+
+    @* ===== görev listesi (Bana Atananlar · Açtıklarım · Onayımı Bekleyenler · Tüm Görevler · Tamamlanan Görevler; takvim de aynı süzgeç çubuğunu kullanır) ===== *@
+    <div id="gmListe">
+        <div class="mzi-kart">
+            <div class="mzi-surec" id="gmDurumlar"></div>
+            <div id="gmSuzgec"></div>
+            <span id="gmEk" hidden><button type="button" class="mzi-dgm" id="gmExcel"><i class="fas fa-file-excel me-1"></i>Excel</button><button type="button" class="mzi-dgm" id="gmPdf"><i class="fas fa-file-pdf me-1"></i>PDF</button></span>
+            <div class="gm-toplu" id="gmToplu" hidden></div>
+            <section class="gm-kaydir" id="gmTabloKap">
+                <table class="mzi-tablo gm-cizgili" id="gmTablo" data-dinamik="kapali">
+                    <thead><tr>
+                        <th><input type="checkbox" id="gmTum" title="Görünen Görevlerin Hepsini Seç" /></th>
+                        <th><span class="sira" data-s="no">Talep No</span> · <span class="sira" data-s="tur">Talep Türü</span></th><th><span class="sira" data-s="baslik">Konu</span></th>
+                        <th><span class="sira" data-s="sirket">Şirket</span> · <span class="sira" data-s="departman">Departman</span></th><th><span class="sira" data-s="modul">Rapor / Modül</span></th>
+                        <th><span class="sira" data-s="olusturan">Oluşturan</span> · <span class="sira" data-s="atanan">Atanan</span></th><th><span class="sira" data-s="tarih">Talep Tarihi</span> · <span class="sira" data-s="termin">Termin</span></th>
+                        <th><span class="sira" data-s="oncelik">Öncelik</span></th><th><span class="sira" data-s="durum">Durum</span> · <span class="sira" data-s="onay">Onay Durumu</span></th><th>Açıklama · Son Not</th>
+                        <th><span class="sira" data-s="tamam">Tamamlanma</span> · <span class="sira" data-s="sure">İşlem Süresi</span> · <span class="sira" data-s="gecikme">Gecikme Süresi</span></th><th><span class="sira" data-s="belge">Belgeler</span></th><th>İşlem</th>
+                    </tr></thead>
+                    <tbody id="gmGovde"><tr><td colspan="13" class="mzi-bos">Yükleniyor…</td></tr></tbody>
+                    <tfoot id="gmAlt"></tfoot>
+                </table>
+            </section>
+            <div id="gmTakvim" hidden></div>
+        </div>
+    </div>
+
+    @* ===== öbür sekmeler: içerik gorev-merkezi-ek.js tarafından çizilir ===== *@
+    <div id="gmOzet" class="gm-panel" hidden></div>
+    <div id="gmToplanti" class="gm-panel" hidden></div>
+    <div id="gmSabit" class="gm-panel" hidden></div>
+    <div id="gmTanim" class="gm-panel" hidden></div>
+    <div id="gmPerf" class="gm-panel" hidden></div>
+</div>
+
+@* ===== görev penceresi: bütün alanlar · aşama çizgisi · görev bilgileri (türe göre) · belgeler · işlem geçmişi · not ve işlemler ===== *@
+<div class="modal fade mzi-modal" id="gmDetay" tabindex="-1" aria-hidden="true" data-bs-focus="false"><div class="modal-dialog modal-xl modal-dialog-scrollable gm-dt-dialog"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title" id="gmDtBaslik"></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button></div>
+    <div class="modal-body" id="gmDtGovde"></div>
+    <div class="modal-footer"><span id="gmDtSonuc" class="gm-sonuc"></span><span class="gm-dt-dgm" id="gmDtDgm"></span><button type="button" class="mzi-dgm" data-bs-dismiss="modal">Kapat</button></div>
+</div></div></div>
+
+@* ===== belge ön izleme: PDF · görsel · metin tarayıcıda, Excel · CSV tablo olarak (çalışma sayfaları arasında geçiş) ===== *@
+<div class="modal fade mzi-modal" id="gmBelge" tabindex="-1" aria-hidden="true" data-bs-focus="false"><div class="modal-dialog modal-xl modal-dialog-scrollable gm-bl-dialog"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title" id="gmBlBaslik"></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button></div>
+    <div class="modal-body" id="gmBlGovde"></div>
+    <div class="modal-footer"><span class="gm-sonuc ok" id="gmBlBilgi"></span><a class="mzi-dgm" id="gmBlIndir" href="#"><i class="fas fa-download me-1"></i>İndir</a><button type="button" class="mzi-dgm" data-bs-dismiss="modal">Kapat</button></div>
+</div></div></div>
+
+@* ===== yeni talep ===== *@
+<div class="modal fade mzi-modal" id="gmYeni" tabindex="-1" aria-hidden="true" data-bs-focus="false"><div class="modal-dialog modal-dialog-scrollable gm-yeni"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title"><i class="fas fa-plus me-1"></i>Yeni Talep</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button></div>
+    <div class="modal-body">
+        <div class="gm-form">
+            <label>Talep Türü<select id="gmYTur"></select></label>
+            <label>Öncelik Derecesi<select id="gmYOncelik"></select></label>
+            <label>Tamamlanması Gereken Tarih<input type="date" id="gmYTermin" /></label>
+            <label>İlgili Şirket<select id="gmYSirket"></select></label>
+            <label class="iki">İlgili Rapor / Modül<input type="text" id="gmYModul" list="gmYModuller" placeholder="Rapor Ya Da Ekran Adı" autocomplete="off" /><datalist id="gmYModuller"></datalist></label>
+            <label class="uc">Konu<input type="text" id="gmYBaslik" maxlength="200" placeholder="Ne İsteniyor?" /></label>
+            <label class="uc">Açıklama<textarea id="gmYAciklama" rows="4" maxlength="2000" placeholder="Hangi Kayıt, Hangi Fark, Ne Yapılmalı?"></textarea></label>
+            <label class="iki">Görevin Atandığı Kişi / Birim<select id="gmYAtanan"></select></label>
+            <label id="gmYOnayciKap">Onaylayacak Kişi / Birim<select id="gmYOnayci"></select></label>
+            <label class="iki">Bağlantı<input type="text" id="gmYUrl" placeholder="/Rapor…" title="Göreve Tıklayınca Açılacak Portal Adresi (Rapor Seçilince Kendiliğinden Dolar)" /></label>
+            <label>Sonuç Seçenekleri<span class="gm-yson" id="gmYSonuclar"></span></label>
+        </div>
+    </div>
+    <div class="modal-footer"><span id="gmYSonuc" class="gm-sonuc"></span><button type="button" class="mzi-dgm" data-bs-dismiss="modal">Vazgeç</button><button type="button" class="mzi-dgm koyu" id="gmYKaydet"><i class="fas fa-paper-plane me-1"></i>Talebi Aç</button></div>
+</div></div></div>
+
+@* ===== genel pencere (toplantı · sabit görev tanımı · kapsam · sorumluluk kartı · karne · ağırlıklar): içerik gorev-merkezi-ek.js ===== *@
+<div class="modal fade mzi-modal" id="gmPencere" tabindex="-1" aria-hidden="true" data-bs-focus="false"><div class="modal-dialog modal-xl modal-dialog-scrollable gm-pn-dialog"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title" id="gmPnBaslik"></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button></div>
+    <div class="modal-body" id="gmPnGovde"></div>
+    <div class="modal-footer"><span id="gmPnSonuc" class="gm-sonuc"></span><span class="gm-dt-dgm" id="gmPnDgm"></span><button type="button" class="mzi-dgm" data-bs-dismiss="modal">Kapat</button></div>
+</div></div></div>
+
+@section Scripts {
+    <script src="/js/tablo-excel.js?v=16"></script>
+    <script src="/js/suzgec-cubuk.js?v=2"></script>
+    <script src="/js/gorev-merkezi.js?v=4"></script>
+    <script src="/js/gorev-merkezi-ek.js?v=1"></script>
+}

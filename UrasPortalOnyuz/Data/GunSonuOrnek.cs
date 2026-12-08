@@ -40,6 +40,11 @@ namespace WebApplication3.Data
         public string BelgeNolar { get; set; } = ""; public string Aciklama { get; set; } = "";
         public string Durum { get; set; } = "Açık";                                   // Açık | Çözüldü
         public string Cozum { get; set; } = ""; public string Cozen { get; set; } = ""; public DateTime? CozumTarihi { get; set; }
+        // Düzeltme talebi (7 Ara 2026): fark ya da sorunlu kalem ilgili kişiye / birime gönderilir; not geçmişi ve düzeltme süresi izlenir
+        public string Kaynak { get; set; } = "Sayım Farkı";                          // Sayım Farkı | Muhasebe Farkı | Kalem Notu
+        public string Atanan { get; set; } = ""; public string AtananUnvan { get; set; } = "";
+        public string Kalem { get; set; } = ""; public string KalemKey { get; set; } = ""; public string Kolon { get; set; } = "";
+        public List<TalimatGunluk> Gecmis { get; set; } = new List<TalimatGunluk>();
     }
     public class GunSonu
     {
@@ -147,7 +152,7 @@ namespace WebApplication3.Data
         }
 
         /// <summary>3) Fiziksel sayım (Berk Berberoğlu): onayla=true → sayım sistemle birebir eşleşmeli; onayla=false → eksik / fazla bildirimi (farklı her tür için bir kayıt).</summary>
-        public static (bool ok, string mesaj, GunSonu g) SayimKaydet(string dbName, DateTime gun, string sayimYapan, List<GsSayim> sayim, bool onayla, string not, string belgeNolar, string kullanici)
+        public static (bool ok, string mesaj, GunSonu g) SayimKaydet(string dbName, DateTime gun, string sayimYapan, List<GsSayim> sayim, bool onayla, string not, string belgeNolar, string kullanici, string atanan = null)
         {
             if (!string.Equals((sayimYapan ?? "").Trim(), KasaSorumlu.Ad, StringComparison.OrdinalIgnoreCase)) return (false, $"Fiziksel sayımı ve bakiye onayını yalnız {KasaSorumlu.Ad} ({KasaSorumlu.Unvan}) yapar.", null);
             var g = Bul(dbName, gun);
@@ -157,7 +162,7 @@ namespace WebApplication3.Data
             foreach (var b in g.Bakiyeler.Where(b => b.Sayilir))
             {
                 var s = sayim.FirstOrDefault(x => string.Equals(x.Tur, b.Tur, StringComparison.OrdinalIgnoreCase));
-                if (s == null || (s.Adet == null && s.Tutar == null)) { if (b.Grup == "Kasa") continue; return (false, $"{b.Tur} sayımı girilmedi (adet ve tutar).", g); }
+                if (s == null || (s.Adet == null && s.Tutar == null)) { if (b.Grup == "Kasa" || !onayla) continue; return (false, $"{b.Tur} sayımı girilmedi (adet ve tutar).", g); }   // fark bildirimi (onayla=false): sayılan türlerdeki fark hemen gönderilir, sayılmayan tür beklemez (kullanıcı 7 Ara: "5 çek var, sayımda 4 var; farklı girebilmeliyim")
                 int adetFark = b.Grup == "Kasa" ? 0 : (s.Adet ?? b.Adet) - b.Adet; decimal tutarFark = Math.Round((s.Tutar ?? b.Tutar) - b.Tutar, 2);
                 if (adetFark != 0 || tutarFark != 0) farklar.Add((b, s, adetFark, tutarFark));
             }
@@ -172,17 +177,22 @@ namespace WebApplication3.Data
                     Log(g, "Bakiye Onayı", "fiziksel sayım sistemle birebir eşleşti: " + string.Join(" · ", g.Bakiyeler.Where(b => b.Sayilir).Select(b => b.Grup == "Kasa" ? $"{b.Tur} {b.Tutar.ToString("N2", Tr)} ₺" : $"{b.Tur} {b.Adet} adet")) + (g.SayimNot == "" ? "" : " · " + g.SayimNot), kim);
                     return (true, $"{g.Sirket} {g.Gun:dd.MM.yyyy} fiziksel sayım sistemle eşleşti; kalan bakiyeler {KasaSorumlu.Ad} tarafından onaylandı.", g);
                 }
-                if (farklar.Count == 0) return (false, "Sayım sistemle birebir eşleşiyor; bildirim yerine \"Eşleşti → Bakiyeleri Onayla\" kullanın.", g);
+                if (farklar.Count == 0) return (false, "Girilen sayımda fark yok; bildirim yerine \"Eşleşti → Bakiyeleri Onayla\" kullanın.", g);
+                    var il = IlgiliBul(string.IsNullOrWhiteSpace(atanan) ? "Muhasebe" : atanan); if (il.Ad == null) return (false, "İlgili kişi / birim seçin.", g);
                 foreach (var f in farklar)
-                    _bildirimler.Add(new GsBildirim
+                {
+                    var nb = new GsBildirim
                     {
                         Id = ++_bildirimSayac, Tarih = DateTime.Now, Kullanici = KasaSorumlu.Ad, DbName = dbName, Sirket = g.Sirket, Gun = g.Gun, Tur = f.b.Tur,
                         Yon = f.adetFark < 0 || (f.adetFark == 0 && f.tutarFark < 0) ? "Eksik" : "Fazla", Adet = Math.Abs(f.adetFark), Tutar = Math.Abs(f.tutarFark),
-                        SistemAdet = f.b.Adet, SistemTutar = f.b.Tutar, SayilanAdet = f.s.Adet ?? f.b.Adet, SayilanTutar = f.s.Tutar ?? f.b.Tutar, BelgeNolar = (belgeNolar ?? "").Trim(), Aciklama = g.SayimNot
-                    });
+                        SistemAdet = f.b.Adet, SistemTutar = f.b.Tutar, SayilanAdet = f.s.Adet ?? f.b.Adet, SayilanTutar = f.s.Tutar ?? f.b.Tutar, BelgeNolar = (belgeNolar ?? "").Trim(), Aciklama = g.SayimNot, Kaynak = "Sayım Farkı", Atanan = il.Ad, AtananUnvan = il.Unvan,
+                            Gecmis = new List<TalimatGunluk> { new TalimatGunluk { Tarih = DateTime.Now, Kullanici = kim, Islem = "Gönderildi", Aciklama = $"{il.Ad} · fiziksel sayım farkı" + (g.SayimNot == "" ? "" : " · " + g.SayimNot) } }
+                    };
+                    _bildirimler.Add(nb); GorevAc(nb);
+                }
                 g.SayimDurumu = "Eksik / Fazla";
                 Log(g, "Eksik / Fazla Bildirimi", string.Join(" · ", farklar.Select(f => $"{f.b.Tur}: sistem {f.b.Adet} adet / {f.b.Tutar.ToString("N2", Tr)} ₺, sayılan {(f.s.Adet ?? f.b.Adet)} adet / {(f.s.Tutar ?? f.b.Tutar).ToString("N2", Tr)} ₺")) + (string.IsNullOrEmpty(belgeNolar) ? "" : " · belgeler: " + belgeNolar) + (g.SayimNot == "" ? "" : " · " + g.SayimNot), kim);
-                return (true, $"{farklar.Count} eksik / fazla bildirimi kaydedildi ({string.Join(", ", farklar.Select(f => f.b.Tur))}); {GunIciSorumlu.Ad} ve finans ekibi bilgilendirildi. Bildirim çözülünce yeniden sayım yapılır.", g);
+                return (true, $"{farklar.Count} fark için düzeltme talebi gönderildi ({string.Join(", ", farklar.Select(f => f.b.Tur))}) → {il.Ad}. Talep düzeltilince yeniden sayım yapılır; Görev Merkezi'nde izlenir.", g);
             }
         }
         /// <summary>Eksik / fazla bildirimi çözümü (finans): açıklama yazılır; günün açık bildirimi kalmazsa sayım yeniden yapılabilir.</summary>
@@ -191,18 +201,159 @@ namespace WebApplication3.Data
             lock (Kilit)
             {
                 var b = _bildirimler.FirstOrDefault(x => x.Id == id); if (b == null) return (false, "Bildirim bulunamadı.", null);
-                if (b.Durum == "Çözüldü") return (false, "Bildirim zaten çözülmüş.", b);
-                if (string.IsNullOrWhiteSpace(cozum)) return (false, "Çözüm açıklaması yazın (ör. belge kasada bulundu, kayıt düzeltildi).", b);
-                b.Durum = "Çözüldü"; b.Cozum = cozum.Trim(); b.Cozen = kullanici ?? ""; b.CozumTarihi = DateTime.Now;
+                if (b.Durum == "Çözüldü") return (false, "Talep zaten düzeltilmiş.", b);
+                if (string.IsNullOrWhiteSpace(cozum)) return (false, "Düzeltme açıklaması yazın (ör. belge kasada bulundu, kayıt düzeltildi).", b);
+                b.Durum = "Çözüldü"; b.Cozum = cozum.Trim(); b.Cozen = kullanici ?? ""; b.CozumTarihi = DateTime.Now; b.Gecmis.Add(new TalimatGunluk { Tarih = DateTime.Now, Kullanici = kullanici ?? "", Islem = "Düzeltildi", Aciklama = b.Cozum });
+                GorevMerkezi.KaynakSunuldu("GunSonu", b.Id.ToString(), b.Cozum, kullanici);   // merkezdeki görev talebi oluşturanın onayına düşer
                 var g = _kayitlar.TryGetValue(Anahtar(b.DbName, b.Gun), out var x) ? x : null;
-                if (g != null) { Log(g, "Bildirim Çözüldü", $"{b.Tur} {b.Yon} {b.Adet} adet / {b.Tutar.ToString("N2", Tr)} ₺ · {b.Cozum}", kullanici); if (!_bildirimler.Any(y => y.DbName == b.DbName && y.Gun == b.Gun && y.Durum == "Açık") && g.SayimDurumu == "Eksik / Fazla") { g.SayimDurumu = "Bekliyor"; Log(g, "Yeniden Sayım", "açık bildirim kalmadı; fiziksel sayım yeniden yapılır", kullanici); } }
-                return (true, $"Bildirim #{b.Id} çözüldü" + (g != null && g.SayimDurumu == "Bekliyor" ? "; günün açık bildirimi kalmadı, yeniden sayım yapılabilir." : "."), b);
+                if (g != null) { Log(g, "Bildirim Çözüldü", $"{b.Tur} {b.Yon} {b.Adet} adet / {b.Tutar.ToString("N2", Tr)} ₺ · {b.Cozum}", kullanici); if (!_bildirimler.Any(y => y.DbName == b.DbName && y.Gun == b.Gun && y.Durum == "Açık" && y.Kaynak == "Sayım Farkı") && g.SayimDurumu == "Eksik / Fazla") { g.SayimDurumu = "Bekliyor"; Log(g, "Yeniden Sayım", "açık bildirim kalmadı; fiziksel sayım yeniden yapılır", kullanici); } }
+                return (true, $"Talep #{b.Id} düzeltildi olarak kapatıldı" + (b.Kaynak == "Sayım Farkı" && g != null && g.SayimDurumu == "Bekliyor" ? "; günün açık sayım farkı kalmadı, yeniden sayım yapılabilir." : "."), b);
+            }
+        }
+        // ---------- DÜZELTME TALEBİ · ATAMA · NOT GEÇMİŞİ (7 Ara 2026) ----------
+        // Kullanıcı: "farklı girebilmeliyim, sonra bunu muhasebeye veya ilgili kişiyi seçerek düzeltme gönderebileyim, sonra bu not geçmişini görebilelim;
+        // ilgili kişi ne kadar süre sonra düzeltti veya düzeltilmedi" · "rakamlara tıkladığında … kalem kalem; sıkıntı varsa o kalemi seçip not düşebilmeli, ilgili kişiye atama yapabilsin".
+        // Talep = GsBildirim (sayım farkı, muhasebe farkı ya da tek kalem notu); Gecmis = gönderildi / not / yeniden atandı / düzeltildi / yeniden açıldı.
+        /// <summary>İlgili kişi / birim seçenekleri: Muhasebe ve Finans birimleri + bu birimlerin personeli (Data/NakitAvansOrnek.cs personel listesi).</summary>
+        public static List<(string Ad, string Unvan)> Ilgililer()
+        {
+            var l = new List<(string Ad, string Unvan)> { ("Muhasebe", "Birim"), ("Finans", "Birim") };
+            l.AddRange(NakitAvansOrnek.Personel.Where(p => p.Aktif && (p.Departman == "Muhasebe" || p.Departman == "Finans")).OrderBy(p => p.Departman == "Muhasebe" ? 0 : 1).ThenBy(p => p.AdSoyad).Select(p => (p.AdSoyad, $"{p.Unvan} · {p.Sirket}")));
+            return l;
+        }
+        static (string Ad, string Unvan) IlgiliBul(string ad) => Ilgililer().FirstOrDefault(x => string.Equals(x.Ad, (ad ?? "").Trim(), StringComparison.OrdinalIgnoreCase));
+        /// <summary>8 Ara 2026 (kullanıcı: "Fark Var ve Düzeltme Gönder işlemlerini merkezi bir Görev, Bildirim ve Talep Yönetim Merkezi ile entegre edelim"): her düzeltme talebi (sayım farkı · muhasebe farkı · kalem notu)
+        /// merkezde görev olur — atanan kişi / birim görevden doğrudan bu güne gelir; talep düzeltilince görev talebi oluşturanın onayına düşer, yeniden açılınca Revize İstendi olur (Data/GorevMerkezi.cs).</summary>
+        static void GorevAc(GsBildirim b)
+        {
+            string Olcu(int adet, decimal tutar) => (adet != 0 ? adet + " Adet / " : "") + tutar.ToString("N2", Tr) + " ₺";   // nakitte adet olmaz
+            string fark = b.Kaynak == "Kalem Notu" ? b.Kalem : $"{b.Yon} {Olcu(b.Adet, b.Tutar)} (Sistem {Olcu(b.SistemAdet, b.SistemTutar)} · Sayılan {Olcu(b.SayilanAdet, b.SayilanTutar)})";
+            GorevMerkezi.KaynakAc("GunSonu", b.Id.ToString(), "Düzeltme", b.Sirket, "Konsolide Finansal Takip Paneli · " + (b.Kaynak == "Sayım Farkı" ? "Fiziksel Sayım" : "Muhasebe Uyumu"),
+                $"/Rapor123?sirket={Uri.EscapeDataString(b.DbName ?? "")}&bas={b.Gun:yyyy-MM-dd}&bit={b.Gun:yyyy-MM-dd}&sekme={(b.Kaynak == "Sayım Farkı" ? "gunsonu" : "uyum")}", $"{b.Tur} · {b.Kaynak} · {b.Gun:dd.MM.yyyy}",
+                string.Join(" · ", new[] { fark, string.IsNullOrEmpty(b.BelgeNolar) ? "" : "Belgeler: " + b.BelgeNolar, b.Aciklama }.Where(s => !string.IsNullOrWhiteSpace(s))), b.Kullanici, b.Atanan, "Yüksek");
+        }
+        public static (bool ok, string mesaj, GsBildirim b) TalepAc(string dbName, DateTime gun, string tur, string kaynak, string yon, int adet, decimal tutar, int sistemAdet, decimal sistemTutar, int sayilanAdet, decimal sayilanTutar, string kalem, string kalemKey, string kolon, string atanan, string not, string kullanici)
+        {
+            var il = IlgiliBul(atanan); if (il.Ad == null) return (false, "İlgili kişi / birim seçin.", null);
+            if (kaynak != "Sayım Farkı" && kaynak != "Muhasebe Farkı" && kaynak != "Kalem Notu") return (false, "Talep kaynağı tanımlı değil.", null);
+            if (kaynak == "Kalem Notu" && string.IsNullOrWhiteSpace(not)) return (false, "Not yazın (kalemde ne sorun var, ne düzeltilecek).", null);
+            if (kaynak != "Kalem Notu" && adet == 0 && tutar == 0) return (false, "Fark yok; talep gönderilmez.", null);
+            var g = Getir(dbName, gun);
+            lock (Kilit)
+            {
+                if (kaynak != "Kalem Notu" && _bildirimler.Any(x => x.DbName == dbName && x.Gun == gun.Date && x.Tur == tur && x.Kaynak == kaynak && x.Durum == "Açık")) return (false, $"{tur} için açık bir {kaynak.ToLower(Tr)} talebi zaten var; not ekleyin ya da yeniden atayın.", null);
+                var b = new GsBildirim
+                {
+                    Id = ++_bildirimSayac, Tarih = DateTime.Now, Kullanici = kullanici ?? "", DbName = dbName, Sirket = g.Sirket, Gun = gun.Date, Tur = tur, Kaynak = kaynak,
+                    Yon = string.IsNullOrEmpty(yon) ? (adet < 0 || (adet == 0 && tutar < 0) ? "Eksik" : "Fazla") : yon, Adet = Math.Abs(adet), Tutar = Math.Abs(Math.Round(tutar, 2)),
+                    SistemAdet = sistemAdet, SistemTutar = sistemTutar, SayilanAdet = sayilanAdet, SayilanTutar = sayilanTutar, Kalem = kalem ?? "", KalemKey = kalemKey ?? "", Kolon = kolon ?? "",
+                    Aciklama = (not ?? "").Trim(), Atanan = il.Ad, AtananUnvan = il.Unvan
+                };
+                b.Gecmis.Add(new TalimatGunluk { Tarih = b.Tarih, Kullanici = b.Kullanici, Islem = "Gönderildi", Aciklama = il.Ad + (b.Aciklama == "" ? "" : " · " + b.Aciklama) });
+                _bildirimler.Add(b); GorevAc(b);
+                Log(g, "Düzeltme Talebi", $"#{b.Id} · {kaynak} · {tur}{(b.Kalem == "" ? "" : " · " + b.Kalem)} → {il.Ad}{(b.Aciklama == "" ? "" : " · " + b.Aciklama)}", kullanici);
+                return (true, $"Düzeltme talebi #{b.Id} {il.Ad} adına gönderildi; Görev Merkezi'nde izlenir.", b);
+            }
+        }
+        public static (bool ok, string mesaj, GsBildirim b) TalepNot(int id, string not, string kullanici)
+        {
+            lock (Kilit)
+            {
+                var b = _bildirimler.FirstOrDefault(x => x.Id == id); if (b == null) return (false, "Talep bulunamadı.", null);
+                if (string.IsNullOrWhiteSpace(not)) return (false, "Not yazın.", b);
+                b.Gecmis.Add(new TalimatGunluk { Tarih = DateTime.Now, Kullanici = kullanici ?? "", Islem = "Not", Aciklama = not.Trim() }); GorevMerkezi.KaynakNot("GunSonu", b.Id.ToString(), not.Trim(), kullanici);
+                return (true, $"Talep #{id} için not eklendi.", b);
+            }
+        }
+        public static (bool ok, string mesaj, GsBildirim b) TalepAta(int id, string atanan, string not, string kullanici)
+        {
+            var il = IlgiliBul(atanan); if (il.Ad == null) return (false, "İlgili kişi / birim seçin.", null);
+            lock (Kilit)
+            {
+                var b = _bildirimler.FirstOrDefault(x => x.Id == id); if (b == null) return (false, "Talep bulunamadı.", null);
+                if (b.Durum == "Çözüldü") return (false, "Düzeltilmiş talep yeniden atanamaz; önce yeniden açın.", b);
+                if (b.Atanan == il.Ad) return (false, $"Talep zaten {il.Ad} üzerinde.", b);
+                string eski = b.Atanan; b.Atanan = il.Ad; b.AtananUnvan = il.Unvan; GorevMerkezi.KaynakAta("GunSonu", b.Id.ToString(), il.Ad, not, kullanici);
+                b.Gecmis.Add(new TalimatGunluk { Tarih = DateTime.Now, Kullanici = kullanici ?? "", Islem = "Yeniden Atandı", Aciklama = $"{(eski == "" ? "—" : eski)} → {il.Ad}" + (string.IsNullOrWhiteSpace(not) ? "" : " · " + not.Trim()) });
+                return (true, $"Talep #{id} {il.Ad} adına atandı.", b);
+            }
+        }
+        public static (bool ok, string mesaj, GsBildirim b) TalepYenidenAc(int id, string not, string kullanici)
+        {
+            lock (Kilit)
+            {
+                var b = _bildirimler.FirstOrDefault(x => x.Id == id); if (b == null) return (false, "Talep bulunamadı.", null);
+                if (b.Durum != "Çözüldü") return (false, "Talep zaten açık.", b);
+                if (string.IsNullOrWhiteSpace(not)) return (false, "Neden yeniden açıldığını yazın.", b);
+                b.Durum = "Açık"; b.Cozum = ""; b.Cozen = ""; b.CozumTarihi = null; GorevMerkezi.KaynakRevize("GunSonu", b.Id.ToString(), not.Trim(), kullanici);
+                b.Gecmis.Add(new TalimatGunluk { Tarih = DateTime.Now, Kullanici = kullanici ?? "", Islem = "Yeniden Açıldı", Aciklama = not.Trim() });
+                return (true, $"Talep #{id} yeniden açıldı.", b);
             }
         }
         public static List<GsBildirim> Bildirimler(string dbName, DateTime? bas = null, DateTime? bit = null) { lock (Kilit) return _bildirimler.Where(b => (string.IsNullOrEmpty(dbName) || b.DbName == dbName) && (bas == null || b.Gun >= bas) && (bit == null || b.Gun <= bit)).OrderByDescending(b => b.Tarih).ToList(); }
 
-        public static object BakiyeJson(GsBakiye b) => new { b.Grup, b.Tur, b.Kod, b.PB, b.AcilisAdet, b.Acilis, b.GirisAdet, b.Giris, b.CikisAdet, b.Cikis, b.Adet, b.Tutar, b.Sayilir, b.Not };
-        public static object BildirimJson(GsBildirim b) => new { b.Id, tarih = b.Tarih.ToString("yyyy-MM-dd HH:mm"), b.Kullanici, b.DbName, b.Sirket, gun = b.Gun.ToString("yyyy-MM-dd"), b.Tur, b.Yon, b.Adet, b.Tutar, b.SistemAdet, b.SistemTutar, b.SayilanAdet, b.SayilanTutar, b.BelgeNolar, b.Aciklama, b.Durum, b.Cozum, b.Cozen, cozumTarihi = b.CozumTarihi?.ToString("yyyy-MM-dd HH:mm") };
+        // ---------- MUHASEBE UYUMU (7 Ara 2026; Konsolide Finansal Takip Paneli › Muhasebe Uyumu sekmesi) ----------
+        // Kullanıcı: "bir sekme daha ekleyelim: muhasebe ile çıkışlar uyumlu mu; bir sütun Çek Akıbeti'nden gelmeli; Berk fiziksel sayım dinamik olmalı;
+        // eksik veya yanlış kayıt varsa mutlaka gün sonunda burada düzenlenmeli."
+        // Anlık sayım: Berk'in sayımı satır satır, yazıldığı anda kaydedilir (gün içi onayı beklenmez; Gün Sonu Mutabakatı sekmesindeki sayım sütununu da besler).
+        // Düzeltme kaydı: muhasebe bakiyesini düzelten gün sonu kaydı (eksik / yanlış / mükerrer kayıt); kim, ne zaman, neden — günlükte durur.
+        public class GsDuzeltme
+        {
+            public int Id { get; set; } public DateTime Tarih { get; set; } public string Kullanici { get; set; } public string DbName { get; set; } public DateTime Gun { get; set; }
+            public string Tur { get; set; } public string Neden { get; set; } public int Adet { get; set; } public decimal Tutar { get; set; } public string Aciklama { get; set; } = "";
+        }
+        public static readonly string[] DuzeltmeNedenleri = { "Eksik Kayıt", "Yanlış Kayıt", "Mükerrer Kayıt", "Yanlış Hesap", "Diğer" };
+        static readonly List<GsDuzeltme> _duzeltmeler = new List<GsDuzeltme>(); static int _duzeltmeSayac;
+
+        public static (bool ok, string mesaj) SayimAnlik(string dbName, DateTime gun, string tur, int? adet, decimal? tutar, string kullanici)
+        {
+            if (!SayimTurleri.Contains(tur)) return (false, "Sayım türü tanımlı değil.");
+            if (gun.Date > DateTime.Today) return (false, "İleri tarih için sayım girilemez.");
+            if ((adet ?? 0) < 0 || (tutar ?? 0) < 0) return (false, "Sayım eksi olamaz.");
+            var g = Getir(dbName, gun);
+            lock (Kilit)
+            {
+                if (g.SayimDurumu == "Onaylandı") return (false, $"{g.Sirket} {g.Gun:dd.MM.yyyy} bakiyeleri onaylı ({g.SayimYapan}); sayım değiştirilemez.");
+                string kim = KasaSorumlu.Ad + (string.IsNullOrEmpty(kullanici) || kullanici == KasaSorumlu.Ad ? "" : $" (kaydeden {kullanici})");
+                var s = g.Sayim.FirstOrDefault(x => x.Tur == tur);
+                if (adet == null && tutar == null) { if (s != null) { g.Sayim.Remove(s); Log(g, "Sayım Silindi", tur, kim); } return (true, $"{tur} sayımı silindi."); }
+                if (s == null) { s = new GsSayim { Tur = tur }; g.Sayim.Add(s); }
+                if (s.Adet == adet && s.Tutar == tutar) return (true, "Değişiklik yok.");
+                s.Adet = adet; s.Tutar = tutar; g.SayimYapan = KasaSorumlu.Ad; g.SayimTarihi = DateTime.Now; g.Kaydeden = kullanici ?? "";
+                Log(g, "Sayım Girişi", $"{tur}: {(adet != null ? adet + " adet" : "")}{(adet != null && tutar != null ? " / " : "")}{(tutar != null ? tutar.Value.ToString("N2", Tr) + " ₺" : "")}", kim);
+                return (true, $"{tur} sayımı kaydedildi.");
+            }
+        }
+        public static (bool ok, string mesaj) DuzeltmeEkle(string dbName, DateTime gun, string tur, string neden, int adet, decimal tutar, string aciklama, string kullanici)
+        {
+            if (!SayimTurleri.Contains(tur)) return (false, "Tür tanımlı değil.");
+            if (!DuzeltmeNedenleri.Contains(neden)) return (false, "Düzeltme nedeni seçin.");
+            if (adet == 0 && tutar == 0) return (false, "Adet ya da tutar girin (artış +, azalış −).");
+            if (string.IsNullOrWhiteSpace(aciklama)) return (false, "Açıklama yazın (hangi kayıt, neden düzeltildi).");
+            var g = Getir(dbName, gun);
+            lock (Kilit)
+            {
+                var d = new GsDuzeltme { Id = ++_duzeltmeSayac, Tarih = DateTime.Now, Kullanici = kullanici ?? "", DbName = dbName, Gun = gun.Date, Tur = tur, Neden = neden, Adet = tur.StartsWith("Kasa") ? 0 : adet, Tutar = Math.Round(tutar, 2), Aciklama = aciklama.Trim() };
+                _duzeltmeler.Add(d);
+                Log(g, "Muhasebe Düzeltmesi", $"{tur} · {neden} · {(d.Adet != 0 ? (d.Adet > 0 ? "+" : "") + d.Adet + " adet / " : "")}{(d.Tutar > 0 ? "+" : "")}{d.Tutar.ToString("N2", Tr)} ₺ · {d.Aciklama}", kullanici);
+                return (true, $"Düzeltme kaydı #{d.Id} eklendi.");
+            }
+        }
+        public static (bool ok, string mesaj) DuzeltmeSil(int id, string kullanici)
+        {
+            lock (Kilit)
+            {
+                var d = _duzeltmeler.FirstOrDefault(x => x.Id == id); if (d == null) return (false, "Düzeltme kaydı bulunamadı.");
+                _duzeltmeler.Remove(d);
+                if (_kayitlar.TryGetValue(Anahtar(d.DbName, d.Gun), out var g)) Log(g, "Muhasebe Düzeltmesi Silindi", $"#{d.Id} · {d.Tur} · {d.Neden} · {d.Tutar.ToString("N2", Tr)} ₺", kullanici);
+                return (true, $"Düzeltme kaydı #{id} silindi.");
+            }
+        }
+        public static List<GsDuzeltme> Duzeltmeler(string dbName, DateTime gun) { lock (Kilit) return _duzeltmeler.Where(d => d.DbName == dbName && d.Gun == gun.Date).OrderBy(d => d.Id).ToList(); }
+        /// <summary>Bakiye satırının işlem tipi: çek / senet türün son harfi (X · R); banka R; nakit kasa X (Bakiyeler sekmesindeki kural: X kasa = nakit + çek X + senet X).</summary>
+        public static string IslemTipi(string grup, string tur) { tur = tur ?? ""; return tur.EndsWith(" X") ? "X" : tur.EndsWith(" R") ? "R" : grup == "Banka" ? "R" : grup == "Kasa" || tur.StartsWith("Kasa") ? "X" : ""; }
+        public static object BakiyeJson(GsBakiye b) => new { islemTipi = IslemTipi(b.Grup, b.Tur), b.Grup, b.Tur, b.Kod, b.PB, b.AcilisAdet, b.Acilis, b.GirisAdet, b.Giris, b.CikisAdet, b.Cikis, b.Adet, b.Tutar, b.Sayilir, b.Not };
+        public static object BildirimJson(GsBildirim b) => new { b.Kaynak, b.Atanan, b.AtananUnvan, b.Kalem, b.KalemKey, b.Kolon, acikDakika = (int)((b.CozumTarihi ?? DateTime.Now) - b.Tarih).TotalMinutes, gecmis = b.Gecmis.OrderBy(x => x.Tarih).Select(x => new { tarih = x.Tarih.ToString("yyyy-MM-dd HH:mm"), x.Kullanici, x.Islem, x.Aciklama }).ToList(), islemTipi = IslemTipi("", b.Tur), b.Id, tarih = b.Tarih.ToString("yyyy-MM-dd HH:mm"), b.Kullanici, b.DbName, b.Sirket, gun = b.Gun.ToString("yyyy-MM-dd"), b.Tur, b.Yon, b.Adet, b.Tutar, b.SistemAdet, b.SistemTutar, b.SayilanAdet, b.SayilanTutar, b.BelgeNolar, b.Aciklama, b.Durum, b.Cozum, b.Cozen, cozumTarihi = b.CozumTarihi?.ToString("yyyy-MM-dd HH:mm") };
         /// <summary>Panel verisi: onaylıysa anlık görüntü, değilse canlı bakiyeler (dışarıdan verilir).</summary>
         public static object Json(GunSonu g, List<GsBakiye> canli, int hareket, int onaysiz, int eksik, int finekraBekleyen)
         {

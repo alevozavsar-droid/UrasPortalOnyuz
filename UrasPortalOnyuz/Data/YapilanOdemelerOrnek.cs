@@ -53,13 +53,13 @@ namespace WebApplication3.Data
         public static readonly object Kilit = new object();
 
         // ---------- Şirketler (2026 Şirket Bazlı / Konsolide Ödeme Raporu şablonundaki sıra) ----------
-        public static readonly string[] Sirketler = { "Uras Kimya", "Uras Baskı", "Alv Kimya", "Avrupa Paper", "DRN", "Selvi", "Alv Filo", "Uras Holding", "Uras Power", "URS Makine" };
+        public static readonly string[] Sirketler = { "Uras Kimya", "Uras Baskı", "Alv Kimya", "Avrupa Paper", "DRN", "Selvi Kimya", "Alv Filo", "Uras Holding", "Uras Power", "URS Makine" };
         /// <summary>Şablonda BANKA satırı bulunan ("tanımlı") şirketler: banka ödemeleri yalnız bunlarda izlenir; diğerleri çek ve nakit ile öder.</summary>
-        public static readonly string[] BankaSirketleri = { "Uras Baskı", "DRN", "Selvi", "Uras Power" };
+        public static readonly string[] BankaSirketleri = { "Uras Baskı", "DRN", "Selvi Kimya", "Uras Power" };
         /// <summary>Diğer modüllerdeki şirket adlarını şablon adına çevirir; eşleşmeyen ad olduğu gibi kalır ve tablolarda ek satır olarak görünür.</summary>
         private static readonly Dictionary<string, string> SirketEslestirme = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
-            ["URS Makina"] = "URS Makine", ["Uras Kimya A.Ş."] = "Uras Kimya", ["Selvi Kimya"] = "Selvi", ["ALV Kimya"] = "Alv Kimya", ["ALV Filo"] = "Alv Filo", ["Uras Holdİng"] = "Uras Holding"
+            ["URS Makina"] = "URS Makine", ["Uras Kimya A.Ş."] = "Uras Kimya", ["Selvi"] = "Selvi Kimya", ["ALV Kimya"] = "Alv Kimya", ["ALV Filo"] = "Alv Filo", ["Uras Holdİng"] = "Uras Holding"
         };
         public static string SirketAdi(string ad) => string.IsNullOrWhiteSpace(ad) ? "—" : (SirketEslestirme.TryGetValue(ad.Trim(), out var e) ? e : ad.Trim());
 
@@ -189,7 +189,7 @@ namespace WebApplication3.Data
         private static readonly Lazy<List<YoOdeme>> ErpOrnekleri = new Lazy<List<YoOdeme>>(Uret);
 
         /// <summary>Banka izlenen şirketlerin aylık net maaş tabanı (vergi / SGK / enerji bu tabana oranlanır).</summary>
-        private static readonly Dictionary<string, decimal> MaasTabani = new Dictionary<string, decimal> { ["Uras Baskı"] = 1_950_000m, ["DRN"] = 1_120_000m, ["Selvi"] = 1_640_000m, ["Uras Power"] = 540_000m };
+        private static readonly Dictionary<string, decimal> MaasTabani = new Dictionary<string, decimal> { ["Uras Baskı"] = 1_950_000m, ["DRN"] = 1_120_000m, ["Selvi Kimya"] = 1_640_000m, ["Uras Power"] = 540_000m };
         /// <summary>Çek / nakit ile ödeyen şirketlerin hacim çarpanı.</summary>
         private static readonly Dictionary<string, decimal> HacimCarpani = new Dictionary<string, decimal> { ["Uras Kimya"] = 1.0m, ["Alv Kimya"] = 0.45m, ["Avrupa Paper"] = 0.40m, ["Alv Filo"] = 0.20m, ["Uras Holding"] = 0.35m, ["URS Makine"] = 0.25m };
         private static readonly string[] CekTedarikcileri = { "Petkim Petrokimya Holding A.Ş.", "Brenntag Kimya Tic. Ltd. Şti.", "Korozo Ambalaj San. ve Tic. A.Ş.", "Sarten Ambalaj San. ve Tic. A.Ş.", "Öz Fason Baskı ve Konfeksiyon Ltd. Şti.", "Karadeniz Ambalaj San. ve Tic. Ltd. Şti.", "Dost Kimya San. Ltd. Şti.", "Anadolu Endüstriyel Temizlik Hiz. Ltd. Şti." };
@@ -262,9 +262,9 @@ namespace WebApplication3.Data
                         Ekle(Gun(ay, 26), s, "Banka", hesap, anaBanka, "Gelir İdaresi Başkanlığı", "Kurum", "Vergi ve SGK", Oyna(maas * 0.21m, 15), $"KDV / Muhtasar {donem}", "KDV ve muhtasar beyannamesi tahakkuku", xr: "X");
                         Ekle(Gun(ay, DateTime.DaysInMonth(ay.Year, ay.Month)), s, "Banka", hesap, anaBanka, "Sosyal Güvenlik Kurumu", "Kurum", "Vergi ve SGK", Oyna(maas * 0.34m, 6), $"SGK Prim {donem}", "Aylık SGK primi ve işsizlik sigortası", xr: "X");
                         // Kira ve kredi taksiti
-                        if (s == "Selvi" || s == "Uras Baskı")
+                        if (s == "Selvi Kimya" || s == "Uras Baskı")
                             Ekle(Gun(ay, 1), s, "Banka", hesap, anaBanka, "Gebze OSB Kiralama A.Ş.", "Diğer", "Kira", Oyna(265_000m, 2), $"Kira {donem}", "Aylık kira ödemesi (stopaj dahil)");
-                        if (s == "Selvi") Ekle(Gun(ay, 15), s, "Banka", hesap, "Garanti BBVA", "Garanti BBVA", "Banka", "Kredi Taksiti", 640_000m, "Makine Kredisi 2024-11", "Makine yatırım kredisi taksiti", xr: "X");
+                        if (s == "Selvi Kimya") Ekle(Gun(ay, 15), s, "Banka", hesap, "Garanti BBVA", "Garanti BBVA", "Banka", "Kredi Taksiti", 640_000m, "Makine Kredisi 2024-11", "Makine yatırım kredisi taksiti", xr: "X");
                         if (s == "Uras Power") Ekle(Gun(ay, 20), s, "Banka", hesap, "Ziraat Bankası", "Ziraat Bankası", "Banka", "Kredi Taksiti", 980_000m, "Yatırım Kredisi 2025-03", "Enerji yatırım kredisi taksiti", xr: "X");
                         if (s == "DRN") Ekle(Gun(ay, 12), s, "Banka", hesap, "Akbank", "Akbank", "Banka", "Kredi Taksiti", 410_000m, "İşletme Kredisi 2025-09", "İşletme kredisi aylık taksit", xr: "X");
                         // Enerji ve hizmet (ayın 10'u civarı)

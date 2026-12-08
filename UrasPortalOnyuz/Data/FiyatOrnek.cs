@@ -217,7 +217,7 @@ namespace WebApplication3.Data
                 if (_tohumlandi) return; _tohumlandi = true;
                 var z = DateTime.Today.AddDays(-40).AddHours(10); const string k = "Ali Veli";
                 FyOran O(string kapsam, string anahtar, decimal oran, int gun = 0) => new FyOran { Kapsam = kapsam, Anahtar = anahtar, Oran = oran, Zaman = z.AddDays(gun), Kullanici = k };
-                _saticilar.Add(new FySatici { Ad = "Selvi Kimya", Sirket = "Selvi", CariKodu = "120.006", Bolge = "Yurtiçi", Not = "Ana yetkili satıcı; yurtiçi tekstil ve emprime pazarı.", Oranlar = { O("Genel", "", 12), O("Grup", "Boya Grubu|Emprime", 10), O("Grup", "Boya Grubu|Dijital", 15), O("Urun", "BOY-EMP-001", 8, 5), O("Urun", "BOY-DIJ-002", 18, 12) } });
+                _saticilar.Add(new FySatici { Ad = "Selvi Kimya", Sirket = "Selvi Kimya", CariKodu = "120.006", Bolge = "Yurtiçi", Not = "Ana yetkili satıcı; yurtiçi tekstil ve emprime pazarı.", Oranlar = { O("Genel", "", 12), O("Grup", "Boya Grubu|Emprime", 10), O("Grup", "Boya Grubu|Dijital", 15), O("Urun", "BOY-EMP-001", 8, 5), O("Urun", "BOY-DIJ-002", 18, 12) } });
                 _saticilar.Add(new FySatici { Ad = "Alv Kimya", Sirket = "Alv Kimya", CariKodu = "120.005", Bolge = "Yurtiçi", Not = "Grup şirketi; binder ve yardımcı kimyasal ağırlıklı.", Oranlar = { O("Genel", "", 8), O("Grup", "Binder Grubu|Tekstil Binderleri", 6) } });
                 _saticilar.Add(new FySatici { Ad = "Uras Kimya GmbH", Sirket = "Uras Kimya GmbH", CariKodu = "120.009", Bolge = "Yurtdışı", Not = "Yurtdışı şube; transfer fiyatı (grup içi).", Oranlar = { O("Genel", "", 6), O("Grup", "Boya Grubu|Dijital", 9) } });
                 FyMusteri M(string satici, string kod, int gun, params FyOran[] o) => new FyMusteri { Satici = satici, CariKodu = kod, Oranlar = o.ToList(), Zaman = z.AddDays(gun), Kullanici = k };
@@ -345,7 +345,7 @@ namespace WebApplication3.Data
         // Sabit ve genel gider kalemleri Bütçe Raporu'ndan (Data/ButceOrnek.cs; Tedarik Zinciri · Hammadde grubu hariç — o doğrudan maliyettir) okunur;
         // aylık ÜRETİM RAKAMI (kg) burada girilir (portalda üretim miktarı kaynağı yok). Gider ÷ üretim ÷ kur = ürün başına eklenmesi gereken $ / kg.
         public static readonly Dictionary<string, decimal?[]> Uretimler = new Dictionary<string, decimal?[]>(StringComparer.OrdinalIgnoreCase);   // "şirket|yıl" → 12 ay (kg)
-        public static string ButceSirketi(string uretici) => string.Equals(uretici, "Selvi Kimya", StringComparison.OrdinalIgnoreCase) ? "Selvi" : uretici;
+        public static string ButceSirketi(string uretici) => string.Equals(uretici, "Selvi Kimya", StringComparison.OrdinalIgnoreCase) ? "Selvi Kimya" : uretici;
         public static object GenelGiderPaketi(string uretici, int yil)
         {
             uretici = Ureticiler.FirstOrDefault(x => string.Equals(x, uretici, StringComparison.OrdinalIgnoreCase)) ?? Uretici;

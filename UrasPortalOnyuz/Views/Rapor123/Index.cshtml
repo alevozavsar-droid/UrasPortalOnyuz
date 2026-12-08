@@ -4,7 +4,7 @@
     string varsayilan = (string)ViewBag.VarsayilanSirket ?? "";
     string bas = (string)ViewBag.Bas, bit = (string)ViewBag.Bit, sekme = (string)ViewBag.Sekme ?? "tumu";
     // sekme sırası: Tümü (varsayılan açılış: o gün yapılan tüm işlemler; dönem seçilince dönem) önde, hareket sekmeleri (Banka · Kasa · Çek · Kart · Temlik / Mahsup / Yansıtma), Durum Özeti en sonda
-    var sekmeler = new[] { ("tumu", "Tümü · Tüm İşlemler", "fa-list"), ("finekra", "Finekra · Banka Hareketleri", "fa-building-columns"), ("kasa", "Kasa", "fa-cash-register"), ("cek", "Çek · Senet", "fa-money-check-alt"), ("kart", "Kredi · Banka Kartı", "fa-credit-card"), ("grupici", "Temlik · Mahsup · Yansıtma", "fa-right-left"), ("eslesme", "Nakit Akış Eşleşme", "fa-link"), ("duzenli", "Düzenli Ödemeler", "fa-calendar-check"), ("gunsonu", "Gün Sonu Mutabakatı", "fa-clipboard-check"), ("bakiye", "Bakiyeler", "fa-scale-balanced"), ("gunluk", "Günlük", "fa-clock-rotate-left"), ("ozet", "Durum Özeti", "fa-gauge-high") };
+    var sekmeler = new[] { ("tumu", "Tümü · Tüm İşlemler", "fa-list"), ("finekra", "Finekra · Banka Hareketleri", "fa-building-columns"), ("kasa", "Kasa", "fa-cash-register"), ("cek", "Çek · Senet", "fa-money-check-alt"), ("kart", "Kredi · Banka Kartı", "fa-credit-card"), ("grupici", "Temlik · Mahsup · Yansıtma", "fa-right-left"), ("eslesme", "Nakit Akış Eşleşme", "fa-link"), ("duzenli", "Düzenli Ödemeler", "fa-calendar-check"), ("gunsonu", "Gün Sonu Mutabakatı", "fa-clipboard-check"), ("uyum", "Muhasebe Uyumu", "fa-scale-unbalanced-flip"), ("bakiye", "Bakiyeler", "fa-scale-balanced"), ("gunluk", "Günlük", "fa-clock-rotate-left"), ("ozet", "Durum Özeti", "fa-gauge-high") };
 }
 @*
     KONSOLİDE FİNANSAL TAKİP PANELİ (Rapor123) — Nakit Akış Planlama tasarım dili (na-* ortak stil, kn/tp düzeni). Veri /Rapor123/Veri; betik wwwroot/js/takip-paneli.js.
@@ -63,7 +63,7 @@
     #tp .tp-tablo tr.giris td.para.g { color: #15803d; } #tp .tp-tablo tr.cikis td.para.c { color: #b91c1c; }
     #tp .tp-tablo tr.onayli td { background: #f0fdf4; } #tp .tp-tablo tr.eksik td { background: #fef2f2; } #tp .tp-tablo tr.bekliyor td { background: #fffbeb; }
     #tp .tp-tablo tr.toplam td { font-weight: 800; background: #f8fafc; border-top: 2px solid #1d4ed8; }
-    #tp #tpBakiyeBanka, #tp #tpBildirimler, #tp #tpGunluk { table-layout: auto; } #tp #tpBakiyeKasa { table-layout: fixed; } #tp #tpBakiyeKasa td small { white-space: nowrap; }
+    #tp #tpBakiyeBanka, #tp #tpBildirimler, #tp #tpTaleplerU, #tp #tpGunluk { table-layout: auto; } #tp #tpBakiyeKasa { table-layout: fixed; } #tp #tpBakiyeKasa td small { white-space: nowrap; }
     /* bakiyeler: özet kartları, alt toplam / grup satırları, X · R renkleri */
     .tp-bozet { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; } .tp-bozet > div { background: #fff; border: 1px solid #e2e8f0; border-left: 3px solid var(--k, #94a3b8); border-radius: 8px; padding: 6px 9px; min-width: 0; }
     .tp-bozet .l { font-size: .56rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .tp-bozet .v { font-size: .86rem; font-weight: 800; color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .tp-bozet .s { font-size: .58rem; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -101,7 +101,31 @@
     .tp-gs-baslik { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 5px 8px; background: #f8fafc; border-bottom: 1px solid #e2e8f0; font-size: .7rem; } .tp-gs-baslik small { color: #64748b; font-size: .6rem; font-weight: 500; } .tp-gs-baslik .adim { white-space: nowrap; } .tp-gs-baslik .btn-xs, .tp-gs-blok .na-uyari .btn-xs { font-size: .62rem; padding: 2px 8px; line-height: 1.3; }
     #tp .tp-gs { table-layout: fixed; margin: 0; } #tp .tp-gs td.kalan { background: #f0f9ff; } #tp .tp-gs tr.bilgi td { color: #64748b; } #tp .na-panel .tp-gs thead th { position: static !important; }
     .tp-sayim input { font-size: .7rem; padding: 2px 6px; height: 26px; } .tp-sayim td { vertical-align: middle; }
-    @@media (max-width: 1200px) { .tp-adimlar { grid-template-columns: 1fr; } }
+    /* İşlem Tipi (R / X) çipi: her sekmede ayrı sütun */
+.tp-rx { display: inline-block; min-width: 24px; padding: 1px 6px; border-radius: 5px; font-size: .72rem; font-weight: 800; line-height: 1.35; text-align: center; border: 1px solid transparent; } .tp-rx.r { background: #dbeafe; color: #1e40af; border-color: #93c5fd; } .tp-rx.x { background: #fef3c7; color: #92400e; border-color: #fcd34d; } .tp-rx.d { background: #f1f5f9; color: #475569; border-color: #cbd5e1; }
+/* Düzeltme talebi · rakam dökümü · günlük kontrol takibi */
+#tp .tp-gs-dokum, .tp-modal .tp-gs-dokum { color: inherit; text-decoration: none; border-bottom: 1px dotted #94a3b8; cursor: pointer; } #tp .tp-gs-dokum:hover { border-bottom-color: #1d4ed8; color: #1d4ed8; }
+/* Günlük Kontrol Takibi (8 Ara 2026 yeni düzen): gün başına üç sabit alt sütun (Onay · Sayım · Talep), işaretler alt alta; seçili gün sütun olarak boyanır */
+#tp .tp-kt { table-layout: fixed; margin: 0; } #tp .tp-kt td, #tp .tp-kt th { text-align: center !important; white-space: nowrap; padding: 4px 2px; } #tp .tp-kt td.sol { text-align: left !important; padding-left: 8px; } #tp .na-panel .tp-kt thead th { position: static !important; box-shadow: none; border-bottom: 1px solid #e2e8f0; }
+#tp .tp-kt .ilk { border-left: 1px solid #cbd5e1; } #tp .tp-kt th.alt { font-size: .52rem; font-weight: 700; color: #64748b; padding: 2px; } #tp .tp-kt thead tr:first-child th { font-size: .6rem; color: #0f172a; } #tp .tp-kt thead th[rowspan] { white-space: normal; line-height: 1.15; }
+#tp .tp-kt .tp-kt-gun { cursor: pointer; } #tp .tp-kt tbody tr:hover td { background: #f8fafc; } #tp .tp-kt .secili, #tp .tp-kt tbody tr:hover td.secili { background: #eff6ff; } #tp .na-panel .tp-kt thead tr:first-child th.secili { box-shadow: inset 0 2px 0 #1d4ed8; color: #1d4ed8; }
+#tp .tp-kt i { font-size: .72rem; } #tp .tp-kt .kt-ok { color: #16a34a; } #tp .tp-kt .kt-yok { color: #dc2626; } #tp .tp-kt .kt-bek { color: #d97706; } #tp .tp-kt .kt-bos { color: #cbd5e1; }
+#tp .tp-kt tfoot td { background: #f8fafc; border-top: 2px solid #cbd5e1; font-size: .64rem; } #tp .tp-kt tfoot td.secili { background: #e0ecff; } #tp .tp-kt-blok .tp-gs-baslik .adim b { font-weight: 800; }
+#tp .tp-uy td.uy-yok { color: #94a3b8; }
+.uy-tl { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; } .uy-tl a { text-decoration: none; }
+.tp-dokum td, .tp-dokum th { text-align: center !important; vertical-align: middle; } .tp-dokum td.sol { text-align: left !important; } .tp-dokum td.para { text-align: right !important; white-space: nowrap; } .tp-dokum td small { display: block; color: #64748b; font-size: .62rem; } .tp-dokum tfoot td { background: #f8fafc; border-top: 2px solid #cbd5e1; } .tp-dokum a.tp-tl-ac { text-decoration: none; }
+.tl-ozet { display: grid; grid-template-columns: 2.2fr 1.2fr 1.2fr 1.3fr 1.1fr; gap: 6px; } .tl-ozet > div { border: 1px solid #e2e8f0; border-radius: 6px; padding: 5px 8px; font-size: .7rem; } .tl-ozet > div > span:first-child { display: block; font-size: .58rem; font-weight: 800; text-transform: uppercase; color: #64748b; } .tl-ozet b { font-weight: 600; } .tl-ozet small { display: block; color: #64748b; font-weight: 500; font-size: .62rem; }
+/* Muhasebe Uyumu sekmesi */
+#tp .tp-uy td, #tp .tp-uy th { text-align: center !important; vertical-align: middle; } #tp .tp-uy td.sol { text-align: left !important; } #tp .tp-uy td small { display: block; color: #64748b; font-size: .6rem; font-weight: 500; }
+#tp .tp-uy tr.uy-satir.farkli > td:first-child { box-shadow: inset 3px 0 0 #dc2626; } #tp .tp-uy tr.uy-satir.bekler > td:first-child { box-shadow: inset 3px 0 0 #d97706; }
+#tp .tp-uy .uy-say { white-space: nowrap; } #tp .tp-uy .uy-say input { height: 24px; border: 1px solid #cbd5e1; border-radius: 5px; font-size: .7rem; padding: 0 5px; text-align: right; background: #fffef5; } #tp .tp-uy .uy-say input[data-s="adet"] { width: 30%; margin-right: 3%; } #tp .tp-uy .uy-say input[data-s="tutar"] { width: 64%; } #tp .tp-uy .uy-say input[data-s="tutar"]:first-child { width: 97%; } #tp .tp-uy .uy-say input:disabled { background: #f1f5f9; }
+#tp .tp-uy tfoot td { background: #f8fafc; border-top: 2px solid #cbd5e1; }
+#tp .tp-uy tr.uy-detay > td { background: #f8fafc; padding: 8px 12px !important; text-align: left !important; }
+.uy-bas { font-size: .62rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: #475569; margin: 4px 0; } .uy-bos { font-size: .68rem; color: #64748b; margin-bottom: 6px; }
+#tp .tp-uy-ic { margin-bottom: 6px; background: #fff; border: 1px solid #e2e8f0; } #tp .tp-uy-ic td, #tp .tp-uy-ic th { text-align: center !important; } #tp .tp-uy-ic td.sol { text-align: left !important; } #tp .na-panel .tp-uy-ic thead th { position: static !important; }
+#tp .tp-uy-ic { table-layout: auto !important; } #tp .tp-uy-ic td:last-child { white-space: nowrap; width: 1%; overflow: visible; }
+.uy-form { display: flex; gap: 6px; align-items: center; } .uy-form .form-select, .uy-form .form-control { font-size: .7rem; height: 26px; padding: 1px 6px; width: 130px; flex: none; } .uy-form .genis { flex: 1 1 auto; width: auto; }
+@@media (max-width: 1200px) { .tp-adimlar { grid-template-columns: 1fr; } }
 </style>
 }
 
@@ -205,12 +229,25 @@
             <div class="na-kart-b"><span><i class="fas fa-clipboard-check me-1"></i>Gün Sonu Mutabakatı · Gün İçi Onay → Kalan Bakiyeler → Fiziksel Sayım</span><span class="d-flex gap-2 align-items-center"><span class="not">Gün</span><input type="date" class="form-control form-control-sm" id="tpGun" style="font-size:.68rem;height:24px;padding:1px 6px;width:132px" title="Mutabakat günü" /></span></div>
             <div class="na-kart-g">
                 <div class="tp-adimlar" id="tpAdimlar"></div>
+                <div class="tp-kontrol-kap"></div>
                 <div id="tpGunSonu"></div>
             </div>
         </div>
-        <div class="na-kart"><div class="na-kart-b"><span><i class="fas fa-triangle-exclamation me-1"></i>Eksik / Fazla Bildirimleri · Fiziksel Sayım</span></div><div class="na-kart-g p-0"><div class="table-responsive"><table class="na-tablo tp-tablo" id="tpBildirimler" data-dinamik="kapali"><thead><tr><th>Bildirim</th><th>Şirket · Gün</th><th>Tür</th><th>Eksik / Fazla</th><th class="s">Adet · Tutar (₺)</th><th>Belgeler · Not</th><th>Durum</th><th></th></tr></thead><tbody></tbody></table></div></div></div>
+        <div class="na-kart"><div class="na-kart-b"><span><i class="fas fa-list-check me-1"></i>Düzeltme Talepleri · Takip</span></div><div class="na-kart-g p-0"><div class="table-responsive"><table class="na-tablo tp-tablo" id="tpBildirimler" data-dinamik="kapali"><thead><tr><th>Bildirim</th><th>Şirket · Gün</th><th>Tür</th><th>İşlem Tipi</th><th>Eksik / Fazla</th><th class="s">Adet · Tutar (₺)</th><th>Belgeler · Not</th><th>Durum</th><th></th></tr></thead><tbody></tbody></table></div></div></div>
     </div>
     @* ===== bakiyeler (ayrıntılı): özet kartları; kasa bakiyeleri şirket bazında nakit kasa · çek X / R · senet X / R · alt toplamlar (X kasa = nakit + çek X + senet X, R kasa = çek R + senet R); banka SAP ↔ Finekra şirket bazında kullanılabilir banka bakiyesi alt toplamı ===== *@
+    @* ===== muhasebe uyumu (7 Ara 2026): Muhasebe (Mizan) ↔ Çek Akıbeti ↔ Fiziksel Sayım (anlık); eksik / yanlış kayıt gün sonunda burada düzeltilir ===== *@
+    <div class="na-panel @(sekme == "uyum" ? "aktif" : "")" data-p="uyum">
+        <div class="na-kart">
+            <div class="na-kart-b"><span><i class="fas fa-scale-unbalanced-flip me-1"></i>Muhasebe Uyumu · Muhasebe ↔ Çek Akıbeti ↔ Fiziksel Sayım</span><span class="d-flex gap-2 align-items-center"><a class="tp-link" href="/CekAkibeti" target="_blank" style="font-size:.68rem">Çek Akıbeti</a><span class="not">Gün</span><input type="date" class="form-control form-control-sm" id="tpGunU" style="font-size:.68rem;height:24px;padding:1px 6px;width:132px" title="Mutabakat günü" /></span></div>
+            <div class="na-kart-g">
+                <div class="tp-adimlar" id="tpUyumAdim"></div>
+                <div class="tp-kontrol-kap"></div>
+                <div id="tpUyum"></div>
+            </div>
+        </div>
+        <div class="na-kart"><div class="na-kart-b"><span><i class="fas fa-list-check me-1"></i>Düzeltme Talepleri · Takip</span></div><div class="na-kart-g p-0"><div class="table-responsive"><table class="na-tablo tp-tablo" id="tpTaleplerU" data-dinamik="kapali"><thead></thead><tbody></tbody></table></div></div></div>
+    </div>
     <div class="na-panel @(sekme == "bakiye" ? "aktif" : "")" data-p="bakiye">
         <div class="na-kart"><div class="na-kart-b"><span><i class="fas fa-scale-balanced me-1"></i>Bakiye Özeti · Kullanılabilir Banka · Nakit Kasa · Çek / Senet (X · R)</span></div><div class="na-kart-g"><div class="tp-bozet" id="tpBakiyeOzet"></div></div></div>
         <div class="na-kart">
@@ -219,12 +256,12 @@
         </div>
         <div class="na-kart">
             <div class="na-kart-b"><span><i class="fas fa-landmark me-1"></i>Banka Bakiyeleri · SAP ↔ Finekra · Şirket Bazında Kullanılabilir Banka Bakiyesi</span></div>
-            <div class="na-kart-g p-0"><div class="table-responsive"><table class="na-tablo tp-tablo" id="tpBakiyeBanka" data-dinamik="kapali"><thead><tr><th>Şirket</th><th>Hesap</th><th>Banka Hesabı</th><th>PB</th><th class="s">SAP (₺)</th><th class="s">Finekra (₺)</th><th class="s">Fark (₺)</th><th>Güncelleme</th></tr></thead><tbody></tbody><tfoot></tfoot></table></div></div>
+            <div class="na-kart-g p-0"><div class="table-responsive"><table class="na-tablo tp-tablo" id="tpBakiyeBanka" data-dinamik="kapali"><thead><tr><th>Şirket</th><th>İşlem Tipi</th><th>Hesap</th><th>Banka Hesabı</th><th>PB</th><th class="s">SAP (₺)</th><th class="s">Finekra (₺)</th><th class="s">Fark (₺)</th><th>Güncelleme</th></tr></thead><tbody></tbody><tfoot></tfoot></table></div></div>
         </div>
     </div>
     @* ===== günlük ===== *@
     <div class="na-panel @(sekme == "gunluk" ? "aktif" : "")" data-p="gunluk">
-        <div class="na-kart"><div class="na-kart-b"><span><i class="fas fa-clock-rotate-left me-1"></i>Finekra İşlem Günlüğü</span></div><div class="na-kart-g p-0"><div class="table-responsive"><table class="na-tablo tp-tablo" id="tpGunluk" data-dinamik="kapali"><thead><tr><th>Zaman</th><th>Kullanıcı</th><th>Şirket</th><th>Hareket</th><th>İşlem</th><th>Açıklama</th></tr></thead><tbody></tbody></table></div></div></div>
+        <div class="na-kart"><div class="na-kart-b"><span><i class="fas fa-clock-rotate-left me-1"></i>Finekra İşlem Günlüğü</span></div><div class="na-kart-g p-0"><div class="table-responsive"><table class="na-tablo tp-tablo" id="tpGunluk" data-dinamik="kapali"><thead><tr><th>Zaman</th><th>Kullanıcı</th><th>Şirket</th><th>İşlem Tipi</th><th>Hareket</th><th>İşlem</th><th>Açıklama</th></tr></thead><tbody></tbody></table></div></div></div>
     </div>
 
     @* ===== çekmece: hareket detayı ===== *@
@@ -380,25 +417,45 @@
         <div class="modal-body">
             <div class="na-ustbilgi mb-2" id="tgBilgi"></div>
             <div class="na-uyari mavi" id="tgUyari"></div>
-            <div class="na-kart mt-2 mb-2"><div class="na-kart-b"><span><i class="fas fa-scale-balanced me-1"></i>Kesinleşecek Kalan Bakiyeler</span><span class="not">açılış − gün içi giriş + gün içi çıkış · çek / senet X · R</span></div><div class="na-kart-g p-0"><table class="na-tablo tp-fis" id="tgBakiye" data-dinamik="kapali"><thead><tr><th>Tür · Hesap</th><th class="s">Açılış</th><th class="s">Gün İçi Giriş</th><th class="s">Gün İçi Çıkış</th><th class="s">Kalan (Gün Sonu)</th></tr></thead><tbody></tbody></table></div></div>
+            <div class="na-kart mt-2 mb-2"><div class="na-kart-b"><span><i class="fas fa-scale-balanced me-1"></i>Kesinleşecek Kalan Bakiyeler</span><span class="not">açılış − gün içi giriş + gün içi çıkış · çek / senet X · R</span></div><div class="na-kart-g p-0"><table class="na-tablo tp-fis" id="tgBakiye" data-dinamik="kapali"><thead><tr><th>Tür · Hesap</th><th>İşlem Tipi</th><th class="s">Açılış</th><th class="s">Gün İçi Giriş</th><th class="s">Gün İçi Çıkış</th><th class="s">Kalan (Gün Sonu)</th></tr></thead><tbody></tbody></table></div></div>
             <div class="row g-2" style="font-size:.72rem"><div class="col-md-5"><label class="form-label mb-0">Onaylayan</label><input id="tgOnaylayan" class="form-control form-control-sm" style="font-size:.72rem" readonly /></div><div class="col-md-7"><label class="form-label mb-0">Not</label><input id="tgNot" class="form-control form-control-sm" style="font-size:.72rem" placeholder="isteğe bağlı" /></div></div>
         </div>
         <div class="modal-footer py-2"><button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Vazgeç</button><button type="button" class="btn btn-success btn-sm" id="tgOnayla"><i class="fas fa-check-double me-1"></i>Gün İçi İşlemleri Onayla</button></div>
     </div></div></div>
 
     @* ===== gün sonu 3) fiziksel sayım — Berk Berberoğlu (Kasa Sorumlusu): eşleşirse bakiyeleri onaylar, değilse eksik / fazla bildirir ===== *@
-    <div class="modal fade tp-modal" id="tpSayimModal" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-xl modal-dialog-scrollable"><div class="modal-content">
+    @* ===== rakam dökümü (7 Ara 2026): gün sonu tablosundaki rakamı oluşturan kalemler; kalem seç → not + ilgili kişi ===== *@
+<div class="modal fade tp-modal" id="tpDokumModal" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-xl modal-dialog-scrollable"><div class="modal-content">
+    <div class="modal-header py-2"><h6 class="modal-title mb-0" style="font-size:.84rem"><i class="fas fa-list-ul me-2 text-primary"></i>Rakam Dökümü <span class="tp-pill ms-2" id="dkNo"></span></h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body">
+        <div class="table-responsive"><table class="na-tablo tp-fis tp-dokum" data-dinamik="kapali"><thead><tr><th style="width:30px"></th><th>Tarih</th><th>Belge · Referans</th><th>İşlem Tipi</th><th>Yön</th><th>İşlem</th><th>Karşı Taraf · Açıklama</th><th class="s">Tutar</th><th>Durum</th><th>Talep</th></tr></thead><tbody id="dkGovde"></tbody><tfoot id="dkAlt"></tfoot></table></div>
+        <div class="uy-bas mt-2">Seçili Kaleme Not Düş · İlgili Kişiye Ata</div>
+        <div class="uy-form"><select class="form-select form-select-sm" id="dkAtanan" style="width:260px" title="İlgili kişi / birim"></select><input type="text" class="form-control form-control-sm genis" id="dkNot" placeholder="Not: Kalemde Ne Sorun Var, Ne Düzeltilecek" /><button type="button" class="btn btn-danger btn-sm" id="dkGonder" style="white-space:nowrap" disabled><i class="fas fa-paper-plane me-1"></i>Not Düş · Ata</button></div>
+    </div>
+    <div class="modal-footer py-2"><span class="me-auto" style="font-size:.7rem"><span class="text-muted" id="dkSecili"></span> <span id="dkSonuc" class="ms-2"></span></span><button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Kapat</button></div>
+</div></div></div>
+@* ===== düzeltme talebi: not geçmişi · süre · not ekle · yeniden ata · düzeltildi ===== *@
+<div class="modal fade tp-modal" id="tpTalepModal" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content">
+    <div class="modal-header py-2"><h6 class="modal-title mb-0" style="font-size:.84rem"><i class="fas fa-clock-rotate-left me-2 text-primary"></i>Düzeltme Talebi · Not Geçmişi <span class="tp-pill ms-2" id="tlNo"></span></h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body">
+        <div class="tl-ozet" id="tlOzet"></div>
+        <table class="na-tablo tp-fis tp-dokum mt-2" data-dinamik="kapali"><thead><tr><th>Zaman</th><th>Kişi</th><th>İşlem</th><th>Not</th><th>Gönderimden</th></tr></thead><tbody id="tlGecmis"></tbody></table>
+        <div class="uy-form mt-2"><select class="form-select form-select-sm" id="tlAtanan" style="width:240px" title="İlgili kişi / birim"></select><input type="text" class="form-control form-control-sm genis" id="tlNot" placeholder="Not · Düzeltme Açıklaması" /></div>
+    </div>
+    <div class="modal-footer py-2"><span class="me-auto" style="font-size:.7rem" id="tlSonuc"></span><button type="button" class="btn btn-light border btn-sm" id="tlNotEkle"><i class="fas fa-comment me-1"></i>Not Ekle</button><button type="button" class="btn btn-light border btn-sm" id="tlAta"><i class="fas fa-user-pen me-1"></i>Yeniden Ata</button><button type="button" class="btn btn-success btn-sm" id="tlDuzeltildi"><i class="fas fa-check me-1"></i>Düzeltildi İşaretle</button><button type="button" class="btn btn-danger btn-sm" id="tlYenidenAc"><i class="fas fa-rotate-left me-1"></i>Yeniden Aç</button></div>
+</div></div></div>
+<div class="modal fade tp-modal" id="tpSayimModal" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-xl modal-dialog-scrollable"><div class="modal-content">
         <div class="modal-header py-2"><h6 class="modal-title mb-0" style="font-size:.84rem"><i class="fas fa-list-check me-2 text-primary"></i>Fiziksel Sayım · Kalan Bakiye Onayı <span class="tp-pill ms-2" id="tsNo"></span></h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
         <div class="modal-body">
-            <div class="na-uyari mavi mb-2"><i class="fas fa-info-circle me-1"></i>Gün sonunda fiziksel çek / senetler sayılır; sayılan adet ve tutar sistemdeki kalan bakiyeyle birebir eşleşiyorsa bakiyeler onaylanır, eksik ya da fazla belge varsa bildirim kaydedilir (finans çözer, sonra yeniden sayılır). Kasa (nakit) sayımı isteğe bağlıdır. Liste simgesi o türün portföy belgelerini gösterir.</div>
-            <div class="table-responsive"><table class="na-tablo tp-fis tp-sayim" id="tsTablo" data-dinamik="kapali"><thead><tr><th>Tür</th><th class="s">Sistem Adet</th><th class="s">Sistem Tutar (₺)</th><th style="width:110px">Sayılan Adet</th><th style="width:160px">Sayılan Tutar (₺)</th><th class="s">Fark</th><th style="width:40px"></th></tr></thead><tbody id="tsGovde"></tbody></table></div>
-            <div class="row g-2 mt-2" style="font-size:.72rem"><div class="col-md-4"><label class="form-label mb-0">Sayımı Yapan</label><input id="tsYapan" class="form-control form-control-sm" style="font-size:.72rem" readonly /></div><div class="col-md-4"><label class="form-label mb-0">Eksik / Fazla Belge No'ları</label><input id="tsBelge" class="form-control form-control-sm" style="font-size:.72rem" placeholder="ÇK-2610-…, SN-2610-…" /></div><div class="col-md-4"><label class="form-label mb-0">Not</label><input id="tsNot" class="form-control form-control-sm" style="font-size:.72rem" placeholder="isteğe bağlı" /></div></div>
+            <div class="na-uyari mavi mb-2"><i class="fas fa-info-circle me-1"></i>Gün sonunda fiziksel çek / senetler sayılır; sayılan adet ve tutar sistemdeki kalan bakiyeyle birebir eşleşiyorsa bakiyeler onaylanır, fark varsa (ör. sistemde 5 çek, sayımda 4) sayılanı olduğu gibi girin; fark seçtiğiniz kişiye / birime düzeltme talebi olarak gider, düzeltilince yeniden sayılır. Bütün türlerin sayılması beklenmez. Kasa (nakit) sayımı isteğe bağlıdır. Liste simgesi o türün portföy belgelerini gösterir.</div>
+            <div class="table-responsive"><table class="na-tablo tp-fis tp-sayim" id="tsTablo" data-dinamik="kapali"><thead><tr><th>Tür</th><th>İşlem Tipi</th><th class="s">Sistem Adet</th><th class="s">Sistem Tutar (₺)</th><th style="width:110px">Sayılan Adet</th><th style="width:160px">Sayılan Tutar (₺)</th><th class="s">Fark</th><th style="width:40px"></th></tr></thead><tbody id="tsGovde"></tbody></table></div>
+            <div class="row g-2 mt-2" style="font-size:.72rem"><div class="col-md-3"><label class="form-label mb-0">Sayımı Yapan</label><input id="tsYapan" class="form-control form-control-sm" style="font-size:.72rem" readonly /></div><div class="col-md-3"><label class="form-label mb-0">Fark Kime Gönderilsin</label><select id="tsAtanan" class="form-select form-select-sm" style="font-size:.72rem"></select></div><div class="col-md-3"><label class="form-label mb-0">Eksik / Fazla Belge No'ları</label><input id="tsBelge" class="form-control form-control-sm" style="font-size:.72rem" placeholder="ÇK-2610-…, SN-2610-…" /></div><div class="col-md-3"><label class="form-label mb-0">Not</label><input id="tsNot" class="form-control form-control-sm" style="font-size:.72rem" placeholder="isteğe bağlı" /></div></div>
         </div>
-        <div class="modal-footer py-2"><span class="me-auto text-muted" style="font-size:.68rem" id="tsOzet"></span><button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Vazgeç</button><button type="button" class="btn btn-danger btn-sm" id="tsBildir" disabled><i class="fas fa-triangle-exclamation me-1"></i>Eksik / Fazla Bildir</button><button type="button" class="btn btn-success btn-sm" id="tsOnayla" disabled><i class="fas fa-check me-1"></i>Eşleşti → Bakiyeleri Onayla</button></div>
+        <div class="modal-footer py-2"><span class="me-auto text-muted" style="font-size:.68rem" id="tsOzet"></span><button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Vazgeç</button><button type="button" class="btn btn-danger btn-sm" id="tsBildir" disabled><i class="fas fa-paper-plane me-1"></i>Fark Var → Düzeltme Gönder</button><button type="button" class="btn btn-success btn-sm" id="tsOnayla" disabled><i class="fas fa-check me-1"></i>Eşleşti → Bakiyeleri Onayla</button></div>
     </div></div></div>
 </div>
 
 @section Scripts {
 <script src="/js/tablo-hizala.js?v=10"></script>
-<script src="/js/takip-paneli.js?v=32"></script>
+<script src="/js/takip-paneli.js?v=41"></script>
 }

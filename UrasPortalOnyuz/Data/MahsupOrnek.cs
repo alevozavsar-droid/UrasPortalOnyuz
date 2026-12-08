@@ -166,17 +166,17 @@ namespace WebApplication3.Data
                 K("Alv Kimya", "G-120-URAS", "Uras Kimya", "Grup Şirketi", "Borç", "Grup İçi Fatura", "ALV2026200000431", 18, 30, 50000, referans: "ALV yansıtma"),
                 K("Alv Kimya", "G-120-URAS", "Uras Kimya", "Grup Şirketi", "Borç", "Grup İçi Fatura", "ALV2026200000452", 9, 30, 128000, referans: "ALV hizmet"),
                 // M04: Selvi · müşteri avans-fatura (80.000)
-                K("Selvi", "M-120-0102", "Ege Boya ve Vernik San. A.Ş.", "Müşteri", "Alacak", "Alınan Avans", "AA-2026-0045", 28, 0, 80000, referans: "SAS-2026-S-044"),
-                K("Selvi", "M-120-0102", "Ege Boya ve Vernik San. A.Ş.", "Müşteri", "Borç", "Satış Faturası", "SLV2026100004512", 25, 60, 1728000, referans: "SAS-2026-S-044"),
-                K("Selvi", "M-120-0102", "Ege Boya ve Vernik San. A.Ş.", "Müşteri", "Borç", "Satış Faturası", "SLV2026100004530", 12, 60, 96000, referans: "SAS-2026-S-051"),
+                K("Selvi Kimya", "M-120-0102", "Ege Boya ve Vernik San. A.Ş.", "Müşteri", "Alacak", "Alınan Avans", "AA-2026-0045", 28, 0, 80000, referans: "SAS-2026-S-044"),
+                K("Selvi Kimya", "M-120-0102", "Ege Boya ve Vernik San. A.Ş.", "Müşteri", "Borç", "Satış Faturası", "SLV2026100004512", 25, 60, 1728000, referans: "SAS-2026-S-044"),
+                K("Selvi Kimya", "M-120-0102", "Ege Boya ve Vernik San. A.Ş.", "Müşteri", "Borç", "Satış Faturası", "SLV2026100004530", 12, 60, 96000, referans: "SAS-2026-S-051"),
                 // M05 dövizli: Avrupa Paper · Karadeniz Ambalaj EUR fatura ve iade (farklı kayıt kurları → kur farkı)
                 K("Avrupa Paper", "M-120-0210", "Karadeniz Ambalaj Ltd. Şti.", "Müşteri", "Borç", "Satış Faturası", "AVP2026100002230", 22, 75, 209520, 0, "EUR", 46.90m, "SAS-2026-A-017"),
                 K("Avrupa Paper", "M-120-0210", "Karadeniz Ambalaj Ltd. Şti.", "Müşteri", "Alacak", "Satış İade Faturası", "AVI2026100000071", 9, 0, 12000, 0, "EUR", 47.60m, "SAS-2026-A-017"),
                 K("Avrupa Paper", "M-120-0210", "Karadeniz Ambalaj Ltd. Şti.", "Müşteri", "Alacak", "Tahsilat", "TH-2026-0906", 4, 0, 30000, 0, "EUR", 47.85m, "Swift"),
                 // M03 ikinci tedarikçi: Selvi · Korozo
-                K("Selvi", "T-320-0044", "Korozo Ambalaj San. ve Tic. A.Ş.", "Tedarikçi", "Alacak", "Alış Faturası", "AF-2026-0611", 30, 60, 385000, referans: "SAS-2026-S-030"),
-                K("Selvi", "T-320-0044", "Korozo Ambalaj San. ve Tic. A.Ş.", "Tedarikçi", "Borç", "Verilen Avans", "AV-2026-0090", 50, 0, 150000, referans: "SAS-2026-S-030"),
-                K("Selvi", "T-320-0044", "Korozo Ambalaj San. ve Tic. A.Ş.", "Tedarikçi", "Borç", "Ödeme", "OD-2026-0712", 6, 0, 100000, referans: "EFT"),
+                K("Selvi Kimya", "T-320-0044", "Korozo Ambalaj San. ve Tic. A.Ş.", "Tedarikçi", "Alacak", "Alış Faturası", "AF-2026-0611", 30, 60, 385000, referans: "SAS-2026-S-030"),
+                K("Selvi Kimya", "T-320-0044", "Korozo Ambalaj San. ve Tic. A.Ş.", "Tedarikçi", "Borç", "Verilen Avans", "AV-2026-0090", 50, 0, 150000, referans: "SAS-2026-S-030"),
+                K("Selvi Kimya", "T-320-0044", "Korozo Ambalaj San. ve Tic. A.Ş.", "Tedarikçi", "Borç", "Ödeme", "OD-2026-0712", 6, 0, 100000, referans: "EFT"),
                 // Daf Kimya ↔ Uras Holding grup (M06 ikinci örnek)
                 K("Daf Kimya", "G-120-UHOLD", "Uras Holding", "Grup Şirketi", "Borç", "Grup İçi Fatura", "DAF2026200000090", 16, 30, 89000, referans: "Hizmet"),
                 K("Daf Kimya", "G-320-UHOLD", "Uras Holding", "Grup Şirketi", "Alacak", "Grup İçi Fatura", "UHO2026200000311", 14, 30, 233000, referans: "Yönetim hizmet bedeli"),
@@ -551,7 +551,7 @@ namespace WebApplication3.Data
                 var i3 = Yap(18, "Uras Kimya", "M06", "MN04 Grup İçi Bakiye Kapama", "URAS Kimya ile ALV Kimya arasındaki karşılıklı 50.000 TL bakiyenin tek Grup Mahsup ID ile kapatılması.", new[] { ("URS2026200126000", 50000m), ("ALV2026200000431", 50000m) }, "Alv Kimya");
                 Gonder(i3); OnaylaHepsi(i3); Erp(i3, "karsiHata");
                 // MHS-000128 · M04 Selvi müşteri avans-fatura 80.000 → Muhasebeleşti · Uyumlu (340 Borç / 120 Alacak)
-                var i4 = Yap(20, "Selvi", "M04", "MN01 Avans Kapama", "Ege Boya'dan alınan avansın satış faturasıyla kapatılması.", new[] { ("AA-2026-0045", 80000m), ("SLV2026100004512", 80000m) });
+                var i4 = Yap(20, "Selvi Kimya", "M04", "MN01 Avans Kapama", "Ege Boya'dan alınan avansın satış faturasıyla kapatılması.", new[] { ("AA-2026-0045", 80000m), ("SLV2026100004512", 80000m) });
                 Gonder(i4); OnaylaHepsi(i4); Erp(i4, "uyumlu");
                 // MHS-000129 · M02 müşteri-tedarikçi 66.000 (Karadeniz Ambalaj) → Kontrol Gerekli · Açık Kalem Farkı (ERP kalan +1.000)
                 var i5 = Yap(16, "Uras Kimya", "M02", "MN03 Karşılıklı Cari Netleştirme", "Karadeniz Ambalaj müşteri alacağı ile tedarikçi borcunun netleştirilmesi (aynı tüzel kişi).", new[] { ("SF-2026-112", 66000m), ("AF-2026-0790", 66000m) });
@@ -560,7 +560,7 @@ namespace WebApplication3.Data
                 var i6 = Yap(14, "Avrupa Paper", "M05", "MN02 İade / Credit Note Kapama", "Karadeniz Ambalaj EUR faturasının iade faturası ve tahsilatla kapatılması; kur farkı simülasyonda.", new[] { ("AVP2026100002230", 42000m), ("AVI2026100000071", 12000m), ("TH-2026-0906", 30000m) });
                 Gonder(i6); OnaylaHepsi(i6); Erp(i6, "uyumlu");
                 // MHS-000131 · M03 Selvi Korozo: avans + ödeme ↔ fatura → Onay Bekliyor (Direktör: tutar eşiği yok; standart)
-                var i7 = Yap(4, "Selvi", "M03", "MN01 Avans Kapama", "Korozo avansı ve ödemesinin alış faturasıyla mahsubu (N-1).", new[] { ("AF-2026-0611", 250000m), ("AV-2026-0090", 150000m), ("OD-2026-0712", 100000m) }, null, "En Eski Belge Önce");
+                var i7 = Yap(4, "Selvi Kimya", "M03", "MN01 Avans Kapama", "Korozo avansı ve ödemesinin alış faturasıyla mahsubu (N-1).", new[] { ("AF-2026-0611", 250000m), ("AV-2026-0090", 150000m), ("OD-2026-0712", 100000m) }, null, "En Eski Belge Önce");
                 Gonder(i7); Onayla(i7, "Onayla", "Açık kalemler ERP ile doğrulandı.", "Muhasebe", ku, Z(i7, 5));
                 // MHS-000132 · M01 Taslak: Marmara SF-108 48.000 ↔ tahsilat 25.000 (kısmi)
                 var i8 = Yap(1, "Uras Kimya", "M01", "MN05 Dönem Sonu Mutabakat", "SF-108 faturasının açık tahsilatla kısmi kapatılması (taslak).", new[] { ("SF-2026-108", 25000m), ("TH-2026-0412", 25000m) });

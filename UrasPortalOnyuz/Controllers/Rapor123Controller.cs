@@ -106,7 +106,7 @@ namespace WebApplication3.Controllers
                 {
                     fis = fisKaydi == null ? null : new { no = fisKaydi.No, kaynak = fisKaydi.Kaynak, tarih = fisKaydi.Tarih.ToString("yyyy-MM-dd"), sirket = fisKaydi.Sirket },
                     key = anahtar, dbKey = h.DbKey, dbName, sirket = h.Sirket, islemNo = h.IslemNo, tarih = h.KayitTarihi.ToString("yyyy-MM-dd"), hesapTipi = h.HesapTipi, kasaKodu = h.KasaKodu, kasaAdi = h.KasaAdi, karsiKod = h.KarsiHesapKodu, karsiAd = h.KarsiHesapAdi,
-                    borc = h.Borc, alacak = h.Alacak, pb = h.ParaBirimi, aciklama = h.Aciklama, islemTipi = h.IslemTipi, yon = h.IslemYonu,
+                    borc = h.Borc, alacak = h.Alacak, pb = h.ParaBirimi, aciklama = h.Aciklama, islemTipi = k != null ? k.IslemTipi : h.IslemTipi, yon = h.IslemYonu,   // çek / senet satırında belgenin kendi işlem tipi (dolaşım adımı satırları dahil)
                     onay = new { durum = h.OnayDurumu ?? "", kullanici = h.OnaylayanKullaniciAdi, tarih = h.OnayTarihi?.ToString("yyyy-MM-dd"), notBaslik = h.NotBasligi, notIcerik = h.NotIcerigi },
                     cek = h.HesapTipi == "CEK" || h.CekDocEntry != null ? new
                     {
@@ -132,7 +132,7 @@ namespace WebApplication3.Controllers
                 };
             }
             var hareketler = hepsi.Where(h => h.HesapTipi != "BANKA").OrderByDescending(h => h.KayitTarihi).ThenBy(h => h.Sirket).ThenBy(h => h.IslemNo).Select(HareketJson).ToList(); // banka hareketleri Finekra sekmesinde (üretilmiş BANKA satırları yalnız eski görünümde)
-            var bankaBak = sirketler.SelectMany(s => NakitAkisOrnek.Bakiyeler(s.DbName).Where(b => b.BankaKasa == "BANKA").Select((b, i) => new { dbName = s.DbName, sirket = s.Ad, hesapKodu = "102.01." + (i + 1).ToString("000"), hesapAdi = b.Detay, pb = b.PB, sapTL = b.TutarTL, sapDoviz = b.Tutar, finekraTL = b.TutarTL + (i == 1 ? 12_500m : 0), finekraDoviz = b.Tutar + (i == 1 ? 12_500m : 0), fark = (i == 1 ? 12_500m : 0), guncelleme = b.GuncellenmeTarihi?.ToString("yyyy-MM-dd") })).ToList();
+            var bankaBak = sirketler.SelectMany(s => NakitAkisOrnek.Bakiyeler(s.DbName).Where(b => b.BankaKasa == "BANKA").Select((b, i) => new { islemTipi = "R", dbName = s.DbName, sirket = s.Ad, hesapKodu = "102.01." + (i + 1).ToString("000"), hesapAdi = b.Detay, pb = b.PB, sapTL = b.TutarTL, sapDoviz = b.Tutar, finekraTL = b.TutarTL + (i == 1 ? 12_500m : 0), finekraDoviz = b.Tutar + (i == 1 ? 12_500m : 0), fark = (i == 1 ? 12_500m : 0), guncelleme = b.GuncellenmeTarihi?.ToString("yyyy-MM-dd") })).ToList();
             var kasaBak = sirketler.SelectMany(s => NakitAkisOrnek.Bakiyeler(s.DbName).Where(b => b.BankaKasa == "KASA").Select(b => new { dbName = s.DbName, sirket = s.Ad, hesapKodu = "100.01.001", hesapAdi = b.Detay, pb = b.PB, tl = b.TutarTL, doviz = b.Tutar, guncelleme = b.GuncellenmeTarihi?.ToString("yyyy-MM-dd") })).ToList();
             object Ozet(string tip) { var l = hepsi.Where(h => h.HesapTipi == tip).ToList(); return new { girisAdet = l.Count(h => h.IslemYonu == "Giriş"), giris = l.Sum(h => h.Borc), cikisAdet = l.Count(h => h.IslemYonu == "Çıkış"), cikis = l.Sum(h => h.Alacak), onayBekleyen = l.Count(h => string.IsNullOrEmpty(h.OnayDurumu)), eksik = l.Count(h => h.OnayDurumu == "EKSİK"), farkli = l.Count(h => h.PlanKontrol == "Farklı") }; }
             var eslesmeyen = finekraListe.Where(h => h.NakitAkisDocEntry == null && !h.Giris && h.IslemTuru != "Virman").ToList(); var bekleyen = finekraListe.Where(h => h.Durum != "Onaylandı").ToList();
@@ -171,7 +171,7 @@ namespace WebApplication3.Controllers
             var odemeler = sirketler.SelectMany(s => NakitAkisOrnek.Odemeler(s.DbName).Where(m => m.U_Durum != "ÖDENDİ" && m.U_PlanlananTarih != null && m.U_PlanlananTarih.Value.Date <= bugun.AddDays(3)).Select(m =>
             {
                 fnkMap.TryGetValue(s.DbName + "|" + m.DocEntry, out var f);
-                return new { docEntry = m.DocEntry, dbName = s.DbName, sirket = s.Ad, kurum = m.U_Kurum, yontem = m.U_OdemeYontemi, belge = $"{m.U_BagliBelgeTipi} {m.U_FaturaSiparisNo}".Trim(), urun = m.U_UrunHizmet, tutarTL = m.U_TutarTL ?? 0, tutar = m.U_Tutar ?? 0, pb = m.U_ParaBirimi, planlanan = m.U_PlanlananTarih?.ToString("yyyy-MM-dd"), gecikme = (bugun - m.U_PlanlananTarih.Value.Date).Days, durum = m.U_Durum, talimatNo = m.U_TalimatNo ?? "", onay = m.U_OnayDurumu ?? "", cikisTalebi = m.U_CikisTalebi ?? "", cekNolar = m.U_CekNolar ?? "", link = OdemeLink(m), fnk = f == null ? null : new { id = f.Id, no = f.No, durum = f.Durum, sap = !string.IsNullOrEmpty(f.YevmiyeNo) } };
+                return new { docEntry = m.DocEntry, islemTipi = m.U_IslemTipi ?? "", dbName = s.DbName, sirket = s.Ad, kurum = m.U_Kurum, yontem = m.U_OdemeYontemi, belge = $"{m.U_BagliBelgeTipi} {m.U_FaturaSiparisNo}".Trim(), urun = m.U_UrunHizmet, tutarTL = m.U_TutarTL ?? 0, tutar = m.U_Tutar ?? 0, pb = m.U_ParaBirimi, planlanan = m.U_PlanlananTarih?.ToString("yyyy-MM-dd"), gecikme = (bugun - m.U_PlanlananTarih.Value.Date).Days, durum = m.U_Durum, talimatNo = m.U_TalimatNo ?? "", onay = m.U_OnayDurumu ?? "", cikisTalebi = m.U_CikisTalebi ?? "", cekNolar = m.U_CekNolar ?? "", link = OdemeLink(m), fnk = f == null ? null : new { id = f.Id, no = f.No, durum = f.Durum, sap = !string.IsNullOrEmpty(f.YevmiyeNo) } };
             })).OrderBy(x => x.planlanan).ThenBy(x => x.sirket).Take(120).ToList();
             var planliCekler = CekAkibetOrnek.Kayitlar.Where(k => k.IslemTuru == "Planlandı" && (string.IsNullOrEmpty(sirket) || k.DbName == sirket)).OrderBy(k => k.Vade).Take(80).Select(k =>
             {
@@ -188,15 +188,18 @@ namespace WebApplication3.Controllers
                 bakiyeler = new { banka = bankaBak, kasa = kasaBak, detay = kasaDetay },
                 ozet = new { kasa = Ozet("KASA"), banka = Ozet("BANKA"), cek = Ozet("CEK"), finekra = new { toplam = finekraListe.Count, bekleyen = bekleyen.Count, bekleyenTutar = bekleyen.Sum(h => h.Tutar), eslesmeyen = eslesmeyen.Count, eslesmeyenTutar = eslesmeyen.Sum(h => h.Tutar), onayli = finekraListe.Count(h => h.Durum == "Onaylandı"), giris = finekraListe.Where(h => h.Giris).Sum(h => h.Tutar), cikis = finekraListe.Where(h => !h.Giris).Sum(h => h.Tutar), girisAdet = finekraListe.Count(h => h.Giris), cikisAdet = finekraListe.Count(h => !h.Giris), sapYok = finekraListe.Count(h => string.IsNullOrEmpty(h.YevmiyeNo)), sapYokTutar = finekraListe.Where(h => string.IsNullOrEmpty(h.YevmiyeNo)).Sum(h => h.Tutar), sonAkis = FinekraOrnek.SonAkis.ToString("yyyy-MM-dd HH:mm") }, bakiyeFark = bankaBak.Sum(b => b.fark), gunSonu = new { toplam = sirketler.Count, gunIciOnayli = gsGunIci, bakiyeOnayli = gsSayim, eksikFazla = gsEksik, acikBildirim = bildirimler.Count(b => b.Durum == "Açık") } },
                 cariler = FinekraOrnek.Cariler(string.IsNullOrEmpty(sirket) ? null : sirket), hesaplar = FinekraOrnek.KarsiHesaplar.Select(k => new { kod = k.Kod, ad = k.Ad }), islemTurleri = FinekraOrnek.IslemTurleri,
-                gunluk = FinekraOrnek.GunlukListesi(string.IsNullOrEmpty(sirket) ? null : sirket).Select(g => new { tarih = g.Tarih.ToString("yyyy-MM-dd HH:mm"), g.Kullanici, g.Sirket, g.No, g.Islem, g.Aciklama }),
-                gun = gunT.ToString("yyyy-MM-dd"), gunSonu, bildirimler = bildirimler.Select(GunSonuOrnek.BildirimJson).ToList(),
+                gunluk = FinekraOrnek.GunlukListesi(string.IsNullOrEmpty(sirket) ? null : sirket).Select(g => new { tarih = g.Tarih.ToString("yyyy-MM-dd HH:mm"), g.Kullanici, g.Sirket, g.No, g.Islem, g.Aciklama, islemTipi = FinekraOrnek.GunlukTip(g) }),
+                gun = gunT.ToString("yyyy-MM-dd"), gunSonu, uyum = sirketler.Select(s => UyumJson(s, gunT)).ToList(), duzeltmeNedenleri = GunSonuOrnek.DuzeltmeNedenleri, ilgililer = GunSonuOrnek.Ilgililer().Select(x => new { ad = x.Ad, unvan = x.Unvan }).ToList(),
+                // günlük kontrol takibi: son 7 gün × şirket — gün içi onayı verildi mi, sayım yapıldı mı, açık / toplam düzeltme talebi
+                kontrol = Enumerable.Range(0, 7).Select(n => DateTime.Today.AddDays(-n)).Select(d => new { gun = d.ToString("yyyy-MM-dd"), sirketler = sirketler.Select(s => { var kg = GunSonuOrnek.Bul(s.DbName, d); return new { dbName = s.DbName, gunIci = kg?.GunIciDurum ?? "Bekliyor", sayim = kg?.SayimDurumu ?? "Bekliyor", sayilan = kg?.Sayim.Count ?? 0, acik = bildirimler.Count(b => b.DbName == s.DbName && b.Gun == d && b.Durum == "Açık"), talep = bildirimler.Count(b => b.DbName == s.DbName && b.Gun == d) }; }).ToList() }).ToList(),
+                bildirimler = bildirimler.Select(GunSonuOrnek.BildirimJson).ToList(),
                 duzenli = new { liste = dzListe.Select(DuzenliOdemeOrnek.Json).ToList(), ozet = DuzenliOdemeOrnek.Ozet(dzListe), sorumlu = DuzenliOdemeOrnek.Sorumlu, odemeSekilleri = DuzenliOdemeOrnek.OdemeSekilleri, kategoriler = DuzenliOdemeOrnek.Kategoriler, sirketler = CekAkibetOrnek.Sirketler.Select(s => s.Ad).ToList(), otomatik = dzOto.eklenen, otomatikMesaj = dzOto.mesaj },
                 sorumlular = new { gunIci = new { ad = GunSonuOrnek.GunIciSorumlu.Ad, unvan = GunSonuOrnek.GunIciSorumlu.Unvan }, kasa = new { ad = GunSonuOrnek.KasaSorumlu.Ad, unvan = GunSonuOrnek.KasaSorumlu.Unvan } }
             });
         }
 
         // ---------- gün sonu mutabakatı (Data/GunSonuOrnek.cs): 1) gün içi işlemler onayı — Ahmet Özkan · 2) kalan bakiyeler otomatik · 3) fiziksel sayım — Berk Berberoğlu ----------
-        public class GunSonuIstek { public string DbName { get; set; } public string Gun { get; set; } public string Onaylayan { get; set; } public string Not { get; set; } public string SayimYapan { get; set; } public List<GsSayim> Sayim { get; set; } public bool Onayla { get; set; } public string BelgeNolar { get; set; } public int Id { get; set; } public string Cozum { get; set; } }
+        public class GunSonuIstek { public string DbName { get; set; } public string Gun { get; set; } public string Onaylayan { get; set; } public string Not { get; set; } public string SayimYapan { get; set; } public List<GsSayim> Sayim { get; set; } public bool Onayla { get; set; } public string BelgeNolar { get; set; } public int Id { get; set; } public string Cozum { get; set; } public string Atanan { get; set; } }
         static bool GunCoz(string s, out DateTime gun) => DateTime.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.None, out gun);
         /// <summary>Günün kasa / banka / çek hareketleri, onaysız / eksik sayıları, Finekra bekleyenleri ve canlı kalan bakiyeler.</summary>
         static (List<R123_HareketViewModel> gunH, int onaysiz, int eksik, int fnkBekleyen, List<GsBakiye> canli) GunVerisi((string Ad, string DbName, string DbKey) s, DateTime gun)
@@ -209,6 +212,77 @@ namespace WebApplication3.Controllers
             return (gunH, onaysiz, eksik, fnkBekleyen, canli);
         }
         static object GunSonuJson((string Ad, string DbName, string DbKey) s, DateTime gun) { var g = GunSonuOrnek.Bul(s.DbName, gun) ?? new GunSonu { DbName = s.DbName, Sirket = s.Ad, Gun = gun.Date }; var v = GunVerisi(s, gun); return GunSonuOrnek.Json(g, v.canli, v.gunH.Count, v.onaysiz, v.eksik, v.fnkBekleyen); }
+        // ---------- MUHASEBE UYUMU sekmesi (7 Ara 2026): Muhasebe (Mizan) ↔ Çek Akıbeti ↔ Fiziksel Sayım (Berk), gün sonu düzeltmesi ----------
+        // Kullanıcı: "muhasebe ile çıkışlar uyumlu mu; bir sütun Çek Akıbeti'nden gelmeli; Berk fiziksel sayım dinamik olmalı; eksik veya yanlış kayıt varsa mutlaka gün sonunda burada düzenlenmeli."
+        // Çek Akıbeti sütunu = gün sonu kalan bakiye (GunSonuOrnek.Hesapla); kasa (nakit) satırında BOŞ (kullanıcı 8 Ara: "çek akıbeti raporunda kasa nakit olmaz"). Muhasebe = aynı bakiye − muhasebeye işlenmemiş (onaysız / eksik işaretli) gün içi girişler + işlenmemiş çıkışlar + düzeltme kayıtları.
+        // ÖRNEK: bu kopyada SAP mizanı yok; muhasebe bakiyesi yukarıdaki kuralla türetilir. Canlıda sütun doğrudan mizandan (100 · 101 · 121) gelir, fark yine kayıt kayıt açıklanır.
+        public class UyumIstek { public string DbName { get; set; } public string Gun { get; set; } public string Tur { get; set; } public int? Adet { get; set; } public decimal? Tutar { get; set; } public string Neden { get; set; } public string Aciklama { get; set; } public int Id { get; set; } }
+        static string UyumTur(R123_HareketViewModel h)
+        {
+            if (h.HesapTipi == "KASA") return "Kasa (Nakit)";
+            if (h.HesapTipi != "CEK" || h.CekDocEntry == null) return null;
+            var k = CekAkibetOrnek.Bul(h.CekDocEntry.Value); return k == null ? null : $"{k.Belge} {k.IslemTipi}";
+        }
+        static bool UyumPlanSatiri(R123_HareketViewModel h) { string k = h.Kaynak ?? ""; return k == "Nakit Akış Planlama · Plan" || k == "Çek Akıbeti · Plan" || k == "Dolaşım Planı · Planlı Adım"; }
+        static object UyumJson((string Ad, string DbName, string DbKey) s, DateTime gun)
+        {
+            var g = GunSonuOrnek.Bul(s.DbName, gun); var v = GunVerisi(s, gun); bool kesin = g != null && g.GunIciDurum == "Onaylandı";
+            var bak = (kesin ? g.Bakiyeler : v.canli).Where(b => b.Sayilir).ToList(); var duz = GunSonuOrnek.Duzeltmeler(s.DbName, gun);
+            decimal T(R123_HareketViewModel h) => h.Borc > 0 ? h.Borc : h.Alacak; bool Giris(R123_HareketViewModel h) => h.IslemYonu == "Giriş";
+            var hepsi = v.gunH.Where(h => !UyumPlanSatiri(h)).Select(h => (h, tur: UyumTur(h))).Where(x => x.tur != null).ToList();
+            var satirlar = bak.Select(b =>
+            {
+                bool kasa = b.Grup == "Kasa"; var hs = hepsi.Where(x => x.tur == b.Tur).Select(x => x.h).ToList();
+                var bekleyen = hs.Where(h => h.OnayDurumu != "ONAYLANDI").ToList(); var islenen = hs.Where(h => h.OnayDurumu == "ONAYLANDI").ToList(); var dz = duz.Where(d => d.Tur == b.Tur).ToList();
+                int mAdet = kasa ? 0 : b.Adet - bekleyen.Count(Giris) + bekleyen.Count(h => !Giris(h)) + dz.Sum(d => d.Adet);
+                decimal mTutar = b.Tutar - bekleyen.Where(Giris).Sum(T) + bekleyen.Where(h => !Giris(h)).Sum(T) + dz.Sum(d => d.Tutar);
+                var sy = g?.Sayim.FirstOrDefault(x => x.Tur == b.Tur); bool sayildi = sy != null && (sy.Adet != null || sy.Tutar != null);
+                // 8 Ara 2026, kullanıcı: "çek akıbeti raporunda kasa nakit olmaz" → kasa satırında Çek Akıbeti karşılaştırması yok (muhasebe farkı aranmaz);
+                // "Fark (Muhasebe − Akıbet) sütununu kaldır, Fark (Sayım − Akıbet) → Fark (Sayım − Mizan)" → sayım farkı muhasebe (mizan) bakiyesine göre hesaplanır.
+                int mfA = kasa ? 0 : mAdet - b.Adet; decimal mfT = kasa ? 0 : Math.Round(mTutar - b.Tutar, 2);
+                int sfA = !sayildi || kasa ? 0 : (sy.Adet ?? mAdet) - mAdet; decimal sfT = !sayildi ? 0 : Math.Round((sy.Tutar ?? mTutar) - mTutar, 2);
+                string durum = mfA != 0 || mfT != 0 ? "Muhasebe Farkı" : !sayildi ? "Sayım Bekliyor" : sfA != 0 || sfT != 0 ? "Sayım Farkı" : "Uyumlu";
+                return new
+                {
+                    tur = b.Tur, islemTipi = GunSonuOrnek.IslemTipi(b.Grup, b.Tur), grup = b.Grup, kod = b.Kod, kasa,
+                    akibet = new { adet = b.Adet, tutar = b.Tutar, cikisAdet = b.CikisAdet, cikis = b.Cikis, girisAdet = b.GirisAdet, giris = b.Giris },
+                    // muhasebeye işlenen çıkış / giriş = Çek Akıbeti çıkışı / girişi − işlenmemiş kayıtlar (iki sütun aynı tabandan; fark yalnız işlenmemiş kayıttan doğar)
+                    muhasebe = new { adet = mAdet, tutar = mTutar, cikisAdet = Math.Max(0, b.CikisAdet - bekleyen.Count(h => !Giris(h))), cikis = Math.Max(0, b.Cikis - bekleyen.Where(h => !Giris(h)).Sum(T)), girisAdet = Math.Max(0, b.GirisAdet - bekleyen.Count(Giris)), giris = Math.Max(0, b.Giris - bekleyen.Where(Giris).Sum(T)) },
+                    sayim = new { var = sayildi, adet = sy?.Adet, tutar = sy?.Tutar },
+                    muhFark = new { adet = mfA, tutar = mfT }, sayimFark = new { adet = sfA, tutar = sfT }, durum,
+                    bekleyen = bekleyen.Select(h => new { key = $"{h.DbKey}|{h.HesapTipi}|{h.IslemNo}", islemTipi = (h.CekDocEntry != null ? CekAkibetOrnek.Bul(h.CekDocEntry.Value)?.IslemTipi : null) ?? h.IslemTipi ?? "", yon = h.IslemYonu, tutar = T(h), islem = h.IslemTuruAdi ?? "", referans = h.Referans ?? h.CekNumarasi ?? "", cekNo = h.CekNumarasi ?? "", karsi = h.KarsiHesapAdi ?? "", aciklama = h.Aciklama ?? "", durum = h.OnayDurumu == "EKSİK" ? "Eksik / Kontrol" : "Onay Bekliyor", not = h.NotIcerigi ?? "" }).ToList(),
+                    duzeltmeler = dz.Select(d => new { id = d.Id, tarih = d.Tarih.ToString("yyyy-MM-dd HH:mm"), kullanici = d.Kullanici, neden = d.Neden, adet = d.Adet, tutar = d.Tutar, aciklama = d.Aciklama }).ToList()
+                };
+            }).ToList();
+            return new
+            {
+                dbName = s.DbName, sirket = s.Ad, gun = gun.ToString("yyyy-MM-dd"), kesin, sayimOnayli = g != null && g.SayimDurumu == "Onaylandı",
+                sayimYapan = g?.SayimYapan ?? "", sayimTarihi = g?.SayimTarihi?.ToString("yyyy-MM-dd HH:mm"), satirlar,
+                uyumsuz = satirlar.Count(x => x.durum != "Uyumlu"), bekleyenKayit = satirlar.Sum(x => x.bekleyen.Count)
+            };
+        }
+        IActionResult UyumYanit((bool ok, string mesaj) r, (string Ad, string DbName, string DbKey) s, DateTime gun) => Json(new { success = r.ok, message = r.mesaj, uyum = UyumJson(s, gun) });
+        /// <summary>Fiziksel sayım — anlık (Berk): satır yazıldığı anda kaydedilir.</summary>
+        [HttpPost("UyumSayim")]
+        public IActionResult UyumSayim([FromBody] UyumIstek i)
+        {
+            var s = SirketBul(i?.DbName); if (i == null || s.DbName == null || !GunCoz(i.Gun, out var gun)) return Json(new { success = false, message = "Şirket / gün geçersiz." });
+            return UyumYanit(GunSonuOrnek.SayimAnlik(s.DbName, gun, i.Tur, i.Adet, i.Tutar, Kullanici), s, gun);
+        }
+        /// <summary>Gün sonu düzeltme kaydı (eksik / yanlış / mükerrer kayıt): muhasebe bakiyesini düzeltir.</summary>
+        [HttpPost("UyumDuzelt")]
+        public IActionResult UyumDuzelt([FromBody] UyumIstek i)
+        {
+            var s = SirketBul(i?.DbName); if (i == null || s.DbName == null || !GunCoz(i.Gun, out var gun)) return Json(new { success = false, message = "Şirket / gün geçersiz." });
+            return UyumYanit(GunSonuOrnek.DuzeltmeEkle(s.DbName, gun, i.Tur, i.Neden, i.Adet ?? 0, i.Tutar ?? 0, i.Aciklama, Kullanici), s, gun);
+        }
+        [HttpPost("UyumDuzeltSil")]
+        public IActionResult UyumDuzeltSil([FromBody] UyumIstek i)
+        {
+            var s = SirketBul(i?.DbName); if (i == null || s.DbName == null || !GunCoz(i.Gun, out var gun)) return Json(new { success = false, message = "Şirket / gün geçersiz." });
+            return UyumYanit(GunSonuOrnek.DuzeltmeSil(i.Id, Kullanici), s, gun);
+        }
+
         static (string Ad, string DbName, string DbKey) SirketBul(string dbName) => CekAkibetOrnek.Sirketler.FirstOrDefault(x => x.DbName == dbName);
 
         /// <summary>1) Gün içi işlemler onayı: günün onaysız kasa / banka / çek satırları toplu onaylanır (eksik / kontrol işaretliler hariç), kalan bakiyeler kesinleşir.</summary>
@@ -240,7 +314,7 @@ namespace WebApplication3.Controllers
         {
             if (istek == null || !GunCoz(istek.Gun, out var gun)) return Json(new { success = false, message = "Şirket ve gün gerekli." });
             var s = SirketBul(istek.DbName); if (s.DbName == null) return Json(new { success = false, message = "Şirket bulunamadı." });
-            var r = GunSonuOrnek.SayimKaydet(s.DbName, gun, istek.SayimYapan, istek.Sayim, istek.Onayla, istek.Not, istek.BelgeNolar, Kullanici);
+            var r = GunSonuOrnek.SayimKaydet(s.DbName, gun, istek.SayimYapan, istek.Sayim, istek.Onayla, istek.Not, istek.BelgeNolar, Kullanici, istek.Atanan);
             if (r.ok) FinekraOrnek.GunlukEkle(s.Ad, $"Gün Sonu {gun:dd.MM.yyyy}", istek.Onayla ? "Bakiye Onayı" : "Eksik / Fazla Bildirimi", r.mesaj, GunSonuOrnek.KasaSorumlu.Ad);
             return Json(new { success = r.ok, message = r.mesaj, gunSonu = r.ok ? GunSonuJson(s, gun) : null });
         }
@@ -253,6 +327,79 @@ namespace WebApplication3.Controllers
             return Json(new { success = r.ok, message = r.mesaj, bildirim = r.b == null ? null : GunSonuOrnek.BildirimJson(r.b) });
         }
         /// <summary>Sayım yardımcısı: gün sonu itibarıyla portföydeki belgeler (tür: "Çek X", "Senet R" …).</summary>
+        // ---------- DÜZELTME TALEBİ · KALEM DÖKÜMÜ (7 Ara 2026) ----------
+        // Kullanıcı: "Gün Sonu Mutabakatı sekmesinde rakamlara tıkladığında onay verecek kişi o rakamı oluşturan işlemlerin dökümünü görebilmeli, kalem kalem;
+        // sıkıntı varsa o kalemi seçip not düşebilmeli, ilgili kişiye atama yapabilsin" · "farkı muhasebeye veya ilgili kişiyi seçerek düzeltme gönderebileyim, not geçmişini görelim".
+        public class TalepKalem { public string Key { get; set; } public string Metin { get; set; } public decimal Tutar { get; set; } }
+        public class TalepIstek
+        {
+            public int Id { get; set; } public string DbName { get; set; } public string Gun { get; set; } public string Tur { get; set; } public string Kaynak { get; set; } public string Kolon { get; set; }
+            public string Atanan { get; set; } public string Not { get; set; } public int Adet { get; set; } public decimal Tutar { get; set; }
+            public int SistemAdet { get; set; } public decimal SistemTutar { get; set; } public int SayilanAdet { get; set; } public decimal SayilanTutar { get; set; } public List<TalepKalem> Kalemler { get; set; }
+        }
+        /// <summary>Düzeltme talebi aç: sayım farkı / muhasebe farkı (satır) ya da seçilen kalemler (her kalem için ayrı talep).</summary>
+        [HttpPost("TalepAc")]
+        public IActionResult TalepAc([FromBody] TalepIstek i)
+        {
+            var s = SirketBul(i?.DbName); if (i == null || s.DbName == null || !GunCoz(i.Gun, out var gun)) return Json(new { success = false, message = "Şirket / gün geçersiz." });
+            if (i.Kaynak == "Kalem Notu")
+            {
+                if (i.Kalemler == null || i.Kalemler.Count == 0) return Json(new { success = false, message = "Not düşülecek kalemi seçin." });
+                var sonuc = i.Kalemler.Select(k => GunSonuOrnek.TalepAc(s.DbName, gun, i.Tur, "Kalem Notu", "Kontrol", 0, k.Tutar, 0, 0, 0, 0, k.Metin, k.Key, i.Kolon, i.Atanan, i.Not, Kullanici)).ToList();
+                if (sonuc.Any(x => !x.ok)) return Json(new { success = false, message = sonuc.First(x => !x.ok).mesaj });
+                foreach (var x in sonuc) FinekraOrnek.GunlukEkle(s.Ad, $"Gün Sonu {gun:dd.MM.yyyy}", "Düzeltme Talebi", $"#{x.b.Id} · {i.Tur} · {x.b.Kalem} → {x.b.Atanan} · {x.b.Aciklama}", Kullanici);
+                return Json(new { success = true, message = sonuc.Count == 1 ? sonuc[0].mesaj : $"{sonuc.Count} kalem için düzeltme talebi {i.Atanan} adına gönderildi." });
+            }
+            var r = GunSonuOrnek.TalepAc(s.DbName, gun, i.Tur, i.Kaynak, null, i.Adet, i.Tutar, i.SistemAdet, i.SistemTutar, i.SayilanAdet, i.SayilanTutar, "", "", "", i.Atanan, i.Not, Kullanici);
+            if (r.ok) FinekraOrnek.GunlukEkle(s.Ad, $"Gün Sonu {gun:dd.MM.yyyy}", "Düzeltme Talebi", $"#{r.b.Id} · {r.b.Kaynak} · {r.b.Tur} → {r.b.Atanan}", Kullanici);
+            return Json(new { success = r.ok, message = r.mesaj });
+        }
+        [HttpPost("TalepNot")] public IActionResult TalepNot([FromBody] TalepIstek i) { var r = GunSonuOrnek.TalepNot(i?.Id ?? 0, i?.Not, Kullanici); return Json(new { success = r.ok, message = r.mesaj }); }
+        [HttpPost("TalepAta")] public IActionResult TalepAta([FromBody] TalepIstek i) { var r = GunSonuOrnek.TalepAta(i?.Id ?? 0, i?.Atanan, i?.Not, Kullanici); if (r.ok) FinekraOrnek.GunlukEkle(r.b.Sirket, $"Gün Sonu {r.b.Gun:dd.MM.yyyy}", "Talep Yeniden Atandı", $"#{r.b.Id} → {r.b.Atanan}", Kullanici); return Json(new { success = r.ok, message = r.mesaj }); }
+        [HttpPost("TalepYenidenAc")] public IActionResult TalepYenidenAc([FromBody] TalepIstek i) { var r = GunSonuOrnek.TalepYenidenAc(i?.Id ?? 0, i?.Not, Kullanici); return Json(new { success = r.ok, message = r.mesaj }); }
+        /// <summary>Gün sonu rakamının dökümü: o rakamı oluşturan kalemler (kasa hareketleri, banka hareketleri, çek / senet belgeleri). kolon: acilis | giris | cikis | kalan.</summary>
+        [HttpGet("GunSonuDokum")]
+        public IActionResult GunSonuDokum(string sirket, string gun, string tur, string kolon)
+        {
+            var s = SirketBul(sirket); if (s.DbName == null || !GunCoz(gun, out var g)) return Json(new { success = false, message = "Şirket / gün geçersiz." });
+            g = g.Date; var v = GunVerisi(s, g); var kayit = GunSonuOrnek.Bul(s.DbName, g); bool kesin = kayit != null && kayit.GunIciDurum == "Onaylandı";
+            var bak = (kesin ? kayit.Bakiyeler : v.canli).FirstOrDefault(b => b.Tur == tur); if (bak == null) return Json(new { success = false, message = "Bakiye satırı bulunamadı." });
+            string tip = GunSonuOrnek.IslemTipi(bak.Grup, bak.Tur); bool hepsi = kolon == "kalan", gir = kolon == "giris" || hepsi, cik = kolon == "cikis" || hepsi; var l = new List<object>();
+            object K(string key, DateTime? tarih, string no, string it, string yon, string islem, string karsi, string aciklama, decimal tutar, string durum, bool secilir = true) => new { key, tarih = tarih?.ToString("yyyy-MM-dd"), no = no ?? "", islemTipi = it ?? "", yon, islem = islem ?? "", karsi = karsi ?? "", aciklama = aciklama ?? "", tutar, durum = durum ?? "", secilir };
+            decimal toplam = 0; int adet = 0;
+            if (bak.Grup == "Kasa" || bak.Grup == "Banka")
+            {
+                if (kolon == "acilis" || hepsi) { l.Add(K("ACILIS|" + tur, g, "—", tip, "Açılış", "Açılış Bakiyesi", "", "önceki gün sonundan devir", bak.Acilis, "", false)); toplam += bak.Acilis; }
+                if (bak.Grup == "Kasa")
+                    foreach (var h in v.gunH.Where(h => h.HesapTipi == "KASA").OrderBy(h => h.IslemNo))
+                    {
+                        bool giris = h.IslemYonu == "Giriş"; if (giris ? !gir : !cik) continue; decimal t = giris ? h.Borc : h.Alacak, imzali = hepsi && !giris ? -t : t;
+                        l.Add(K($"{h.DbKey}|{h.HesapTipi}|{h.IslemNo}", h.KayitTarihi, string.IsNullOrEmpty(h.Referans) ? "#" + h.IslemNo : h.Referans, h.IslemTipi, h.IslemYonu, h.IslemTuruAdi, h.KarsiHesapAdi, h.Aciklama, imzali, h.OnayDurumu == "ONAYLANDI" ? "Onaylandı" : h.OnayDurumu == "EKSİK" ? "Eksik / Kontrol" : "Onay Bekliyor")); toplam += imzali; adet++;
+                    }
+                else
+                    foreach (var h in FinekraOrnek.Listele(s.DbName, g, g).Where(h => h.HesapKodu == bak.Kod).OrderBy(h => h.Tarih))
+                    {
+                        if (h.Giris ? !gir : !cik) continue; decimal imzali = hepsi && !h.Giris ? -h.Tutar : h.Tutar;
+                        l.Add(K("FNK|" + h.Id, h.Tarih, h.No, FinekraOrnek.IslemTipi(h), h.Yon, h.IslemTuru, h.KarsiAd, h.Aciklama, imzali, h.Durum)); toplam += imzali; adet++;
+                    }
+            }
+            else
+            {
+                var p = tur.Split(' '); var kl = CekAkibetOrnek.Kayitlar.Where(k => k.Sirket == s.Ad && k.Belge == p[0] && k.IslemTipi == p[1] && k.IslemTuru != "İade Edildi" && k.IslemTuru != "İptal Edildi").ToList();
+                bool Portfoyde(CekKaydi k) => k.PortfoyGiris.Date <= g && (k.Portfoyde || (g < DateTime.Today && k.IbrazTarihi != null && k.IbrazTarihi.Value.Date > g));
+                var port = kl.Where(Portfoyde).ToList(); var giris = kl.Where(k => k.PortfoyGiris.Date == g).ToList(); var cikis = kl.Where(k => k.IbrazTarihi != null && k.IbrazTarihi.Value.Date == g).ToList();
+                var liste = kolon == "giris" ? giris : kolon == "cikis" ? cikis : kolon == "acilis" ? port.Except(giris).Concat(cikis).Distinct().ToList() : port;
+                foreach (var k in liste.OrderBy(k => k.Vade))
+                {
+                    string yon = kolon == "giris" ? "Giriş" : kolon == "cikis" ? "Çıkış" : giris.Contains(k) ? "Bugün Girdi" : "Portföyde";
+                    l.Add(K("CEK|" + k.DocEntry, kolon == "cikis" ? k.IbrazTarihi : k.PortfoyGiris, k.No, k.IslemTipi, yon, k.IslemTuru, k.Musteri, $"{k.Banka} · vade {k.Vade:dd.MM.yyyy}" + (kolon == "cikis" && !string.IsNullOrEmpty(k.IbrazYeri) ? " · → " + k.IbrazYeri : "") + (string.IsNullOrEmpty(k.PlanlananTedarikci) ? "" : " · plan → " + k.PlanlananTedarikci), k.Tutar, k.KullanimDurumu)); toplam += k.Tutar; adet++;
+                }
+            }
+            bool belge = bak.Grup == "Çek" || bak.Grup == "Senet";
+            decimal hucre = kolon == "acilis" ? bak.Acilis : kolon == "giris" ? bak.Giris : kolon == "cikis" ? bak.Cikis : bak.Tutar; int hucreAdet = kolon == "acilis" ? bak.AcilisAdet : kolon == "giris" ? bak.GirisAdet : kolon == "cikis" ? bak.CikisAdet : bak.Adet;
+            var talepler = GunSonuOrnek.Bildirimler(s.DbName, g, g).Where(b => b.Kaynak == "Kalem Notu" && b.Tur == tur).Select(b => new { id = b.Id, key = b.KalemKey, durum = b.Durum, atanan = b.Atanan }).ToList();
+            return Json(new { success = true, sirket = s.Ad, dbName = s.DbName, gun = g.ToString("yyyy-MM-dd"), tur, kolon, grup = bak.Grup, islemTipi = tip, belge, kesin, hucre, hucreAdet, toplam, adet, fark = Math.Round(hucre - toplam, 2), kalemler = l, talepler });
+        }
         [HttpGet("GunSonuPortfoy")]
         public IActionResult GunSonuPortfoy(string sirket, string gun, string tur) { if (!GunCoz(gun, out var g)) g = DateTime.Today; return Json(new { success = true, data = GunSonuOrnek.Portfoy(sirket, g, tur) }); }
 

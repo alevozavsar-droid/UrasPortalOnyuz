@@ -1,4 +1,4 @@
-﻿@{
+@{
     // 19 Kas 2026 (kullanıcı: "İhracat Finansal Takibi iki ayrı rapor oldu, tek raporda birleştirelim"): İHRACAT KİPİ — IhracatFinansController.Index bu görünümü ViewBag.Ihracat = true ile sunar:
     //   başlık "İhracat Finansal Takibi", bölge süzgeci Yurtdışı'na kilitli (seçenekte Yurtiçi yok), Tahsilat'ın 16 sekmesi + başa ihracat sekmeleri (Özet, Beyanname / İBKB Dosyaları, İBKB Belgeleri, Müşteri Bazlı, Şube Bakiyeleri, DAB Bağlantıları;
     //   Views/IhracatFinans/_IhracatPaneller.cshtml, ihracat-finans.js). Tahsilat'ın kendi Özet'i bu kipte "Tahsilat Özeti". Eski ihracat sayfası /IhracatFinans/Eski.
@@ -75,7 +75,7 @@
 <link rel="stylesheet" href="/css/cari-islem.css?v=2" />
 <link rel="stylesheet" href="/css/tahsilat.css?v=11" />
 <link rel="stylesheet" href="/css/suzgec-cubuk.css?v=2" />
-<link rel="stylesheet" href="/css/tahsilat-takip.css?v=99" />
+<link rel="stylesheet" href="/css/tahsilat-takip.css?v=100" />
 @if (ihracat) { <link rel="stylesheet" href="/css/ihracat-finans.css?v=9" /> }
 }
 @{ bool gomulu = Context.Request.Query["gomulu"] == "1"; /* 19 Kas 2026: İhracat Finansal Takibi › Tahsilat Takibi · Yurtdışı sekmesi bu raporu çerçevede açar (?gomulu=1&bolge=Yurtdışı): başlık gizli, bölge kilitli */ }
@@ -380,7 +380,7 @@
 @section Scripts {
 <script src="/js/tablo-excel.js?v=16"></script>
 <script src="/js/suzgec-cubuk.js?v=2"></script>
-<script src="/js/tahsilat-takip.js?v=133"></script>
+<script src="/js/tahsilat-takip.js?v=135"></script>
 <script src="/js/tahsilat.js?v=32"></script>
 <script src="/js/adat.js?v=7"></script>
 @if (ihracat) { <script src="/js/tablo-hizala.js?v=14"></script><script src="/js/ihracat-finans.js?v=29"></script> }

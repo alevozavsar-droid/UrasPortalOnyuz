@@ -230,7 +230,9 @@ namespace WebApplication3.Data
                   "Tüm onaylar tek merkezde. Bekleyen / Tamamlanan ayrı rapor değildir; aynı onay ekranında durum sekmeleri olarak çalışır.",
                   Kpi("Bekleyen Onay", "Bugün Gelen", "Geciken Onay", "Tamamlanan"),
                   U("genel-onaylar", "Genel Onaylar",
-                    G("onay-merkezi", "Onay Merkezi", R("Onay Ekranı"))),
+                    G("onay-merkezi", "Onay Merkezi", R("Onay Ekranı")),
+                    // 8 Ara 2026: Görev, Bildirim ve Talep Yönetim Merkezi — bütün modüllerin düzeltme · inceleme · rapor · bilgi talepleri, görev ve bildirimleri (Data/GorevMerkezi.cs)
+                    G("gorev-merkezi", "Görev ve Talep Merkezi", R("Görev, Bildirim ve Talep Yönetim Merkezi", "GorevMerkezi", "Index"))),
                   U("mali-isler-onaylari", "Mali İşler Onayları",
                     G("gider-kod-onaylari", "Gider ve Kod Onayları", R("Gider Onay Ekranı"), R("Gider / Gelir Kodu Talep Onayı")),
                     G("kasa-onaylari", "Kasa Onayları", R("Kasa Onay")),
@@ -274,7 +276,8 @@ namespace WebApplication3.Data
                     G("cek-senet-muhasebesi", "Çek ve Senet Muhasebesi", R("Muhasebe Çek Akıbeti Raporu"), R("Muhasebe Çek İbraz Kontrolü")),
                     G("alis-satis-muhasebesi", "Alış ve Satış Muhasebesi", R("Aylık Alım Onay Ekranı", "AlimOnay", "Index"), R("Alış Raporu"), R("Alım Raporu"), R("Muhasebe Satış Raporu"), R("Muhasebe Belge Bazlı Satış Raporu"), R("Muhasebe Satış Raporu (İhracat)")),
                     G("vergi-kdv", "Vergi ve KDV", R("Vergi ve SGK Raporu", "VergiRaporu", "Index"), R("İndirilecek KDV Listesi"), R("KDV Durum Raporu"), R("Satış Alış İade KDV Raporu")),
-                    G("fatura-belge", "Fatura ve Belge Yönetimi", R("E-Belge"), R("Fatura İnceleme"), R("Fatura Mutabakat Raporu - QNB"), R("İrsaliye Mutabakat Raporu - QNB"), R("Taslak Satıcı Faturaları Raporu"), R("Yansıtma Faturası")),
+                    // 7 Ara 2026: Otomatik Fatura Girişi (/FaturaGiris) — kalem metni marka · model · ürün · ölçü · kırılım alanlarına ayrılır, standart ürün adı / kodu üretilir (Data/FaturaGirisKayit.cs)
+                    G("fatura-belge", "Fatura ve Belge Yönetimi", R("Otomatik Fatura Girişi", "FaturaGiris", "Index"), R("E-Belge"), R("Fatura İnceleme"), X("Fatura Mutabakat Raporu - QNB", "Otomatik Fatura Girişi'ne katıldı: QNB'den düşen faturalar, SAP mutabakatı ve aktarım penceresi QNB Faturaları sekmesinde.", "Otomatik Fatura Girişi › QNB Faturaları", "/FaturaGiris?sekme=qnb"), R("İrsaliye Mutabakat Raporu - QNB"), R("Taslak Satıcı Faturaları Raporu"), R("Yansıtma Faturası")),
                     G("gider-gelir", "Gider ve Gelir Yönetimi", R("Gider / Gelir Seçim Ekranı"), R("Gider / Gelir Kod Yönetimi"), R("Gider / Gelir Analizi"), R("Gider Seçim Raporu"), R("Genel Gider Raporu Muavin"), R("Aylık Gider Raporu")),
                     G("stok-maliyet", "Stok ve Maliyet Muhasebesi", R("Stok Maliyeti"), R("Denge Malzeme Raporu")),
                     G("grup-ici", "Grup İçi İşlemler", R("Grup İçi Analiz Raporu")),
@@ -307,7 +310,7 @@ namespace WebApplication3.Data
                     G("fiyat-musteri-kosullari", "Fiyat ve Müşteri Koşulları", R("Muhataplar İçin Özel Fiyatlar"))),
                   U("yurtici-satis", "Yurtiçi Satış",
                     // Satış Siparişi 28 Eki 2026'da ikiye ayrıldı: Yurtiçi (/Rapor94) ve Yurtdışı / İhracat (/Rapor94/Ihracat; Yurtdışı Satış › İhracat Satış İşlemleri) — marka seçimi, tek tuşla belgeler, satışçı talepleri, yükleme tarihi / saati (Data/SatisSiparisOrnek.cs)
-                    G("satis-islemleri", "Satış İşlemleri", R("Yurtiçi Satış Siparişi", "Rapor94", "Index"), R("Taslak Faturalar"), R("Satış Faturası"), R("Müşteri İade Faturası"), R("Bedelsiz Satış Raporu"), R("Grup İçi Satış (Uras > Selvi > Müşteri)")),
+                    G("satis-islemleri", "Satış İşlemleri", R("Yurtiçi Satış Siparişi", "Rapor94", "Index"), R("Taslak Faturalar"), R("Satış Faturası"), R("Müşteri İade Faturası"), R("Bedelsiz Satış Raporu"), R("Grup İçi Satış (Uras > Selvi Kimya > Müşteri)")),
                     G("satis-analizleri", "Satış Analizleri ve Performans", R("Konsolide Satış Raporu", "SatisRaporu", "Index"), R("Satış Raporu"), R("Satış Ekstre Raporu"), R("Satış Analiz Raporu"), R("Satış Analiz Dashboard"), R("Satışçı Analiz Raporu"), R("Konsolide Prim Raporu"), R("Tahsilat Prim Tablosu"))),
                   U("yurtdisi-satis", "Yurtdışı Satış",
                     // 4 Ara 2026: Yurt Dışı Satış CRM Yönetim Merkezi (/YurtDisiCrm) — müşteri, numune, teklif, sipariş, üretim, sevkiyat takvimi ve satış temsilcisi performansı tek ekranda (25 sekme)
@@ -443,7 +446,9 @@ namespace WebApplication3.Data
                   U("yonetim-ozeti", "Yönetim Özeti",
                     G("sirket-grup-performansi", "Şirket ve Grup Performansı", R("Şirket Ciro Raporu"), R("Al Sat Şirketleri Satış Analizi"), R("Üretim Şirketleri Kar Analizi"), R("Konsolide Gider Raporu"), K("Hukuk Yönetici Takip Raporu", "#hukuk/genel/02")),
                     // Müşteri Fiyat ve Kâr Oranları: üretici → yetkili satıcı ve satıcı → müşteri kâr oranları (Data/FiyatOrnek.cs); YALNIZ Yönetim'de, kaydetme yalnız Yönetici yetkisiyle
-                    G("fiyat-kar-yonetimi", "Fiyat ve Kâr Yönetimi", R("Müşteri Fiyat ve Kâr Oranları", "FiyatYonetimi", "Index"))),
+                    G("fiyat-kar-yonetimi", "Fiyat ve Kâr Yönetimi", R("Müşteri Fiyat ve Kâr Oranları", "FiyatYonetimi", "Index")),
+                    // 8 Ara 2026: Personel Performans Analizi — Görev Merkezi kayıtlarından personel bazında ölçüm (yalnız yönetici)
+                    G("personel-performansi", "Personel Performansı", R("Personel Performans Analizi", "GorevMerkezi", "Performans"), K("Görev, Bildirim ve Talep Yönetim Merkezi", "#onaylarim/genel-onaylar/gorev-merkezi"))),
                   U("ozel-analizler", "Özel Analizler",
                     G("ozel-raporlar", "Özel Raporlar", R("Tahsilat Analiz Raporu", "Rapor35"), R("Genel Analiz Raporu", "GenelAnaliz", "Index"), R("Çalan İşlem Raporu"), R("Yapılan Ödemeler", "YapilanOdemeler", "Index"), R("Konsolide İK Paneli", "PersonelMaliyet", "Index"), R("Müşteri Teklifleri", "MusteriTeklif", "Index"), R("Numune Gönderim Takip Raporu", "NumuneGonderim", "Index"), R("İhracat Belge Gönderim Takibi", "IhracatBelge", "Index"), R("Bütçe Raporu", "Butce", "Index"), R("Vade Tarihine Göre Çek ve Senet Özeti", "CekOzet", "Index"))),
                   // 28 Eki 2026: Şirket Dökümanları — tüm grup şirketlerinin (Uras Baskı Teknolojileri, Uras Kimya, Alv Kimya, Selvi Kimya, Uras Holding, Avrupa Paper, Alv Filo, URS Makine, DRN) resmî belgeleri;

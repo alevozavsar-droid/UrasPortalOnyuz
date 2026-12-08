@@ -41,7 +41,7 @@ return View("Index", WebApplication3.OrnekDoldurucu.Yeni<WebApplication3.Control
 
         [HttpPost("Onayla")]
         public async Task<IActionResult> Onayla(string sirket, int id)
- {return Json(new { success = true, message = "Selvi'ye aktarım başlatıldı." });
+ {return Json(new { success = true, message = "Selvi Kimya'ya aktarım başlatıldı." });
 }
 
         [HttpPost("Reddet")]

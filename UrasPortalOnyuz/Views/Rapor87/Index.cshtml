@@ -1,4 +1,4 @@
-﻿@{
+@{
     ViewData["Title"] = "QNB - SAP Alış Faturası Mutabakatı";
     Layout = "~/Views/Shared/_Layout.cshtml"; 
 }
@@ -7,221 +7,340 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
 <link href="https://cdn.jsdelivr.net/npm/select2-bootstrap-5-theme@1.3.0/dist/select2-bootstrap-5-theme.min.css" rel="stylesheet" />
+    <link rel="stylesheet" href="~/css/fatura-giris.css?v=11" />
+    @* Otomatik Fatura Girişi › QNB Faturaları çerçevesinde: kabuğun sekme çubuğu / "Menüleri gizle" düğmesi ve sayfa başlığı gereksiz (üstteki ekranda var) *@
+    <style>
+        html.cerceve-icinde #kmGenisKabuk, html.cerceve-icinde .fgq-baslik { display: none !important; }
+        html.cerceve-icinde .fgq-kok { padding-top: 6px !important; }
+    </style>
 
+@*
+    7 Ara 2026 TASARIM (kullanıcı: "ilkel kaldı, tasarım kötü"): liste ve aktarım penceresi Otomatik Fatura Girişi'nin sade diline çekildi —
+    tek satır süzgeç çubuğu (ilerleme çubuğu içinde), ince şeritli sayaç kartları (tıklanınca süzer), sıkı tablo, yumuşak durum rozetleri, sade pencere başlığı.
+    Kimlikler (id) ve işlevler AYNI: betik bunlara bağlı. Renk yalnız durumlarda.
+*@
 <style>
-    body { background-color: #f4f6f9; }
-    .dash-card { border-radius: 8px; border: none; box-shadow: 0 2px 10px rgba(0,0,0,0.05); transition: transform 0.2s; background: white; }
-    .icon-box { width: 40px; height: 40px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 18px; }
-    .filter-card:hover { transform: translateY(-3px); box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
-    .table-custom { border-collapse: separate; border-spacing: 0; }
-    .table-custom thead th { background-color: #ffffff; text-transform: uppercase; font-size: 11px; color: #858796; border-bottom: 2px solid #e3e6f0; padding: 12px 10px; }
-    .table-custom tbody td { vertical-align: middle; font-size: 12px; color: #5a5c69; border-bottom: 1px solid #f1f1f1; padding: 10px; }
-    .table-custom tbody tr:hover td { background-color: #f8f9fa !important; }
-    .badge-status { font-size: 11px; padding: 0.4em 0.8em; border-radius: 4px; font-weight: 500; letter-spacing: 0.3px; }
-    .sap-form-label { font-size: 11px; color: #555; margin-bottom: 2px; }
-    .sap-form-control { font-size: 12px; padding: 4px 8px; height: 28px; border-radius: 3px; border: 1px solid #ccc; }
-    .sap-form-control:focus { border-color: #f6c23e; box-shadow: 0 0 0 0.2rem rgba(246, 194, 62, 0.25); }
-    .sap-select { font-size: 12px; padding: 2px 5px; height: 28px; border-radius: 3px; border: 1px solid #ccc; background-color: #fff8e1; }
-    .sap-table th { font-size: 11px; background-color: #e9ecef; border: 1px solid #ddd; padding: 6px; font-weight: 600; }
-    .sap-table td { padding: 4px; border: 1px solid #ddd; vertical-align: middle; }
-    .sap-table input, .sap-table select { width: 100%; border: none; background: transparent; font-size: 11px; }
-    .sap-table input:focus, .sap-table select:focus { outline: 1px solid #f6c23e; background: #fff; }
-    .modal-fullscreen-custom { width: 98vw; max-width: none; height: 98vh; margin: 1vh auto; }
-    .select2-container--bootstrap-5 .select2-selection { font-size: 11px; min-height: 26px; border-radius: 3px; border: 1px solid #ccc; padding: 2px 8px; }
-    .select2-container--bootstrap-5 .select2-selection:focus { border-color: #f6c23e; box-shadow: none; }
-    .select2-results__option { font-size: 11px; }
-    .progress-bar-striped { animation: progress-bar-stripes 1s linear infinite; }
+    body { background-color: #f4f6f8; }
+    .fgq { --y: #0f172a; --i: #475569; --s: #64748b; --c: #e4e7ec; color: var(--y); }
+    .fgq-cubuk { display: flex; align-items: center; gap: 8px; background: #fff; border: 1px solid var(--c); border-radius: 10px; padding: 7px 10px; margin-bottom: 8px; flex-wrap: nowrap; }
+    .fgq-cubuk label { margin: 0; font-size: 10.5px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--s); white-space: nowrap; }
+    .fgq-cubuk input[type=date], .fgq-cubuk select { height: 32px; border: 1px solid #d5dae1; border-radius: 8px; padding: 0 9px; font-size: 13px; background: #fff; color: var(--y); min-width: 140px; }
+    .fgq-cubuk select { min-width: 180px; }
+    .fgq-dgm { height: 32px; border: 1px solid #d5dae1; background: #fff; color: var(--i); border-radius: 8px; padding: 0 13px; font-size: 13px; font-weight: 700; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+    .fgq-dgm:hover { background: #f4f6f8; border-color: #94a3b8; color: var(--y); }
+    .fgq-dgm.ana { background: #0f172a; border-color: #0f172a; color: #fff; }
+    .fgq-dgm.ana:hover { background: #1e293b; }
+    .fgq-dgm:disabled { opacity: .6; }
+    .fgq-ilerleme { flex: 1; min-width: 160px; display: flex; align-items: center; gap: 10px; padding-left: 6px; }
+    .fgq-ilerleme #progressText { font-size: 12px; font-weight: 700; color: var(--i); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .fgq-ilerleme #progressCount { font-size: 12px; color: var(--s); white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .fgq-ilerleme .progress { flex: 1; height: 4px; min-width: 60px; background: #e9edf2; border-radius: 99px; }
+    .fgq-ilerleme .progress-bar { background-color: #475569 !important; background-image: none !important; }
+    .fgq-ilerleme .progress-bar.bg-success { background-color: #16a34a !important; }
+    .fgq-ilerleme .progress-bar.bg-danger { background-color: #dc2626 !important; }
+    .fgq-sag { margin-left: auto; display: flex; gap: 8px; }
+
+    .fgq-kpi { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; margin-bottom: 8px; }
+    .fgq-kpi > div { background: #fff; border: 1px solid var(--c); border-left: 3px solid var(--k, #475569); border-radius: 8px; padding: 6px 11px; cursor: pointer; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; transition: background .12s, box-shadow .12s; }
+    .fgq-kpi > div:hover { background: #f8fafc; }
+    .fgq-kpi > div.secili { box-shadow: inset 0 0 0 1.5px #0f172a; }
+    .fgq-kpi .l { font-size: 10.5px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--s); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .fgq-kpi .v { font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--y); }
+    .fgq-kpi > div.dolu .v { color: var(--k); }
+
+    .fgq-kap { background: #fff; border: 1px solid var(--c); border-radius: 10px; padding: 0 0 2px; overflow: hidden; }
+    .fgq-kap .dataTables_wrapper .row:first-child { margin: 0; padding: 7px 10px; border-bottom: 1px solid var(--c); align-items: center; }
+    .fgq-kap .dataTables_filter label { font-size: 0; margin: 0; }
+    .fgq-kap .dataTables_filter input { height: 30px; width: 260px; border: 1px solid #d5dae1; border-radius: 8px; padding: 0 10px; font-size: 13px; margin: 0; box-shadow: none; }
+    .fgq-kap .dataTables_info { font-size: 12px; color: var(--s); padding: 6px 12px !important; }
+    .fgq-ozet { font-size: 12px; font-weight: 700; color: var(--i); }
+    .table-custom { border-collapse: separate; border-spacing: 0; margin: 0 !important; }
+    .table-custom thead th { background: #f8fafc !important; text-transform: uppercase; font-size: 10.5px; font-weight: 800; letter-spacing: .03em; color: var(--i); border-bottom: 1px solid #d5dae1 !important; padding: 8px 8px !important; text-align: center; white-space: nowrap; }
+    .table-custom tbody td { vertical-align: middle; font-size: 12.5px; color: var(--y); border-bottom: 1px solid #eef1f4; padding: 6px 8px !important; text-align: center; line-height: 1.25; }
+    .table-custom tbody tr:hover td { background-color: #f8fafc !important; }
+    .table-custom tbody td.text-end, .table-custom tbody td .text-end { text-align: center !important; }
+    .table-custom tbody td:nth-child(2) { font-weight: 700; white-space: nowrap; }
+    .table-custom tbody td:nth-child(n+7):nth-child(-n+10) { font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .table-custom .btn.btn-sm { width: 28px; height: 28px; padding: 0 !important; border-radius: 7px; border: 1px solid #d5dae1 !important; background: #fff; color: var(--i) !important; }
+    .table-custom .btn.btn-sm:hover { background: #0f172a; border-color: #0f172a !important; color: #fff !important; }
+    .table-custom .btn.sap-aktar-btn { color: #166534 !important; border-color: #bbf7d0 !important; background: #f0fdf4; }
+
+    /* durum rozetleri: dolu renk yerine yumuşak zemin */
+    .fgq .badge, #sapSplitModal .badge { font-size: 10.5px; font-weight: 800; border-radius: 999px; padding: 3px 9px; letter-spacing: 0; border: 1px solid transparent; }
+    .fgq .badge.bg-success, #sapSplitModal .badge.bg-success { background: #ecfdf3 !important; color: #166534 !important; border-color: #bbf7d0; }
+    .fgq .badge.bg-danger, #sapSplitModal .badge.bg-danger { background: #fef2f2 !important; color: #991b1b !important; border-color: #fecaca; }
+    .fgq .badge.bg-warning { background: #fffbeb !important; color: #92400e !important; border-color: #fcd34d; }
+    .fgq .badge.bg-secondary, .fgq .badge.bg-dark, .fgq .badge.bg-primary, .fgq .badge.bg-info { background: #f1f5f9 !important; color: #475569 !important; border-color: #e2e8f0; }
+    .fgq .text-primary { color: var(--y) !important; }
+
+    /* ---- aktarım penceresi ---- */
+    .modal-fullscreen-custom { width: 99vw; max-width: none; height: 98vh; margin: 1vh auto; }
+    #sapSplitModal .modal-content { border: 0; border-radius: 12px; overflow: hidden; }
+    #sapSplitModal .modal-header { background: #fff !important; padding: 8px 14px; border-bottom: 1px solid #e4e7ec; }
+    #sapSplitModal .modal-title { color: #0f172a !important; font-size: 14.5px !important; }
+    #sapSplitModal .modal-title i { color: #475569; }
+    #sapSplitModal .modal-header .btn { height: 32px; border-radius: 8px; font-size: 13px; font-weight: 700; padding: 0 13px !important; display: inline-flex; align-items: center; }
+    #sapSplitModal .modal-header .btn-outline-secondary { border-color: #d5dae1; color: #475569; background: #fff; }
+    #sapSplitModal .modal-header .btn-success { background: #0f172a; border-color: #0f172a; }
+    #sapSplitModal .modal-body .bg-light { background: #f4f6f8 !important; }
+    .fgq-blok { background: #fff; border: 1px solid #e4e7ec; border-radius: 10px; padding: 9px 11px 3px; margin-bottom: 8px; }
+    .fgq-blok .row { border: 0 !important; }
+    .sap-form-label { font-size: 10px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: #64748b; margin-bottom: 2px; white-space: nowrap; }
+    .sap-form-control { font-size: 12.5px; padding: 4px 8px; height: 30px; border-radius: 7px; border: 1px solid #d5dae1; width: 100%; color: #0f172a; }
+    .sap-form-control:focus, .sap-select:focus { border-color: #475569; box-shadow: 0 0 0 2px rgba(15,23,42,.10); outline: 0; }
+    .sap-select { font-size: 12.5px; padding: 2px 8px; height: 30px; border-radius: 7px; border: 1px solid #d5dae1; background-color: #fff; color: #0f172a !important; }
+    #sapCardCode { color: #0f172a !important; }
+    .fgq-satirlar { background: #fff; border: 1px solid #e4e7ec; border-radius: 10px; overflow: hidden; margin-bottom: 8px; }
+    .fgq-satirlar .fgq-sb { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-bottom: 1px solid #e4e7ec; }
+    .fgq-satirlar .fgq-sb b { font-size: 10.5px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: #475569; }
+    .fgq-satirlar .fgk-ust { padding: 0; margin-left: 14px; flex: 1; }
+    .sap-table { margin: 0 !important; }
+    .sap-table th { font-size: 10px; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; color: #475569; background: #f8fafc; border: 0; border-bottom: 1px solid #d5dae1; padding: 7px 6px; text-align: center !important; }
+    .sap-table td { padding: 5px 5px; border: 0; border-top: 1px solid #e4e7ec; vertical-align: middle; }
+    .sap-table tr:not(.fgk-satir) > td > input { width: 100%; height: 30px; border: 1px solid #d5dae1 !important; border-radius: 7px; background: #fff; font-size: 12.5px; padding: 0 7px !important; color: #0f172a; text-align: center; }
+    .sap-table tr:not(.fgk-satir) > td:nth-child(3) > input { text-align: left; font-weight: 700; }
+    .sap-table tr:not(.fgk-satir) > td > input.row-total { border-color: transparent !important; background: transparent !important; font-size: 13px; }
+    .sap-table tr:not(.fgk-satir) > td > input:focus { outline: 0; border-color: #475569 !important; box-shadow: 0 0 0 2px rgba(15,23,42,.10); }
+    .sap-table .delete-row-btn { color: #94a3b8 !important; }
+    .sap-table .delete-row-btn:hover { color: #dc2626 !important; }
+    .select2-container--bootstrap-5 .select2-selection { font-size: 12px; min-height: 30px; border-radius: 7px; border: 1px solid #d5dae1; padding: 4px 8px; }
+    .select2-container--bootstrap-5 .select2-selection:focus { border-color: #475569; box-shadow: none; }
+    .select2-results__option { font-size: 12px; }
+    .fgq-toplam { display: flex; justify-content: flex-end; align-items: stretch; background: #fff; border: 1px solid #e4e7ec; border-radius: 10px; padding: 7px 10px; }
+    .fgq-toplam > span { display: flex; flex-direction: column; align-items: flex-end; padding: 0 16px; border-left: 1px solid #e4e7ec; font-size: 10px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: #64748b; white-space: nowrap; }
+    .fgq-toplam > span:first-child { border-left: 0; }
+    .fgq-toplam b { font-size: 14px; letter-spacing: 0; color: #0f172a; font-variant-numeric: tabular-nums; }
+    .fgq-toplam .genel { background: #0f172a; border-radius: 8px; border-left: 0; padding: 4px 16px; color: #cbd5e1; margin-left: 8px; }
+    .fgq-toplam .genel b { color: #fff !important; font-size: 16px !important; }
+    #faturaPreviewModal .modal-header { background: #0f172a !important; }
+    /* liste: sayfaya sığsın, satırlar alçak kalsın */
+    .fgq-kap { overflow-x: auto; }
+    .fgq-kap thead th, .fgq-kap thead td { position: static !important; }
+    .table-custom thead th { padding: 7px 5px !important; font-size: 10px; }
+    .table-custom thead tr:not(:first-child) th, .table-custom thead tr:not(:first-child) td { padding: 4px 4px !important; background: #fff !important; }
+    .table-custom thead input, .table-custom thead select { height: 26px !important; font-size: 11.5px !important; border: 1px solid #d5dae1 !important; border-radius: 6px !important; padding: 0 6px !important; }
+    .table-custom tbody td { padding: 5px 6px !important; font-size: 12px; }
+    .table-custom tbody td:nth-child(3) { max-width: 190px; }
+    .table-custom tbody td:last-child { min-width: 210px; font-size: 11.5px; color: var(--i); text-align: left; }
+    .table-custom tbody td:last-child * { text-align: left !important; }
+    /* liste sütunları sabit oranlı: 12 sütun yatay kaydırmasız sığar (başlık iki satıra kırılabilir) */
+    #mutabakatTable { table-layout: fixed; width: 100% !important; }
+    #mutabakatTable thead th { white-space: normal; line-height: 1.15; overflow: hidden; }
+    #mutabakatTable th:nth-child(1) { width: 5% !important; } #mutabakatTable th:nth-child(2) { width: 12.5% !important; } #mutabakatTable th:nth-child(3) { width: 13.5% !important; }
+    #mutabakatTable th:nth-child(4) { width: 7% !important; } #mutabakatTable th:nth-child(5) { width: 6% !important; } #mutabakatTable th:nth-child(6) { width: 5.5% !important; }
+    #mutabakatTable th:nth-child(7) { width: 6.5% !important; } #mutabakatTable th:nth-child(8) { width: 6.5% !important; } #mutabakatTable th:nth-child(9) { width: 9.5% !important; }
+    #mutabakatTable th:nth-child(10) { width: 9.5% !important; } #mutabakatTable th:nth-child(11) { width: 7.5% !important; } #mutabakatTable th:nth-child(12) { width: 11% !important; }
+    #mutabakatTable tbody td { overflow-wrap: anywhere; }
+    #mutabakatTable tbody td:nth-child(2) { white-space: normal; font-size: 11.5px; }
+    #mutabakatTable tbody td:nth-child(n+7):nth-child(-n+10) { white-space: normal; overflow-wrap: normal; font-size: 11.5px; }
+    #mutabakatTable tbody td:last-child { min-width: 0; font-size: 11px; }
+    #mutabakatTable .badge { white-space: normal; line-height: 1.15; }
+    #mutabakatTable .badge.badge-status { font-size: 10.5px; padding: 3px 8px; border-radius: 999px; }
+    #mutabakatTable th:nth-child(2) { width: 11.5% !important; } #mutabakatTable th:nth-child(3) { width: 12.5% !important; } #mutabakatTable th:nth-child(4) { width: 7.5% !important; }
+    #mutabakatTable th:nth-child(6) { width: 5% !important; } #mutabakatTable th:nth-child(9) { width: 9% !important; } #mutabakatTable th:nth-child(10) { width: 9% !important; }
+    #mutabakatTable th:nth-child(11) { width: 7% !important; } #mutabakatTable th:nth-child(12) { width: 14.5% !important; }
+    #mutabakatTable tbody td:nth-child(4) { white-space: nowrap; overflow-wrap: normal; }
+    #mutabakatTable tbody td:last-child, #mutabakatTable tbody td:last-child * { white-space: normal !important; overflow-wrap: anywhere; }
+    #mutabakatTable tbody td { overflow: hidden; }
+    /* son oranlar (1116 px çerçevede ölçüldü): belge no ve tutarlar tek satır, satıcı kelimeden kırılır */
+    #mutabakatTable th:nth-child(1) { width: 4% !important; } #mutabakatTable th:nth-child(2) { width: 13% !important; } #mutabakatTable th:nth-child(3) { width: 13% !important; }
+    #mutabakatTable th:nth-child(4) { width: 7% !important; } #mutabakatTable th:nth-child(5) { width: 5.5% !important; } #mutabakatTable th:nth-child(6) { width: 4.5% !important; }
+    #mutabakatTable th:nth-child(7) { width: 6% !important; } #mutabakatTable th:nth-child(8) { width: 6.5% !important; } #mutabakatTable th:nth-child(9) { width: 9.5% !important; }
+    #mutabakatTable th:nth-child(10) { width: 9.5% !important; } #mutabakatTable th:nth-child(11) { width: 8% !important; } #mutabakatTable th:nth-child(12) { width: 13.5% !important; }
+    #mutabakatTable tbody td { overflow-wrap: normal; padding: 5px 4px !important; }
+    #mutabakatTable tbody td:nth-child(2) { white-space: nowrap; font-size: 11px; letter-spacing: -.01em; }
+    #mutabakatTable tbody td:nth-child(n+7):nth-child(-n+10) { white-space: nowrap; font-size: 11px; }
+    #mutabakatTable tbody td:nth-child(n+7):nth-child(-n+10) * { white-space: nowrap; }
+    #mutabakatTable .badge { white-space: nowrap; }
+    #mutabakatTable .badge.badge-status { font-size: 10px; padding: 3px 7px; }
+    #mutabakatTable tbody td:last-child { font-size: 10.5px; line-height: 1.3; padding-right: 8px !important; word-break: break-word; }
+    #mutabakatTable thead th { font-size: 9.5px; padding: 7px 3px !important; }    #mutabakatTable tbody td:last-child div { min-width: 0 !important; }   /* satırı çizen betik 200 px en az genişlik veriyor: sütunu taşırıyordu */
+    #mutabakatTable th:nth-child(2) { width: 12% !important; } #mutabakatTable th:nth-child(3) { width: 14.5% !important; } #mutabakatTable th:nth-child(9) { width: 9% !important; } #mutabakatTable th:nth-child(10) { width: 9% !important; } #mutabakatTable th:nth-child(12) { width: 14% !important; }
+    /* açıklama iki satır; tamamı üzerine gelince (title) ve tıklayınca açılır */
+    #mutabakatTable tbody td:last-child div { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
+    #mutabakatTable tbody td:last-child div.acik { display: block; }
+    #mutabakatTable tbody td:nth-child(3) div { min-width: 0 !important; }
+    /* işlem sütunu: seçim kutusu + çerçevesiz simgeler */
+    #mutabakatTable th:nth-child(1) { width: 12.5% !important; } #mutabakatTable th:nth-child(2) { width: 13% !important; } #mutabakatTable th:nth-child(3) { width: 10.5% !important; }
+    .fgq-islem { gap: 2px !important; justify-content: center !important; padding-left: 0 !important; }
+    .fgq-ik.pasif, .fgq-ik.pasif:hover { color: #d5dbe3 !important; background: none !important; cursor: default; pointer-events: none; }
+    .fgq-sec.pasif { opacity: .3; cursor: default; }
+    /* 13 sütun: Temsilci / Aşama eklendi */
+    #mutabakatTable th:nth-child(1) { width: 11.5% !important; } #mutabakatTable th:nth-child(2) { width: 11% !important; } #mutabakatTable th:nth-child(3) { width: 9.5% !important; } #mutabakatTable th:nth-child(4) { width: 6.5% !important; }
+    #mutabakatTable th:nth-child(5) { width: 5.5% !important; } #mutabakatTable th:nth-child(6) { width: 4% !important; } #mutabakatTable th:nth-child(7) { width: 6% !important; } #mutabakatTable th:nth-child(8) { width: 6% !important; }
+    #mutabakatTable th:nth-child(9) { width: 8% !important; } #mutabakatTable th:nth-child(10) { width: 8% !important; } #mutabakatTable th:nth-child(11) { width: 7% !important; } #mutabakatTable th:nth-child(13) { width: 10% !important; }
+    #mutabakatTable th:nth-child(1) { width: 12.4% !important; } #mutabakatTable th:nth-child(2) { width: 10.6% !important; } #mutabakatTable th:nth-child(3) { width: 9% !important; } #mutabakatTable th:nth-child(4) { width: 6.3% !important; }
+    #mutabakatTable th:nth-child(5) { width: 5.4% !important; } #mutabakatTable th:nth-child(6) { width: 3.6% !important; } #mutabakatTable th:nth-child(7) { width: 5.9% !important; } #mutabakatTable th:nth-child(8) { width: 5.9% !important; }
+    #mutabakatTable th:nth-child(9) { width: 8.8% !important; } #mutabakatTable th:nth-child(10) { width: 8.8% !important; } #mutabakatTable th:nth-child(11) { width: 7% !important; } #mutabakatTable th:nth-child(12) { width: 7.1% !important; } #mutabakatTable th:nth-child(13) { width: 9.2% !important; }
+    #mutabakatTable th, #mutabakatTable td { padding-left: 2px !important; padding-right: 2px !important; }
+    .fgq-kpi { display: grid !important; grid-template-columns: repeat(8, minmax(0, 1fr)) !important; }
+    .fgq-toplu .fgq-tem { border-color: #cbd5e1 !important; background: #fff !important; color: #0f172a !important; }
+    /* Dar ekran (menüler açık, ≈1150 px): 13 sütun sığmıyor → Açıklama sütunu gizlenir, metni Durum rozetinin ipucunda ve tıklayınca açılan aşama penceresinde durur. Geniş ekranda sütun görünür. */
+    @@media (max-width: 1300px) {
+        #mutabakatTable tr > :nth-child(12) { display: none; }
+        #mutabakatTable th:nth-child(1) { width: 13.5% !important; } #mutabakatTable th:nth-child(2) { width: 12% !important; } #mutabakatTable th:nth-child(3) { width: 10% !important; } #mutabakatTable th:nth-child(4) { width: 6.6% !important; }
+        #mutabakatTable th:nth-child(5) { width: 6% !important; } #mutabakatTable th:nth-child(6) { width: 3.8% !important; } #mutabakatTable th:nth-child(7) { width: 6.2% !important; } #mutabakatTable th:nth-child(8) { width: 6.2% !important; }
+        #mutabakatTable th:nth-child(9) { width: 9.3% !important; } #mutabakatTable th:nth-child(10) { width: 9.3% !important; } #mutabakatTable th:nth-child(11) { width: 7.3% !important; } #mutabakatTable th:nth-child(13) { width: 9.8% !important; }
+    }
+    @@media (min-width: 1301px) {
+        #mutabakatTable th:nth-child(1) { width: 9% !important; } #mutabakatTable th:nth-child(2) { width: 10% !important; } #mutabakatTable th:nth-child(3) { width: 11% !important; } #mutabakatTable th:nth-child(4) { width: 6% !important; }
+        #mutabakatTable th:nth-child(5) { width: 6% !important; } #mutabakatTable th:nth-child(6) { width: 4% !important; } #mutabakatTable th:nth-child(7) { width: 6% !important; } #mutabakatTable th:nth-child(8) { width: 6% !important; }
+        #mutabakatTable th:nth-child(9) { width: 8% !important; } #mutabakatTable th:nth-child(10) { width: 8% !important; } #mutabakatTable th:nth-child(11) { width: 7.5% !important; } #mutabakatTable th:nth-child(12) { width: 11% !important; } #mutabakatTable th:nth-child(13) { width: 7.5% !important; }
+    }
+    #mutabakatTable tbody td:nth-child(12) div { text-align: center !important; overflow: hidden; }
+    #mutabakatTable tbody td:nth-child(12), #mutabakatTable tbody td:nth-child(12) *, #mutabakatTable tbody td:nth-child(13), #mutabakatTable .fgq-ta * { text-align: center !important; }
+    #mutabakatTable .fgq-as { align-items: center !important; width: 100%; } #mutabakatTable .fgq-as .n { justify-content: center; } #mutabakatTable .fgq-temad { width: 100%; }
+    .fgq-ta, .fgq-ta * { text-align: center !important; } .fgq-as { align-self: center; } .fgq-as .t { white-space: nowrap !important; } .fgq-temad { display: block; }
+    /* İşlem sütunu dar (kullanıcı: "işlem sütunu çok geniş"): simgeler sıkı; kazanılan yer tutar sütunlarına */
+    .fgq-ik { width: 18px !important; font-size: 12.5px !important; } .fgq-islem { gap: 1px !important; } .fgq-sec { margin-right: 3px !important; }
+    #mutabakatTable th:nth-child(1) { width: 6.6% !important; } #mutabakatTable th:nth-child(3) { width: 12% !important; } #mutabakatTable th:nth-child(9) { width: 8.7% !important; } #mutabakatTable th:nth-child(10) { width: 8.7% !important; }
+    @@media (max-width: 1300px) { #mutabakatTable th:nth-child(1) { width: 10.6% !important; } #mutabakatTable th:nth-child(3) { width: 10% !important; } #mutabakatTable th:nth-child(9) { width: 10.6% !important; } #mutabakatTable th:nth-child(10) { width: 10.4% !important; } #mutabakatTable th:nth-child(11) { width: 7.5% !important; } }
+    #mutabakatTable .fgq-tem { white-space: nowrap !important; line-height: 22px; }
+    .fgq-tl, .fgq-kur { display: block; white-space: nowrap; font-variant-numeric: tabular-nums; } .fgq-tl { font-size: 12px; font-weight: 600; color: #0f172a; } .fgq-kur { font-size: 11px; color: #64748b; }
+    .fgq-ta { display: flex; flex-direction: column; align-items: stretch; gap: 3px; padding: 2px 0; }
+    .fgq-tem { width: 100%; height: 24px; border: 1px solid #cbd5e1; border-radius: 5px; font-size: 11.5px; padding: 0 2px; background: #fff; color: #0f172a; }
+    .fgq-tem:has(option[value=""]:checked) { border-color: #f0b44c; background: #fffbeb; color: #92400e; }
+    .fgq-temad { font-size: 12px; font-weight: 600; color: #0f172a; text-align: center; }
+    .fgq-as { border: 0; background: none; padding: 1px 0; display: flex; flex-direction: column; align-items: center; gap: 2px; border-radius: 5px; }
+    .fgq-as:hover { background: #f1f5f9; }
+    .fgq-as .n { display: flex; gap: 3px; } .fgq-as .n i { width: 17px; height: 4px; border-radius: 2px; background: #e2e8f0; } .fgq-as .n i.d { background: #64748b; }
+    .fgq-as .t { font-size: 11px; font-weight: 600; color: #475569; white-space: nowrap; }
+    .fgq-as.a3 .n i.d { background: #d97706; } .fgq-as.a3 .t { color: #92400e; }
+    .fgq-as.a4 .n i.d { background: #16a34a; } .fgq-as.a4 .t { color: #166534; }
+    .fgq-as.red .n i.d { background: #dc2626; } .fgq-as.red .t, .fgq-as.ax .t { color: #b91c1c; }
+    .fgq-on { display: flex; gap: 3px; justify-content: center; }
+    .fgq-ob { border: 1px solid #cbd5e1; border-radius: 5px; background: #fff; font-size: 11px; font-weight: 600; padding: 1px 5px; white-space: nowrap; }
+    .fgq-ob.iyi { color: #166534; border-color: #86efac; } .fgq-ob.iyi:hover { background: #ecfdf3; } .fgq-ob.kotu { color: #b91c1c; border-color: #fca5a5; } .fgq-ob.kotu:hover { background: #fdecec; }
+    .fgq-toplu { display: flex; align-items: center; gap: 8px; white-space: nowrap; font-size: 12.5px; }
+    .fgq-toplu .fgq-tem { width: 210px; height: 30px; font-size: 12.5px; } .fgq-toplu .fgq-dgm { height: 30px; } .fgq-toplu :disabled { opacity: .45; cursor: default; }
+    .fgq-tumu { display: inline-flex; align-items: center; gap: 5px; margin: 0; font-weight: 600; color: #0f172a; cursor: pointer; } .fgq-tumu input { accent-color: #0f172a; }
+    .fgq-secsay { color: #64748b; font-variant-numeric: tabular-nums; }
+    .fgq-adim { display: flex; gap: 4px; margin-bottom: 12px; } .fgq-adim > div { flex: 1; text-align: center; border-top: 4px solid #e2e8f0; padding-top: 6px; color: #94a3b8; font-size: 12px; }
+    .fgq-adim > div b { display: block; font-size: 13px; } .fgq-adim > div.d { border-color: #64748b; color: #0f172a; } .fgq-adim > div.simdi { border-color: #d97706; font-weight: 700; }
+    .fgq-adim > div:last-child.d { border-color: #16a34a; } .fgq-adim.red > div.d { border-color: #dc2626; }
+    .fgq-gb { display: grid; grid-template-columns: max-content 1fr; gap: 3px 12px; font-size: 12.5px; margin-bottom: 10px; } .fgq-gb span { color: #64748b; } .fgq-gb .kotu { color: #b91c1c; }
+    .fgq-gt { width: 100%; font-size: 12.5px; border-collapse: collapse; } .fgq-gt th { text-align: left; color: #64748b; font-weight: 600; border-bottom: 1px solid #e2e8f0; padding: 4px 6px; } .fgq-gt td { padding: 4px 6px; border-bottom: 1px solid #f1f5f9; vertical-align: top; } .fgq-gt td:first-child { white-space: nowrap; }
+    #mutabakatTable tbody td:nth-child(5) .badge, #mutabakatTable tbody td:nth-child(11) .badge { white-space: normal; line-height: 1.25; } #mutabakatTable th:nth-child(12) { width: 8% !important; }
+    .fgq-ik.cari { color: #ea580c; } button.fgq-ik.cari:hover { background: #fff3e8; color: #c2410c; } button.fgq-ik.kamyon:hover { background: #fdecec; color: #b91c1c; }
+    .fgq-tur { display: block; width: max-content; margin: 0 auto 2px; padding: 0 7px; border-radius: 9px; background: #eef1f4; color: #475569; font-size: 10px; font-weight: 600; line-height: 16px; }
+    .fgq-tur.hizmet { background: #f3e8ff; color: #6b21a8; }
+    #fgqDurumlar { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-left: 6px; }
+    .fgq-dr { padding: 2px 9px; border-radius: 10px; font-size: 11.5px; font-weight: 600; white-space: nowrap; background: #eef1f4; color: #475569; }
+    .fgq-dr.iyi { background: #ecfdf3; color: #166534; } .fgq-dr.uyari { background: #fff7e6; color: #92400e; } .fgq-dr.kotu { background: #fdecec; color: #b91c1c; }
+    .fgq-db { border: 1px solid #cbd5e1; background: #fff; color: #0f172a; border-radius: 6px; padding: 2px 9px; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+    .fgq-db:hover { background: #f1f5f9; } .fgq-db.koyu { background: #0f172a; border-color: #0f172a; color: #fff; }
+    #sapSplitModal.fgq-salt .col-6.bg-light :is(input, select, .select2, .delete-row-btn, label) { pointer-events: none; }
+    #sapSplitModal.fgq-salt .delete-row-btn { visibility: hidden; }
+    .fgq-islem { display: flex; align-items: center; justify-content: flex-start; gap: 3px; padding-left: 4px; white-space: nowrap; }
+    .fgq-sec, .fgq-sec-bos { flex: none; width: 14px; height: 14px; margin: 0 4px 0 0; accent-color: #0f172a; }
+    .fgq-ik { flex: none; width: 22px; height: 24px; border: 0; background: none; padding: 0; border-radius: 5px; font-size: 13px; display: inline-flex; align-items: center; justify-content: center; color: #64748b; }
+    button.fgq-ik:hover { background: #eef1f4; color: #0f172a; }
+    .fgq-ik.arac { color: #475569; }
+    .fgq-ik.aktar { color: #16a34a; }
+    button.fgq-ik.aktar:hover { background: #ecfdf3; color: #166534; }
+    .fgq-ik.kamyon { color: #dc2626; }
+    #mutabakatTable tbody tr.fgq-secili td { background: #f1f5f9 !important; }
+    /* kabuk temasının dolu renkli rozetlerini ez (kimlik seçicisiyle) */
+    #mutabakatTable .badge.bg-success { background: #ecfdf3 !important; color: #166534 !important; border-color: #bbf7d0 !important; }
+    #mutabakatTable .badge.bg-danger { background: #fef2f2 !important; color: #991b1b !important; border-color: #fecaca !important; }
+    #mutabakatTable .badge.bg-warning { background: #fffbeb !important; color: #92400e !important; border-color: #fcd34d !important; }
+    #mutabakatTable .badge.bg-secondary, #mutabakatTable .badge.bg-dark, #mutabakatTable .badge.bg-primary, #mutabakatTable .badge.bg-info { background: #f1f5f9 !important; color: #475569 !important; border-color: #e2e8f0 !important; }    /* aktarım penceresi: fatura görüntüsü %42, giriş %58 */
+    #sapSplitModal .modal-body > .row > .col-6:first-child { width: 42%; }
+    #sapSplitModal .modal-body > .row > .col-6:last-child { width: 58%; }
+    #sapLinesTable { table-layout: fixed; width: 100%; }
+    #sapLinesTable .select2-container { width: 100% !important; }
+    #sapLinesTable .fgg .fg-alan { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+    #sapLinesTable .fgg .fg-alan > label { grid-column: span 3; }
+    #sapLinesTable .fgg .fg-alan > label:nth-child(5) { grid-column: span 4; }
+    #sapLinesTable .fgg .fg-alan > label:nth-child(6), #sapLinesTable .fgg .fg-alan > label:nth-child(7) { grid-column: span 2; }
+    #sapLinesTable .fgg .fg-alan > label:nth-child(8) { grid-column: span 4; }
+    /* aktarım satırları: sayı kutularında ok yok, tutar kesilmez */
+    .sap-table input[type=number]::-webkit-outer-spin-button, .sap-table input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    .sap-table input[type=number] { -moz-appearance: textfield; }
+    .sap-table tr:not(.fgk-satir) > td > input.row-total { padding: 0 2px !important; font-variant-numeric: tabular-nums; }
 </style>
 
-<div class="container-fluid py-3">
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <h2 class="h5 mb-0 text-gray-800 fw-bold"><i class="fas fa-file-invoice me-2 text-primary"></i> QNB - SAP Alış Faturası Mutabakat Raporu</h2>
-        <div>
-            <button class="btn btn-success btn-sm rounded-pill px-3 d-none" id="btnExport" onclick="exportToExcel()">
-                <i class="fas fa-file-excel me-1"></i> Excel'e Aktar
-            </button>
-        </div>
+<div class="container-fluid py-2 fgq-kok fgq" lang="tr">
+    <div class="d-flex justify-content-between align-items-center mb-2 fgq-baslik">
+        <h2 class="h5 mb-0 fw-bold"><i class="fas fa-file-invoice me-2"></i> QNB Faturaları — SAP Mutabakatı Ve Aktarım</h2>
     </div>
 
     <!-- HATA UYARI KUTUSU -->
-    <div id="errorAlert" class="alert alert-danger d-none fw-bold" role="alert" style="font-size:14px; white-space: pre-wrap;"></div>
+    <div id="errorAlert" class="alert alert-danger d-none fw-bold py-2" role="alert" style="font-size:13px; white-space: pre-wrap;"></div>
 
-    <div class="card dash-card mb-4 border-top border-primary border-3">
-        <div class="card-body py-3">
-            <form id="filterForm" onsubmit="startFetchingData(event)">
-                <div class="row g-3 align-items-end">
-                    <div class="col-md-3">
-                        <label class="form-label text-xs text-uppercase text-muted mb-1">Başlangıç Tarihi</label>
-                        <input type="date" id="startDate" class="form-control form-control-sm px-3" value="@ViewBag.StartDate" required />
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label text-xs text-uppercase text-muted mb-1">Bitiş Tarihi</label>
-                        <input type="date" id="endDate" class="form-control form-control-sm px-3" value="@ViewBag.EndDate" required />
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label text-xs text-uppercase text-muted mb-1">Veritabanı (Bağlantı)</label>
-                        <select id="dbSelection" class="form-select form-select-sm px-3">
-                            @foreach (var s in (ViewBag.QnbSirketler as List<KeyValuePair<string, string>>) ?? new List<KeyValuePair<string, string>>())
-                            {
-                                <option value="@s.Key" selected="@((string)ViewBag.SelectedDb == s.Key)">@s.Value</option>
-                            }
-                        </select>
-                    </div>
-                    <div class="col-md-3">
-                        <button type="submit" id="btnFetch" class="btn btn-primary btn-sm w-100 fw-bold shadow-sm">
-                            <i class="fas fa-search me-1"></i> Verileri Çek ve Karşılaştır
-                        </button>
-                    </div>
-                </div>
-            </form>
-        </div>
+    <form id="filterForm" class="fgq-cubuk" onsubmit="startFetchingData(event)">
+        <label for="startDate">Başlangıç</label>
+        <input type="date" id="startDate" value="@ViewBag.StartDate" required />
+        <label for="endDate">Bitiş</label>
+        <input type="date" id="endDate" value="@ViewBag.EndDate" required />
+        <label for="dbSelection">Şirket</label>
+        <select id="dbSelection">
+            @foreach (var s in (ViewBag.QnbSirketler as List<KeyValuePair<string, string>>) ?? new List<KeyValuePair<string, string>>())
+            {
+                <option value="@s.Key" selected="@((string)ViewBag.SelectedDb == s.Key)">@s.Value</option>
+            }
+        </select>
+        <button type="submit" id="btnFetch" class="fgq-dgm ana"><i class="fas fa-search"></i> Getir</button>
+        <span id="progressContainer" class="fgq-ilerleme d-none">
+            <span id="progressText">Faturalar Bekleniyor...</span>
+            <span class="progress"><span id="progressBar" class="progress-bar" role="progressbar" style="width: 0%;"></span></span>
+            <span id="progressCount">0 / 0</span>
+        </span>
+        <span class="fgq-sag">
+            <button type="button" class="fgq-dgm d-none" id="btnExport" onclick="exportToExcel()"><i class="fas fa-file-excel"></i> Excel</button>
+        </span>
+    </form>
+
+    <div class="fgq-kpi d-none" id="kpiContainer">
+        <div onclick="filterByStatus('all')" style="--k:#475569"><span class="l">QNB Gelen</span><span class="v" id="kpiTotal">0</span></div>
+        <div onclick="filterByStatus('eslesti')" style="--k:#16a34a"><span class="l">Tam Eşleşen</span><span class="v" id="kpiMatched">0</span></div>
+        <div onclick="filterByStatus('eslesmedi')" style="--k:#dc2626"><span class="l">Uyuşmazlık</span><span class="v" id="kpiUnmatched">0</span></div>
+        <div onclick="filterByStatus('sapyok')" style="--k:#d97706"><span class="l">SAP'de Yok</span><span class="v" id="kpiMissing">0</span></div>
+        <div onclick="filterByStatus('mukerrer')" style="--k:#7c3aed"><span class="l">Mükerrer</span><span class="v" id="kpiMukerrer">0</span></div>
+        <div onclick="filterByStatus('ticari_red')" style="--k:#dc2626"><span class="l">Ticari Red</span><span class="v" id="kpiTicariRed">0</span></div>
+        <div onclick="filterByStatus('onayda')" style="--k:#d97706"><span class="l">Onayda</span><span class="v" id="kpiOnayda">0</span></div>
+        <div onclick="filterByStatus('gib_iptal')" style="--k:#dc2626"><span class="l">GİB İptal</span><span class="v" id="kpiGibIptal">0</span></div>
     </div>
 
-    <div id="progressContainer" class="card dash-card mb-4 d-none border-0 shadow-sm">
-        <div class="card-body py-3">
-            <div class="d-flex justify-content-between align-items-center mb-1">
-                <span class="text-sm fw-bold text-primary" id="progressText">Faturalar Bekleniyor...</span>
-                <span class="text-xs text-muted" id="progressCount">0 / 0</span>
-            </div>
-            <div class="progress" style="height: 10px;">
-                <div id="progressBar" class="progress-bar progress-bar-striped progress-bar-animated bg-primary" role="progressbar" style="width: 0%;"></div>
-            </div>
+    <div id="fgqTopluYer" class="d-none">
+        <div class="fgq-toplu" id="fgqToplu">
+            <label class="fgq-tumu"><input type="checkbox" id="fgqTumu"> Tümünü Seç</label>
+            <span class="fgq-secsay" id="fgqSecSay">Seçili: 0</span>
+            <select id="fgqTopluTem" class="fgq-tem" disabled><option value="">Seçilenlere Temsilci Ata…</option></select>
+            <button type="button" class="fgq-dgm ana" id="fgqOnay" disabled><i class="fas fa-paper-plane"></i> Seçilenleri SAP'ye İşle (<span>0</span>)</button>
+            <button type="button" class="fgq-dgm" id="fgqTopluOnay" disabled><i class="fas fa-check"></i> Seçilenleri Onayla (<span>0</span>)</button>
         </div>
     </div>
-
-    <div class="row mb-4 d-none" id="kpiContainer">
-        <!-- QNB Gelen -->
-        <div class="col mb-2" onclick="filterByStatus('all')" style="cursor: pointer;">
-            <div class="card dash-card filter-card h-100 py-2 border-start border-4 border-primary">
-                <div class="card-body px-2 py-1">
-                    <div class="row align-items-center g-0">
-                        <div class="col me-2">
-                            <div class="text-xs fw-bold text-primary text-uppercase mb-1" style="font-size:10px;">QNB Gelen</div>
-                            <div class="h5 mb-0 fw-bold text-gray-800" id="kpiTotal">0</div>
-                        </div>
-                        <div class="col-auto"><div class="icon-box bg-primary text-white" style="width:30px;height:30px;font-size:14px;"><i class="fas fa-file-invoice"></i></div></div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Tam Eşleşen -->
-        <div class="col mb-2" onclick="filterByStatus('eslesti')" style="cursor: pointer;">
-            <div class="card dash-card filter-card h-100 py-2 border-start border-4 border-success">
-                <div class="card-body px-2 py-1">
-                    <div class="row align-items-center g-0">
-                        <div class="col me-2">
-                            <div class="text-xs fw-bold text-success text-uppercase mb-1" style="font-size:10px;">Tam Eşleşen</div>
-                            <div class="h5 mb-0 fw-bold text-gray-800" id="kpiMatched">0</div>
-                        </div>
-                        <div class="col-auto"><div class="icon-box bg-success text-white" style="width:30px;height:30px;font-size:14px;"><i class="fas fa-check-double"></i></div></div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Uyuşmazlık -->
-        <div class="col mb-2" onclick="filterByStatus('eslesmedi')" style="cursor: pointer;">
-            <div class="card dash-card filter-card h-100 py-2 border-start border-4 border-danger">
-                <div class="card-body px-2 py-1">
-                    <div class="row align-items-center g-0">
-                        <div class="col me-2">
-                            <div class="text-xs fw-bold text-danger text-uppercase mb-1" style="font-size:10px;">Uyuşmazlık</div>
-                            <div class="h5 mb-0 fw-bold text-gray-800" id="kpiUnmatched">0</div>
-                        </div>
-                        <div class="col-auto"><div class="icon-box bg-danger text-white" style="width:30px;height:30px;font-size:14px;"><i class="fas fa-times-circle"></i></div></div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- SAP'de Yok -->
-        <div class="col mb-2" onclick="filterByStatus('sapyok')" style="cursor: pointer;">
-            <div class="card dash-card filter-card h-100 py-2 border-start border-4 border-warning">
-                <div class="card-body px-2 py-1">
-                    <div class="row align-items-center g-0">
-                        <div class="col me-2">
-                            <div class="text-xs fw-bold text-warning text-uppercase mb-1" style="font-size:10px;">SAP'de Yok</div>
-                            <div class="h5 mb-0 fw-bold text-gray-800" id="kpiMissing">0</div>
-                        </div>
-                        <div class="col-auto"><div class="icon-box bg-warning text-white" style="width:30px;height:30px;font-size:14px;"><i class="fas fa-search-minus"></i></div></div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Mükerrer -->
-        <div class="col mb-2" onclick="filterByStatus('mukerrer')" style="cursor: pointer;">
-            <div class="card dash-card filter-card h-100 py-2 border-start border-4 border-dark">
-                <div class="card-body px-2 py-1">
-                    <div class="row align-items-center g-0">
-                        <div class="col me-2">
-                            <div class="text-xs fw-bold text-dark text-uppercase mb-1" style="font-size:10px;">Mükerrer</div>
-                            <div class="h5 mb-0 fw-bold text-gray-800" id="kpiMukerrer">0</div>
-                        </div>
-                        <div class="col-auto"><div class="icon-box bg-dark text-white" style="width:30px;height:30px;font-size:14px;"><i class="fas fa-copy"></i></div></div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- YENİ: Ticari Red -->
-        <div class="col mb-2" onclick="filterByStatus('ticari_red')" style="cursor: pointer;">
-            <div class="card dash-card filter-card h-100 py-2 border-start border-4 border-danger" style="border-left-color: #e74a3b !important;">
-                <div class="card-body px-2 py-1">
-                    <div class="row align-items-center g-0">
-                        <div class="col me-2">
-                            <div class="text-xs fw-bold text-danger text-uppercase mb-1" style="font-size:10px;">Ticari Red</div>
-                            <div class="h5 mb-0 fw-bold text-gray-800" id="kpiTicariRed">0</div>
-                        </div>
-                        <div class="col-auto"><div class="icon-box bg-danger text-white" style="width:30px;height:30px;font-size:14px;"><i class="fas fa-ban"></i></div></div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- YENİ: GİB İptal -->
-        <div class="col mb-2" onclick="filterByStatus('gib_iptal')" style="cursor: pointer;">
-            <div class="card dash-card filter-card h-100 py-2 border-start border-4 border-danger" style="border-left-color: #e74a3b !important;">
-                <div class="card-body px-2 py-1">
-                    <div class="row align-items-center g-0">
-                        <div class="col me-2">
-                            <div class="text-xs fw-bold text-danger text-uppercase mb-1" style="font-size:10px;">GİB İptal</div>
-                            <div class="h5 mb-0 fw-bold text-gray-800" id="kpiGibIptal">0</div>
-                        </div>
-                        <div class="col-auto"><div class="icon-box bg-danger text-white" style="width:30px;height:30px;font-size:14px;"><i class="fas fa-trash-alt"></i></div></div>
-                    </div>
-                </div>
-            </div>
-        </div>
+    <div class="modal fade" id="fgqGecmisModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+            <div class="modal-header py-2"><h5 class="modal-title fs-6 fw-bold" id="fgqGecmisBaslik">Fatura Aşaması</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button></div>
+            <div class="modal-body" id="fgqGecmisGovde"></div>
+        </div></div>
     </div>
 
-    <div class="card dash-card p-2 shadow-sm d-none" id="tableContainer">
-        <div class="card-body p-0">
-            <div class="table-responsive">
-                <table id="mutabakatTable" class="table table-custom align-middle w-100 mb-0">
-                    <thead>
-                        <tr>
-                            <th class="text-center" style="width: 70px;">İşlemler</th>
-                            <th>Belge No</th>
-                            <th>Satıcı Unvan</th>
-                            <th>Belge Tarihi</th>
-                            <th class="text-center">QNB Durumu</th>
-                            <th class="text-center">İrsaliye</th>
-                            <th>QNB KDV</th>
-                            <th>SAP KDV</th>
-                            <th>QNB Toplam</th>
-                            <th>SAP Toplam</th>
-                            <th class="text-center">Durum</th>
-                            <th>Hata Sebebi</th>
-                        </tr>
-                    </thead>
-                    <tbody id="mutabakatTbody">
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </div>
+    <section class="fgq-kap d-none" id="tableContainer">
+        <table id="mutabakatTable" class="table table-custom align-middle w-100 mb-0">
+            <thead>
+                <tr>
+                    <th style="width: 76px;">İşlem</th>
+                    <th>Belge No</th>
+                    <th>Satıcı Unvan</th>
+                    <th>Belge Tarihi</th>
+                    <th>QNB Durumu</th>
+                    <th>İrsaliye</th>
+                    <th>QNB KDV</th>
+                    <th>SAP KDV</th>
+                    <th>QNB Toplam</th>
+                    <th>SAP Toplam</th>
+                    <th>Durum</th>
+                    <th>Açıklama</th>
+                    <th>Temsilci / Aşama</th>
+                </tr>
+            </thead>
+            <tbody id="mutabakatTbody">
+            </tbody>
+        </table>
+    </section>
 </div>
 
 <div class="modal fade" id="faturaPreviewModal" tabindex="-1" aria-hidden="true">
@@ -247,16 +366,17 @@
             <div class="modal-header bg-light border-bottom py-2">
                 <div class="d-flex align-items-center">
                     <h5 class="modal-title text-primary fw-bold fs-6 mb-0 me-3">
-                        <i class="fas fa-exchange-alt me-2"></i> Satınalma Faturası (AP Invoice) Aktarım Ekranı
+                        <i class="fas fa-file-import me-2"></i> <span id="fgqBaslik">Alış Faturası Aktarımı</span>
                     </h5>
-                    <span id="irsaliyeUyari" class="badge bg-danger d-none" style="font-size: 13px;"><i class="fas fa-exclamation-triangle me-1"></i> DİKKAT: Bağlı İrsaliye Yok!</span>
+                    <span id="irsaliyeUyari" class="badge bg-danger d-none"><i class="fas fa-truck me-1"></i> Bağlı İrsaliye Yok</span>
+                    <span id="fgqDurumlar"></span>
                 </div>
                 <div>
-                    <button type="button" class="btn btn-sm btn-outline-secondary me-2" onclick="addSapLineRow()">
+                    <button type="button" class="btn btn-sm btn-outline-secondary me-2" id="fgqSatirEkle" onclick="addSapLineRow()">
                         <i class="fas fa-plus me-1"></i> Satır Ekle
                     </button>
                     <button type="button" class="btn btn-sm btn-success px-4" id="btnSaveSap" onclick="saveToSap(event)">
-                        <i class="fas fa-save me-1"></i> SAP'ye Kaydet
+                        <i class="fas fa-check me-1"></i> SAP'ye Kaydet
                     </button>
                     <button type="button" class="btn-close ms-3" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
@@ -277,6 +397,7 @@
                             <div class="spinner-border text-primary" role="status"></div>
                         </div>
 
+                        <div class="fgq-blok">
                         <div class="row g-2 mb-2">
                             <div class="col-md-3">
                                 <label class="sap-form-label">Satıcı (Cari Kodu)</label>
@@ -314,10 +435,33 @@
                             </div>
                         </div>
 
-                        <div class="row g-2 mb-3 align-items-end border-bottom pb-2">
+                        <div class="row g-2 mb-2" id="fgqKurSatir">
                             <div class="col-md-3">
-                                <label class="sap-form-label">İşlem Tipi (U_BE1_AKTAR)</label>
-                                <select id="sapUdfAktar" class="form-select sap-select text-danger fw-bold">
+                                <label class="sap-form-label">Döviz Birimi</label>
+                                <select id="fgqPb" class="form-select sap-select fw-bold"><option>TRY</option><option>USD</option><option>EUR</option></select>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="sap-form-label">Kur Kaynağı</label>
+                                <select id="fgqKurKaynak" class="form-select sap-select">
+                                    <option value="Fatura">Faturada Yazan Kur</option>
+                                    <option value="TCMB">TCMB (Fatura Tarihi)</option>
+                                    <option value="Anlasilan">Anlaşılan Kur (Elle)</option>
+                                </select>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="sap-form-label" id="fgqKurEtiket">Kur</label>
+                                <input type="number" step="0.0001" min="0" id="fgqKur" class="form-control sap-form-control text-end">
+                            </div>
+                            <div class="col-md-3">
+                                <label class="sap-form-label">TL Karşılığı</label>
+                                <input type="text" id="fgqTl" class="form-control sap-form-control text-end fw-bold bg-white" readonly>
+                            </div>
+                        </div>
+
+                        <div class="row g-2 mb-2 align-items-end">
+                            <div class="col-md-3">
+                                <label class="sap-form-label" title="U_BE1_AKTAR">İşlem Tipi</label>
+                                <select id="sapUdfAktar" class="form-select sap-select fw-bold">
                                     <option value="">Seçiniz</option>
                                     <option value="-">-</option>
                                     <option value="X">X</option>
@@ -351,6 +495,8 @@
                             </div>
                         </div>
 
+                        </div>
+
                         <div class="row g-2 mb-2 d-none" id="copyHistoryWrapper">
                             <div class="col-12">
                                 <div class="form-check pt-1 mb-0 border rounded px-3 py-1 bg-white border-primary shadow-sm" style="display: inline-block;">
@@ -362,22 +508,28 @@
                             </div>
                         </div>
 
-                        <div class="bg-white border rounded shadow-sm mb-3" style="min-height: 250px;">
-                            <ul class="nav nav-tabs px-2 pt-2 border-bottom-0" style="background: #f8f9fa;">
-                                <li class="nav-item"><a class="nav-link active py-1 px-3 fs-7" href="#">İçerikler</a></li>
-                            </ul>
-                            <div class="table-responsive p-1" style="overflow:visible;">
+                        <div class="fgq-satirlar">
+                            @* 7 Ara 2026: her satırın altında Otomatik Fatura Girişi standardı (Marka · Model / Çeşit · Ürün · Ölçü · Kırılım + şirketler arası). Kayıt /FaturaGiris'e de düşer. *@
+                            <div class="fgq-sb">
+                                <b>Satırlar</b>
+                                <div class="fgk-ust">
+                                    <label for="fgsSirket">Faturanın Şirketi</label>
+                                    <select id="fgsSirket"><option value="">Seçiniz</option></select>
+                                    <span class="ozet" id="fgsOzet"></span>
+                                </div>
+                            </div>
+                            <div style="overflow:visible;">
                                 <table class="table sap-table w-100" id="sapLinesTable">
                                     <thead>
                                         <tr>
-                                            <th style="width: 40px;" class="text-center">#</th>
-                                            <th style="width: 300px;" id="thCodeLabel">Hesap/Kalem Kodu</th>
+                                            <th style="width: 4%;" class="text-center">#</th>
+                                            <th style="width: 27%;" id="thCodeLabel">Hesap/Kalem Kodu</th>
                                             <th>Tanım</th>
-                                            <th style="width: 70px;" class="text-end">Miktar</th>
-                                            <th style="width: 90px;" class="text-end">Birim Fiyat</th>
-                                            <th style="width: 80px;" class="text-center">Vergi Kodu</th>
-                                            <th style="width: 90px;" class="text-end">Toplam</th>
-                                            <th style="width: 30px;"></th>
+                                            <th style="width: 9%;" class="text-end">Miktar</th>
+                                            <th style="width: 13%;" class="text-end">Birim Fiyat</th>
+                                            <th style="width: 8%;" class="text-center">Vergi Kodu</th>
+                                            <th style="width: 14%;" class="text-end">Toplam</th>
+                                            <th style="width: 4%;"></th>
                                         </tr>
                                     </thead>
                                     <tbody id="sapLinesTbody"></tbody>
@@ -385,21 +537,10 @@
                             </div>
                         </div>
 
-                        <div class="row justify-content-end">
-                            <div class="col-md-6">
-                                <div class="d-flex justify-content-between mb-1">
-                                    <span class="sap-form-label">İndirim Öncesi Toplam:</span>
-                                    <span class="fw-bold" style="font-size:12px;" id="sapSubTotal">0,00</span>
-                                </div>
-                                <div class="d-flex justify-content-between mb-1">
-                                    <span class="sap-form-label">Vergi:</span>
-                                    <span class="fw-bold" style="font-size:12px;" id="sapTaxTotal">0,00</span>
-                                </div>
-                                <div class="d-flex justify-content-between border-top pt-1 mt-1">
-                                    <span class="sap-form-label fw-bold">Uygulanan Tutar:</span>
-                                    <span class="fw-bold text-danger" style="font-size:14px;" id="sapDocTotal">0,00</span>
-                                </div>
-                            </div>
+                        <div class="fgq-toplam">
+                            <span>Ara Toplam<b id="sapSubTotal">0,00</b></span>
+                            <span>KDV<b id="sapTaxTotal">0,00</b></span>
+                            <span class="genel">Genel Toplam<b id="sapDocTotal">0,00</b></span>
                         </div>
 
                     </div>
@@ -417,6 +558,7 @@
     <script src="https://cdn.datatables.net/buttons/2.4.1/js/buttons.html5.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/moment.js/2.29.4/moment.min.js"></script>
+    <script src="~/js/fatura-giris.js?v=9"></script>
 
     <script>
         var dataTable;
@@ -432,13 +574,16 @@
         var statGibIptal = 0;   
 
         function initDataTable() {
+            $('#fgqToplu').appendTo('#fgqTopluYer');   // tablo yeniden kurulurken toplu işlem çubuğu kaybolmasın
             if (dataTable) { dataTable.destroy(); }
             
             dataTable = $('#mutabakatTable').DataTable({
                 "language": { "url": "//cdn.datatables.net/plug-ins/1.13.6/i18n/tr.json" },
                 "paging": false,
                 "info": true,
-                "order": [[10, "asc"]], 
+                "order": [[10, "asc"]],
+                "columnDefs": [{ "targets": 12, "orderable": false }],
+                "initComplete": function () { $('#fgqToplu').prependTo($('#mutabakatTable_wrapper').children().first().children().first()); fgqSecimGuncelle(); }, 
                 "dom": '<"row"<"col-sm-12 col-md-6"l><"col-sm-12 col-md-6"f>>rt<"row"<"col-sm-12 col-md-5"i><"col-sm-12 col-md-7"p>>',
                 buttons: [
                     {
@@ -462,7 +607,7 @@
             var eDate = $('#endDate').val();
             var db = $('#dbSelection').val();
 
-            $('#btnFetch').prop('disabled', true).html('<i class="fas fa-spinner fa-spin me-1"></i> Bekleyiniz...');
+            $('#btnFetch').prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> Getiriliyor');
             $('#mutabakatTbody').empty();
             $('#errorAlert').addClass('d-none').html('');
             
@@ -491,6 +636,8 @@
                 }
 
                 faturalarListesi = listResp.data;
+                fgqTemsilciler = listResp.temsilciler || [];
+                $('#fgqTopluTem').html('<option value="">Seçilenlere Temsilci Ata…</option>' + fgqTemsilciler.map(function (t) { return '<option>' + t + '</option>'; }).join(''));
                 statTotal = faturalarListesi.length;
                 
                 if (statTotal === 0) {
@@ -509,27 +656,36 @@
                     var trId = "row_" + f.ettn;
                     var bTarih = moment(f.belgeTarihi).format('DD.MM.YYYY');
                     var sapToplam = f.sapteVarMi ? formatMoney(f.sapToplamTutar) + ' ' + f.sapParaBirimi : '-';
-                    var btnHtml = `<button type="button" class="btn btn-sm btn-light border text-primary p-1 me-1" onclick="showPreview('${f.ettn}')"><i class="fas fa-search"></i></button>`;
-                    
-                    if (!f.sapteVarMi && !f.iptalMi) {
-                        btnHtml += `<button type="button" class="btn btn-sm btn-light border text-success p-1 sap-aktar-btn" id="aktar_${f.ettn}" onclick="openSapSplitScreen('${f.ettn}', '${f.belgeNo}')"><i class="fas fa-file-import"></i></button>`;
-                    }
+                    // İŞLEM SÜTUNU (7 Ara 2026, kullanıcının canlı ekran görüntüsündeki düzen): seçim kutusu · göz (faturayı gör) · anahtar (SAP'deki kaydı incele / düzelt) ·
+                    // yeşil aktarım (SAP'de yoksa) · kırmızı kamyon (irsaliyesi SAP'de işlenmemiş; ayrıntı gelince eklenir). Çerçevesiz küçük simgeler.
+                    var aktarilabilir = !f.sapteVarMi && !f.iptalMi;
+                    // 7 Ara 2026 (kullanıcı: "işlem ikonları sabit olup tamamlananlar soluklaştırılıp tıklandığında çalışmayabilir"):
+                    // her satırda AYNI altı yuva — seçim · göz · anahtar · aktarım · cari aç · kamyon; gereği olmayan / tamamlanan simge soluk ve tıklanmaz.
+                    var ik = (sinif, simge, acik, baslik, pasifBaslik, tikla, kimlik) => `<button type="button" class="fgq-ik ${sinif}${acik ? '' : ' pasif'}"${kimlik ? ' id="' + kimlik + '"' : ''} title="${acik ? baslik : pasifBaslik}"${acik ? '' : ' disabled'} onclick="${tikla}"><i class="fas ${simge}"></i></button>`;
+                    var ac = (mod) => `openSapSplitScreen('${f.ettn}', '${f.belgeNo}', '${mod}')`;
+                    var btnHtml = `<input type="checkbox" class="fgq-sec" value="${f.ettn}" title="Seç">`;   // kutu her satırda var ve seçilebilir (7 Ara 2026, kullanıcı: "kutucuklar hep olsun seçilebilsin")
+                    btnHtml += ik('goz', 'fa-eye', true, 'Faturayı İncele', '', ac('incele'));
+                    btnHtml += ik('arac', 'fa-screwdriver-wrench', f.sapteVarMi && !f.iptalMi, 'SAP Kaydını İncele / Düzelt', f.iptalMi ? 'İptal / Red Edilmiş Fatura' : 'SAP\'de Kayıt Yok', ac('duzelt'));
+                    btnHtml += ik('aktar sap-aktar-btn', 'fa-file-import', aktarilabilir, 'SAP\'ye Aktar', f.iptalMi ? 'İptal / Red: Aktarılmaz' : 'SAP\'ye Aktarıldı', ac('aktar'), 'aktar_' + f.ettn);
+                    btnHtml += ik('cari', 'fa-user-plus', aktarilabilir && f.cariVarMi === false, 'Satıcının SAP\'de Carisi Yok — Tıklayın: Belgeden Cari Aç', 'Satıcının Carisi Kayıtlı', `fgqCariAc('${f.ettn}')`);
+                    btnHtml += ik('kamyon', 'fa-truck', false, '', 'İrsaliye Denetleniyor', '', 'irsik_' + f.ettn);
 
                     var qnbDurumBadge = `<span class="badge bg-secondary text-white">${f.faturaDurumu}</span>`;
                     
                     dataTable.row.add([
-                        `<div class="text-center text-nowrap">${btnHtml}</div>`,
-                        `<span class="fw-bold">${f.belgeNo}</span>`,
+                        `<div class="fgq-islem">${btnHtml}</div>`,
+                        `<span class="fgq-tur ${f.tur === 'Hizmet' ? 'hizmet' : ''}">${f.tur || 'Belirsiz'}</span><span class="fw-bold">${f.belgeNo}</span>`,
                         `<div class="text-wrap" style="word-wrap: break-word; white-space: normal; min-width: 150px;">${f.saticiUnvan}</div>`,
                         bTarih,
                         `<div class="text-center">${qnbDurumBadge}</div>`,
                         `<div class="text-center" id="irs_${f.ettn}"><i class="fas fa-circle-notch fa-spin text-muted"></i></div>`, 
                         `<div id="qkdv_${f.ettn}"><i class="fas fa-circle-notch fa-spin text-muted"></i></div>`, 
                         f.sapteVarMi ? formatMoney(f.sapKdvTutari) : '0,00', 
-                        `<span class="fw-bold text-primary">${formatMoney(f.qnbToplamTutar)} ${f.paraBirimi}</span>`, 
+                        fgqToplamHucre(f), 
                         `<span class="fw-bold text-secondary">${sapToplam}</span>`, 
                         `<div class="text-center" id="durum_${f.ettn}"><span class="badge bg-secondary">İşleniyor...</span></div>`, 
-                        `<div class="text-muted text-wrap" style="word-wrap: break-word; white-space: normal; min-width: 200px;" id="hata_${f.ettn}">Detaylar Çekiliyor...</div>` 
+                        `<div class="text-muted text-wrap" style="word-wrap: break-word; white-space: normal; min-width: 200px;" id="hata_${f.ettn}">Detaylar Çekiliyor...</div>`,
+                        fgqTemHucre(f) 
                     ]).node().id = trId;
                 });
                 
@@ -642,6 +798,12 @@
                 }
 
                 $(`#irs_${fatura.ettn}`).html(irsHtml);
+                (function () {
+                    var no = res.success ? (res.irsaliyeNo || '') : '', bekliyor = no && !res.irsaliyeSaptaVarMi, acik = bekliyor && !fatura.sapteVarMi && !fatura.iptalMi;
+                    $(document.getElementById('irsik_' + fatura.ettn)).toggleClass('pasif', !acik).prop('disabled', !acik)
+                        .attr('title', acik ? 'Önce Mal Girişi Yapılmalı: İrsaliye ' + no + ' SAP\'de İşlenmemiş. Kalem Faturası, İrsaliyesi Mal Girişi Olarak İşlendikten Sonra Aktarılabilir — Tıklayın: İrsaliyeyi İşle (SAP Mal Girişi)' : (!no ? 'Faturada İrsaliye Yok' : (bekliyor ? 'İrsaliye ' + no + ' SAP\'de İşlenmemiş' : 'İrsaliye ' + no + ' İşlendi')))
+                        .attr('onclick', acik ? "fgqIrsaliyeIsle('" + fatura.ettn + "', '" + no + "')" : '');
+                })();
                 $(`#qkdv_${fatura.ettn}`).html(kdvAlinamadi ? '<span class="text-warning fw-semibold" title="QNB detayı alınamadı">Alınamadı</span>' : formatMoney(qnbKdv));
 
                 var durum = "";
@@ -713,9 +875,9 @@
                 }
 
                 if (aktarBtnGizle) {
-                    $(`#aktar_${fatura.ettn}`).addClass('d-none');
+                    $(`#aktar_${fatura.ettn}`).addClass('pasif').prop('disabled', true).attr('title', fatura.iptalMi ? 'İptal / Red: Aktarılmaz' : 'SAP\'ye Aktarıldı');
                 } else {
-                    $(`#aktar_${fatura.ettn}`).removeClass('d-none');
+                    $(`#aktar_${fatura.ettn}`).removeClass('pasif').prop('disabled', false);
                 }
 
                 // Dinamik QNB Durumu Badge
@@ -738,7 +900,8 @@
                 dataTable.cell(rowIdx, 4).data(`<div class="text-center">${qnbDurumBadge}</div>`);
                 dataTable.cell(rowIdx, 5).data(`<div class="text-center">${irsHtml}</div>`);
                 dataTable.cell(rowIdx, 6).data(kdvAlinamadi ? '<span class="text-warning fw-semibold" title="QNB detayı alınamadı">Alınamadı</span>' : formatMoney(qnbKdv));
-                dataTable.cell(rowIdx, 10).data(`<div class="text-center"><span class="badge badge-status ${badgeClass}">${durum}</span></div>`);
+                dataTable.cell(rowIdx, 10).data(`<div class="text-center"><span class="badge badge-status ${badgeClass}" title="${hata}">${durum}</span></div>`);
+                fatura.aciklama = hata;
                 
                 // Güncellenmiş text-wrap kullanan Hata Sütunu
                 dataTable.cell(rowIdx, 11).data(`<div class="text-muted text-wrap" style="word-wrap: break-word; white-space: normal; min-width: 200px;">${hata}</div>`);
@@ -755,7 +918,7 @@
         }
 
         function resetUI() {
-            $('#btnFetch').prop('disabled', false).html('<i class="fas fa-search me-1"></i> Verileri Çek ve Karşılaştır');
+            $('#btnFetch').prop('disabled', false).html('<i class="fas fa-search"></i> Getir');
         }
 
         function updateKpiUI() {
@@ -777,6 +940,8 @@
             // Filtreleri sıfırla
             dataTable.column(4).search('', true, false);
             dataTable.column(10).search('', true, false);
+            dataTable.column(12).search('', true, false);
+            if (type === 'onayda') dataTable.column(12).search('Temsilci Onayında', false, false);
 
             if (type === 'all') { 
                 // hepsi gelsin
@@ -815,8 +980,47 @@
             iframe.src = '@Url.Action("GercekGoruntu", "Rapor87")?ettn=' + ettn + '&dbSelection=' + db;
         }
 
-        function openSapSplitScreen(ettn, belgeNo) {
+        // 7 Ara 2026 — işlem simgeleri (kullanıcı: "ikonlara tıkladığımda fatura inceleme şeklinde açılmalı"): hepsi aynı bölünmüş pencereyi açar (solda fatura, sağda SAP formu).
+        // mod: incele = göz (salt okunur) · duzelt = anahtar (SAP'de olan kayıt) · aktar = yeşil simge (SAP'de yok).
+        var fgqMod = 'aktar', fgqEttn = '';
+        function fgqModUygula(d) {
+            var m = fgqMod;
+            $('#fgqBaslik').text({ incele: 'Fatura İnceleme', duzelt: 'Fatura İnceleme · SAP Kaydı', aktar: 'Alış Faturası Aktarımı' }[m]);
+            $('#sapSplitModal').toggleClass('fgq-salt', m === 'incele');
+            $('#btnSaveSap').toggleClass('d-none', m === 'incele').html('<i class="fas fa-check me-1"></i> ' + (m === 'duzelt' ? 'SAP Kaydını Güncelle' : 'SAP\'ye Kaydet'));
+            $('#fgqSatirEkle').toggleClass('d-none', m === 'incele');
+            var o = '';
+            function r(t, y) { return '<span class="fgq-dr ' + t + '">' + y + '</span>'; }
+            if (d) {
+                if (d.iptalMi) o += r('kotu', d.faturaDurumu || 'İptal');
+                else if (d.sapteVarMi) o += d.sapFaturaSayisi > 1 ? r('kotu', 'SAP\'de Mükerrer (' + d.sapFaturaSayisi + ')') : r('iyi', 'SAP\'de Kayıtlı');
+                else o += r('uyari', 'SAP\'de Yok');
+                if (d.sapteVarMi && !d.iptalMi) o += Math.abs(d.sapToplamTutar - d.genelToplam) > 0.05 ? r('kotu', 'SAP Toplamı ' + formatMoney(d.sapToplamTutar) + ' ≠ QNB ' + formatMoney(d.genelToplam)) : r('iyi', 'Tutarlar Eşleşiyor');
+                if (!d.cariVarMi) o += r('uyari', 'Satıcının Carisi Yok') + '<button type="button" class="fgq-db" onclick="fgqCariAc(\'' + d.ettn + '\')"><i class="fas fa-user-plus"></i> Belgeden Cari Aç</button>';
+                if (d.irsaliyeVarMi && !d.irsaliyeSaptaVarMi) o += r('kotu', 'İrsaliye ' + d.irsaliyeNo + ' İşlenmemiş') + (d.sapteVarMi ? '' : '<button type="button" class="fgq-db" onclick="fgqIrsaliyeIsle(\'' + d.ettn + '\', \'' + d.irsaliyeNo + '\')"><i class="fas fa-truck"></i> İrsaliyeyi İşle</button>');
+                else if (d.irsaliyeVarMi) o += r('iyi', 'İrsaliye ' + d.irsaliyeNo);
+                if (d.dovizli) o += r('', 'Kur ' + fgqKur(d.kur) + ' (' + d.kurKaynak + ') · TL Karşılığı ' + formatMoney(d.tlKarsilik) + ' ₺');
+                if (d.asamaAd) o += r(d.asamaNo === 3 ? 'uyari' : '', 'Aşama: ' + d.asamaAd + (d.temsilci ? ' · ' + d.temsilci : ''));
+                if (m === 'incele' && !d.sapteVarMi && !d.iptalMi) o += '<button type="button" class="fgq-db koyu" onclick="fgqMod = \'aktar\'; fgqModUygula(currentDraftData);"><i class="fas fa-file-import"></i> Aktarıma Geç</button>';
+            }
+            $('#fgqDurumlar').html(o);
+        }
+        function fgqYenile() { $('#btnFetch').trigger('click'); }
+        function fgqIslem(uc, ettn, soru) {
+            if (!confirm(soru)) return;
+            $.post(uc, { ettn: ettn }).done(function (r) {
+                alert((r.success ? '' : 'Hata: ') + r.message);
+                if (!r.success) return;
+                fgqYenile();
+                if ($('#sapSplitModal').hasClass('show') && fgqEttn === ettn) openSapSplitScreen(ettn, $('#sapRefNo').val(), fgqMod);
+            }).fail(function () { alert('Sunucu ile iletişim kurulamadı.'); });
+        }
+        function fgqCariAc(ettn) { fgqIslem('@Url.Action("CariAc", "Rapor87")', ettn, 'Satıcının SAP\'de carisi yok. Fatura belgesindeki unvan ve VKN ile yeni cari açılsın mı?'); }
+        function fgqIrsaliyeIsle(ettn, no) { fgqIslem('@Url.Action("IrsaliyeIsle", "Rapor87")', ettn, no + ' numaralı irsaliye SAP\'de mal girişi olarak işlensin mi?'); }
+
+        function openSapSplitScreen(ettn, belgeNo, mod) {
             if (!ettn || ettn === '-' || ettn === '') return;
+            fgqMod = mod || 'aktar'; fgqEttn = ettn; fgqModUygula(null);
 
             $('#sapCardCode').val(''); $('#sapCardName').val(''); $('#sapRefNo').val(belgeNo);
             $('#sapPostingDate').val(''); $('#sapDueDate').val(''); $('#sapDocDate').val('');
@@ -850,6 +1054,8 @@
                     if (res.success && res.data) {
                         var d = res.data;
                         currentDraftData = d; 
+                        d.asilPara = d.paraBirimi; fgqKurDoldur(d);
+                        fgqModUygula(d);
                         
                         if (d.cardCode) {
                             $('#sapCardCode').val(d.cardCode);
@@ -926,6 +1132,7 @@
         function renderTableLines() {
             $('.sap-code-select').select2('destroy');
             $('#sapLinesTbody').empty();
+            fgsSatirlar = {}; $('#fgsOzet').text('');
 
             if (!currentDraftData) { addSapLineRow(); return; }
 
@@ -981,6 +1188,7 @@
                 </tr>
             `;
             $('#sapLinesTbody').append(tr);
+            fgsBagla(rowId, satir);
 
             var $selectEl = $('#' + rowId).find('.sap-code-select');
             $selectEl.select2({
@@ -1002,23 +1210,205 @@
         function addSapLineRow() {
             var isService = ($('#sapDocType').val() === 'Service');
             var emptySatir = { urunKodu: '', urunAdi: '', miktar: 1, birimFiyat: 0, kdvKodu: 'P01', satirToplami: 0 };
-            drawSingleRow($('#sapLinesTbody tr').length + 1, emptySatir, isService);
+            drawSingleRow($('#sapLinesTbody tr:not(.fgk-satir)').length + 1, emptySatir, isService);
             reindexRows();
         }
 
         $(document).on('click', '.delete-row-btn', function() {
             $(this).closest('tr').find('.sap-code-select').select2('destroy');
+            fgsKaldir($(this).closest('tr').attr('id'));
             $(this).closest('tr').remove(); reindexRows();
         });
 
-        function reindexRows() { $('#sapLinesTbody tr').each(function(i) { $(this).find('td:first').text(i + 1); }); }
+        function reindexRows() { $('#sapLinesTbody tr:not(.fgk-satir)').each(function(i) { $(this).find('td:first').text(i + 1); }); }
 
         $(document).on('input', '.qty-input, .price-input', function() {
             var tr = $(this).closest('tr');
             var qty = parseFloat(tr.find('.qty-input').val()) || 0;
             var price = parseFloat(tr.find('.price-input').val()) || 0;
             tr.find('.row-total').val(formatMoney(qty * price));
+            var g = fgsSatirlar[tr.attr('id')];
+            if (g) { g.ayarla('miktar', tr.find('.qty-input').val()); g.ayarla('fiyat', tr.find('.price-input').val()); fgsOzet(); }
         });
+
+        // ===================== STANDART KALEM AYRINTISI (Otomatik Fatura Girişi ile aynı kurallar: js/fatura-giris.js › FaturaStandart) =====================
+        // Otomatik Fatura Girişi › QNB Faturaları çerçevesinde: aktarım / önizleme penceresi açıkken çerçeve tam ekran olsun
+        $(document).on('shown.bs.modal hidden.bs.modal', '.modal', function (e) { try { if (window.parent !== window) window.parent.postMessage({ fgQnbTam: $('.modal.show').length > 0 }, location.origin); } catch (x) { } });
+
+        // Çerçevede açılışta liste kendiliğinden gelsin: tarih boşsa son 30 gün
+        $(function () {
+            function gun(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+            var b = new Date(); b.setDate(b.getDate() - 30);
+            if (!$('#startDate').val()) $('#startDate').val(gun(b));
+            if (!$('#endDate').val()) $('#endDate').val(gun(new Date()));
+            if (window.parent !== window) setTimeout(function () { $('#btnFetch').trigger('click'); }, 300);
+        });
+
+        // Sayaç kartları: seçili olan çerçevelenir, sıfırdan büyük olan kendi renginde yazılır
+        $(document).on('click', '#kpiContainer > div', function () { $('#kpiContainer > div').removeClass('secili'); $(this).addClass('secili'); });
+        new MutationObserver(function () { $('#kpiContainer > div').each(function (i) { $(this).toggleClass('dolu', i > 0 && (parseInt($(this).find('.v').text(), 10) || 0) > 0); }); }).observe(document.getElementById('kpiContainer'), { childList: true, subtree: true, characterData: true });
+
+        $(document).on('init.dt draw.dt', function () { $('.dataTables_filter input').attr('placeholder', 'Ara: Belge No, Satıcı, Durum'); });
+        $(document).on('mouseenter', '#mutabakatTable tbody td:last-child div', function () { this.title = this.textContent.trim(); });
+        $(document).on('click', '#mutabakatTable tbody td:last-child div', function () { $(this).toggleClass('acik'); });
+
+        // 7 Ara 2026 — TEMSİLCİ · TOPLU SAP İŞLEME · TEMSİLCİ ONAYI · AŞAMA TAKİBİ (kullanıcı: "temsilci sütunu eklenip ilk sayfadan seçilebilsin, toplu SAP işleme olsun,
+        // tümünü seçtim SAP işle dedim temsilcinin onayına düşsün, temsilcisi onaylarsa fatura sisteme işlensin, bu sayfadan hangi aşamada olduğunu takip edebilelim").
+        function fgqToplamHucre(f) {
+            return '<span class="fw-bold text-primary">' + formatMoney(f.qnbToplamTutar) + ' ' + f.paraBirimi + '</span>'
+                + (f.dovizli ? '<span class="fgq-tl" title="' + f.kurKaynak + '">= ' + formatMoney(f.tlKarsilik) + ' ₺</span><span class="fgq-kur" title="' + f.kurKaynak + '">Kur ' + fgqKur(f.kur) + ' · ' + ({ Fatura: 'Fatura', TCMB: 'TCMB', Anlasilan: 'Anlaşılan' }[f.kurTipi] || '') + '</span>' : '');
+        }
+        // KUR BİLGİSİ (pencere): döviz birimi seçilince TCMB kuru kendiliğinden gelir; faturada yazan kur varsa o gelir; "Anlaşılan Kur" seçilirse elle girilir. Değişiklik anında kaydedilir.
+        function fgqKurDoldur(d) {
+            $('#fgqPb').val(d.paraBirimi);
+            $('#fgqKurKaynak').val(d.dovizli ? d.kurTipi : 'TCMB').find('option[value="Fatura"]').prop('disabled', !(d.faturaKur > 0));
+            $('#fgqKur').val(d.dovizli ? Number(d.kur).toFixed(4) : '1.0000');
+            fgqKurGorunum();
+        }
+        function fgqKurGorunum() {
+            var tl = $('#fgqPb').val() === 'TRY', elle = $('#fgqKurKaynak').val() === 'Anlasilan', d = currentDraftData || {};
+            $('#fgqKurKaynak').prop('disabled', tl); $('#fgqKur').prop('readonly', tl || !elle).toggleClass('bg-white', !tl && elle).toggleClass('bg-light', tl || !elle);
+            $('#fgqKurEtiket').text(tl ? 'Kur' : elle ? 'Anlaşılan Kur' : $('#fgqKurKaynak').val() === 'Fatura' ? 'Kur (Faturada Yazan)' : 'Kur (TCMB)');
+            var k = parseFloat($('#fgqKur').val()) || 0;
+            $('#fgqTl').val(tl ? formatMoney(d.genelToplam || 0) + ' ₺' : k > 0 ? formatMoney((d.genelToplam || 0) * k) + ' ₺' : '');
+        }
+        function fgqKurKaydet() {
+            var d = currentDraftData; if (!d) return;
+            var pb = $('#fgqPb').val(), kaynak = pb === 'TRY' ? 'TCMB' : $('#fgqKurKaynak').val(), kur = $('#fgqKur').val();
+            if (kaynak === 'Anlasilan' && !(parseFloat(kur) > 0)) return;
+            $.post('@Url.Action("KurKaydet", "Rapor87")', { ettn: d.ettn, pb: pb, kaynak: kaynak, kur: kur }).done(function (r) {
+                if (!r.success) { alert('Hata: ' + r.message); fgqKurDoldur(d); return; }
+                fgqBirlestir(r.data);
+                var f = fgqBul(d.ettn); if (f) { d.paraBirimi = f.paraBirimi; d.dovizli = f.dovizli; d.kur = f.kur; d.kurTipi = f.kurTipi; d.kurKaynak = f.kurKaynak; d.tlKarsilik = f.tlKarsilik; fgqModUygula(d); }
+            }).fail(function () { alert('Sunucu ile iletişim kurulamadı.'); });
+        }
+        function fgqTcmbGetir() {
+            var d = currentDraftData || {};
+            return $.get('@Url.Action("TcmbKuru", "Rapor87")', { pb: $('#fgqPb').val(), tarih: d.belgeTarihi }).then(function (r) { $('#fgqKur').val(Number(r.kur).toFixed(4)); });
+        }
+        $(document).on('change', '#fgqPb', function () {
+            var d = currentDraftData || {}, pb = this.value;
+            if (pb === 'TRY') { $('#fgqKurKaynak').val('TCMB'); $('#fgqKur').val('1.0000'); fgqKurGorunum(); fgqKurKaydet(); return; }
+            var faturada = d.faturaKur > 0 && pb === d.asilPara;
+            $('#fgqKurKaynak').find('option[value="Fatura"]').prop('disabled', !faturada).end().val(faturada ? 'Fatura' : 'TCMB');
+            if (faturada) { $('#fgqKur').val(Number(d.faturaKur).toFixed(4)); fgqKurGorunum(); fgqKurKaydet(); }
+            else fgqTcmbGetir().then(function () { fgqKurGorunum(); fgqKurKaydet(); });
+        });
+        $(document).on('change', '#fgqKurKaynak', function () {
+            var d = currentDraftData || {};
+            if (this.value === 'Fatura') { $('#fgqKur').val(Number(d.faturaKur).toFixed(4)); fgqKurGorunum(); fgqKurKaydet(); }
+            else if (this.value === 'TCMB') fgqTcmbGetir().then(function () { fgqKurGorunum(); fgqKurKaydet(); });
+            else { fgqKurGorunum(); $('#fgqKur').trigger('focus').trigger('select'); }
+        });
+        $(document).on('input', '#fgqKur', fgqKurGorunum);
+        $(document).on('change', '#fgqKur', function () { if ($('#fgqKurKaynak').val() === 'Anlasilan') fgqKurKaydet(); });
+
+        var fgqTemsilciler = [];
+        function fgqKur(k) { return parseFloat(k).toLocaleString('tr-TR', { minimumFractionDigits: 4, maximumFractionDigits: 4 }); }
+        var FGQ_ASAMA = ['QNB\'den Geldi', 'Temsilci Atandı', 'Temsilci Onayında', 'SAP\'ye İşlendi'];
+        function fgqTemHucre(f) {
+            var n = f.asamaNo, kilit = n === 3 || n === 4 || n === -1;
+            var sec = kilit ? '<span class="fgq-temad">' + (f.temsilci || '—') + '</span>'
+                : '<select class="fgq-tem" data-e="' + f.ettn + '" title="Satınalma Temsilcisi"><option value="">Seç…</option>' + fgqTemsilciler.map(function (t) { return '<option' + (t === f.temsilci ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select>';
+            var nokta = [1, 2, 3, 4].map(function (i) { return '<i class="' + (n >= i ? 'd' : '') + '"></i>'; }).join('');
+            var ipucu = (f.engel ? 'Toplu İşleme Engeli: ' + f.engel + '. ' : '') + 'Tıklayın: Aşama Geçmişi';
+            var as = '<button type="button" class="fgq-as a' + (n < 0 ? 'x' : n) + (f.red ? ' red' : '') + '" title="' + ipucu + '" onclick="fgqGecmis(\'' + f.ettn + '\')"><span class="n">' + nokta + '</span><span class="t">' + f.asamaAd + '</span></button>';
+            var onay = n === 3 ? '<span class="fgq-on"><button type="button" class="fgq-ob iyi" title="Onayla: Fatura SAP\'ye İşlenir" onclick="fgqOnayla(\'' + f.ettn + '\')"><i class="fas fa-check"></i> Onayla</button><button type="button" class="fgq-ob kotu" title="Reddet" onclick="fgqReddet(\'' + f.ettn + '\')"><i class="fas fa-xmark"></i></button></span>' : '';
+            return '<div class="fgq-ta">' + sec + as + onay + '</div>';
+        }
+        function fgqBul(ettn) { return (faturalarListesi || []).filter(function (x) { return x.ettn === ettn; })[0]; }
+        function fgqSecili() { return $('#mutabakatTable tbody .fgq-sec:checked:not(.pasif)'); }
+        function fgqSeciliEttn() { return fgqSecili().map(function () { return this.value; }).get(); }
+        function fgqSecimGuncelle() {
+            $('#mutabakatTable tbody .fgq-sec').each(function () { $(this).closest('tr').toggleClass('fgq-secili', this.checked && !this.disabled); });
+            var l = fgqSeciliEttn(), onayda = l.filter(function (e) { var f = fgqBul(e); return f && f.asamaNo === 3; }).length, islenecek = l.length - onayda;
+            $('#fgqSecSay').text('Seçili: ' + l.length);
+            $('#fgqTopluTem').prop('disabled', !l.length);
+            $('#fgqOnay').prop('disabled', !islenecek).find('span').text(islenecek);
+            $('#fgqTopluOnay').prop('disabled', !onayda).find('span').text(onayda);
+            var hepsi = $('#mutabakatTable tbody .fgq-sec:not(.pasif)');
+            $('#fgqTumu').prop('checked', hepsi.length > 0 && hepsi.length === l.length);
+            $('#kpiOnayda').text((faturalarListesi || []).filter(function (f) { return f.asamaNo === 3; }).length);
+        }
+        /** Sunucudan dönen güncel satırları listeye işler; yalnız Temsilci / Aşama hücresi yeniden çizilir (seçimler bozulmaz). */
+        function fgqBirlestir(liste) {
+            (liste || []).forEach(function (y) {
+                var f = fgqBul(y.ettn); if (!f) return;
+                ['temsilci', 'asamaNo', 'asamaAd', 'red', 'engel', 'gecmis', 'paraBirimi', 'dovizli', 'kur', 'kurKaynak', 'kurTipi', 'tlKarsilik'].forEach(function (k) { f[k] = y[k]; });
+                var i = dataTable.row('#row_' + f.ettn).index();
+                if (i != null) { dataTable.cell(i, 12).data(fgqTemHucre(f)); dataTable.cell(i, 8).data(fgqToplamHucre(f)); }
+            });
+            fgqSecimGuncelle();
+        }
+        function fgqGonder(uc, veri, tamYenile, sessiz) {
+            return $.post(uc, veri).done(function (r) {
+                if (!sessiz || !r.success) alert(r.message);
+                if (tamYenile) fgqYenile(); else fgqBirlestir(r.data);
+            }).fail(function () { alert('Sunucu ile iletişim kurulamadı.'); });
+        }
+        $(document).on('change', '#mutabakatTable .fgq-sec', fgqSecimGuncelle);
+        $(document).on('change', '#fgqTumu', function () { $('#mutabakatTable tbody .fgq-sec:not(.pasif)').prop('checked', this.checked); fgqSecimGuncelle(); });
+        $(document).on('change', '#mutabakatTable .fgq-tem', function () { fgqGonder('@Url.Action("TemsilciAta", "Rapor87")', { ettnler: this.dataset.e, temsilci: this.value }, false, true); });
+        $(document).on('change', '#fgqTopluTem', function () {
+            var l = fgqSeciliEttn(), t = this.value; this.value = '';
+            if (l.length && t) fgqGonder('@Url.Action("TemsilciAta", "Rapor87")', { ettnler: l.join(','), temsilci: t }, false, true);
+        });
+        $(document).on('click', '#fgqOnay', function () {
+            var l = fgqSeciliEttn().filter(function (e) { var f = fgqBul(e); return f && f.asamaNo !== 3; });
+            if (!l.length || !confirm(l.length + ' fatura SAP\'ye işlenmek üzere temsilcisinin onayına gönderilsin mi?\n\nTemsilci onaylayınca fatura SAP\'ye işlenir.')) return;
+            fgqGonder('@Url.Action("OnayaGonder", "Rapor87")', { ettnler: l.join(',') });
+        });
+        $(document).on('click', '#fgqTopluOnay', function () {
+            var l = fgqSeciliEttn().filter(function (e) { var f = fgqBul(e); return f && f.asamaNo === 3; });
+            if (!l.length || !confirm(l.length + ' fatura onaylansın ve SAP\'ye işlensin mi?')) return;
+            fgqGonder('@Url.Action("Onayla", "Rapor87")', { ettnler: l.join(',') }, true);
+        });
+        function fgqOnayla(ettn) { var f = fgqBul(ettn); if (!f || !confirm(f.belgeNo + ' numaralı fatura onaylansın ve SAP\'ye işlensin mi?')) return; $('#fgqGecmisModal').modal('hide'); fgqGonder('@Url.Action("Onayla", "Rapor87")', { ettnler: ettn }, true); }
+        function fgqReddet(ettn) { var f = fgqBul(ettn); if (!f) return; var n = prompt(f.belgeNo + ' numaralı fatura reddedilecek. Red nedeni:'); if (n === null) return; fgqGonder('@Url.Action("Reddet", "Rapor87")', { ettnler: ettn, neden: n }); }
+        function fgqGecmis(ettn) {
+            var f = fgqBul(ettn); if (!f) return;
+            var n = f.asamaNo, o = '<div class="fgq-adim' + (f.red ? ' red' : '') + '">' + FGQ_ASAMA.map(function (a, i) { return '<div class="' + (n >= i + 1 ? 'd' : '') + (n === i + 1 ? ' simdi' : '') + '"><b>' + (i + 1) + '</b><span>' + a + '</span></div>'; }).join('') + '</div>';
+            o += '<div class="fgq-gb"><span>Aşama</span><b>' + f.asamaAd + '</b><span>Satınalma Temsilcisi</span><b>' + (f.temsilci || '—') + '</b>' + (f.engel ? '<span>Toplu İşleme Engeli</span><b class="kotu">' + f.engel + '</b>' : '') + (f.aciklama ? '<span>Açıklama</span><b>' + f.aciklama + '</b>' : '') + '</div>';
+            o += '<table class="fgq-gt" data-dinamik="kapali"><thead><tr><th>Tarih</th><th>Kim</th><th>İşlem</th></tr></thead><tbody><tr><td>' + moment(f.belgeTarihi).format('DD.MM.YYYY') + '</td><td>QNB</td><td>Fatura QNB\'den geldi</td></tr>'
+                + (f.gecmis || []).map(function (g) { return '<tr><td>' + g.zaman + '</td><td>' + g.kim + '</td><td>' + g.olay + '</td></tr>'; }).join('') + '</tbody></table>';
+            $('#fgqGecmisBaslik').text(f.belgeNo + ' · ' + f.saticiUnvan);
+            $('#fgqGecmisGovde').html(o);
+            $('#fgqGecmisModal').modal('show');
+        }
+        var fgsSatirlar = {};
+        var fgsHazir = window.FaturaStandart ? FaturaStandart.hazirla().then(function (v) {
+            $.each(v.sirketler || [], function (i, ad) { $('#fgsSirket').append($('<option>').text(ad)); });
+            return v;
+        }).catch(function () { return null; }) : Promise.resolve(null);
+        var FGS_PARA = { TRY: '₺', TL: '₺', USD: '$', EUR: '€' };
+
+        function fgsTarih(t) { var m = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(t || ''); return m ? m[3] + '-' + m[2] + '-' + m[1] : (t || ''); }
+        function fgsBaslik() {
+            var d = currentDraftData || {};
+            return FaturaStandart.baslik({ sirket: $('#fgsSirket').val() || '', tedarikci: $('#sapCardName').val() || d.saticiUnvan || '', faturaNo: $('#sapRefNo').val() || '', tarih: fgsTarih($('#sapDocDate').val() || d.belgeTarihi), paraBirimi: FGS_PARA[d.paraBirimi] || '₺' });
+        }
+        function fgsBagla(rowId, satir) {
+            fgsHazir.then(function (v) {
+                var tr = document.getElementById(rowId);
+                if (!v || !tr) return;
+                fgsBaslik();
+                fgsSatirlar[rowId] = FaturaStandart.satir(tr, { metin: satir.urunAdi || '', miktar: satir.miktar || 1, fiyat: satir.birimFiyat || 0, kdv: satir.kdvOrani }, 8);
+                fgsOzet();
+            });
+        }
+        function fgsKaldir(rowId) { if (fgsSatirlar[rowId]) { fgsSatirlar[rowId].kaldir(); delete fgsSatirlar[rowId]; fgsOzet(); } }
+        function fgsSirali() { return $('#sapLinesTbody tr:not(.fgk-satir)').map(function () { return fgsSatirlar[this.id]; }).get().filter(Boolean); }
+        function fgsOzet() {
+            var l = fgsSirali().filter(function (g) { return !g.bos(); }), eksik = l.filter(function (g) { return g.eksik().length; }).length;
+            $('#fgsOzet').text(l.length ? (eksik ? eksik + ' / ' + l.length + ' Satır Standarda Uymuyor' : l.length + ' Satır Standarda Uygun') : '').toggleClass('eksik', eksik > 0).toggleClass('tamam', l.length > 0 && !eksik);
+        }
+        $(document).on('input', '#sapLinesTbody tr:not(.fgk-satir) td:nth-child(3) input', function () {
+            var g = fgsSatirlar[$(this).closest('tr').attr('id')];
+            if (g) { g.ayarla('ham', this.value); fgsOzet(); }
+        });
+        $(document).on('input change', '#sapLinesTbody tr.fgk-satir', function () { fgsOzet(); });
+        $(document).on('change', '#fgsSirket', function () { fgsBaslik(); $.each(fgsSatirlar, function (k, g) { g.tazele(); }); fgsOzet(); });
+        $(document).on('change input', '#sapCardName, #sapDocDate, #sapRefNo', function () { if (window.FaturaStandart && FaturaStandart.veri()) { fgsBaslik(); $.each(fgsSatirlar, function (k, g) { g.tazele(); }); } });
 
         function formatMoney(num) {
             return parseFloat(num).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -1031,7 +1421,7 @@
             var lines = [];
             var hasError = false;
             
-            $('#sapLinesTbody tr').each(function() {
+            $('#sapLinesTbody tr:not(.fgk-satir)').each(function() {
                 var code = $(this).find('.sap-code-select').val();
                 var desc = $(this).find('td:eq(2) input').val();
                 var qty = parseFloat($(this).find('.qty-input').val()) || 0;
@@ -1059,6 +1449,22 @@
                 return;
             }
 
+            // Standart denetimi: Kalem (Item) belgesinde her satır standarda uymalı; Hizmet belgesinde standart isteğe bağlı (uyan satırlar kaydedilir).
+            var fgsKayit = [], fgsVar = window.FaturaStandart && FaturaStandart.veri();
+            if (fgqMod === 'duzelt') fgsVar = false;   // SAP'de olan kaydın düzeltmesi standart kayda dokunmaz
+            if (fgsVar) {
+                fgsBaslik();
+                var hizmet = ($('#sapDocType').val() === 'Service'), sorun = '';
+                $.each(fgsSirali(), function (i, g) {
+                    if (g.bos()) return;
+                    var e = g.eksik();
+                    if (!e.length) fgsKayit.push(g.govde());
+                    else if (!hizmet && !sorun) sorun = (i + 1) + '. satır standarda uymuyor — eksik: ' + e.join(', ') + '.';
+                });
+                if (sorun) { alert(sorun); return; }
+                if (fgsKayit.length && !$('#fgsSirket').val()) { alert('Faturanın Şirketi seçilmeli.'); return; }
+            }
+
             var requestData = {
                 DbSelection: $('#dbSelection').val(),
                 CardCode: $('#sapCardCode').val(),
@@ -1078,6 +1484,17 @@
             var originalText = $btn.html();
             $btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin me-1"></i> Kaydediliyor...');
 
+            // Önce standart kayıt (kurallar sunucuda yeniden denetlenir: mükerrer fatura, kâr marjı tanımı…); SAP kaydı başarısız olursa geri alınır.
+            var fgsId = 0;
+            var once = (fgsVar && fgsKayit.length) ? FaturaStandart.kaydet(fgsKayit).then(function (j) {
+                if (!j.ok) throw new Error(j.mesaj || 'Standart kayıt yapılamadı.');
+                var b = FaturaStandart.baslik(), f = (j.veri.faturalar || []).filter(function (x) { return x.sirket === b.sirket && x.faturaNo === String(b.faturaNo).trim().toLocaleUpperCase('tr'); })[0];
+                fgsId = f ? f.id : 0;
+                return j.mesaj;
+            }) : Promise.resolve('');
+            function fgsGeriAl() { if (fgsId) FaturaStandart.sil(fgsId); }
+
+            once.then(function (fgsMesaj) {
             $.ajax({
                 url: '@Url.Action("SaveToSap", "Rapor87")',
                 type: 'POST',
@@ -1086,16 +1503,23 @@
                 success: function (res) {
                     $btn.prop('disabled', false).html(originalText);
                     if (res.success) {
-                        alert(res.message);
+                        alert(res.message + (fgsMesaj ? "\n\nStandart kayıt: " + fgsMesaj : ''));
                         $('#sapSplitModal').modal('hide');
+                        fgqYenile();
                     } else {
+                        fgsGeriAl();
                         alert("Hata: " + res.message);
                     }
                 },
                 error: function () {
                     $btn.prop('disabled', false).html(originalText);
+                    fgsGeriAl();
                     alert("Sunucu ile iletişim kurulurken bir hata oluştu.");
                 }
+            });
+            }).catch(function (e) {
+                $btn.prop('disabled', false).html(originalText);
+                alert(e.message);
             });
         }
     </script>

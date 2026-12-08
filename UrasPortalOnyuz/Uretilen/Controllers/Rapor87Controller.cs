@@ -1,4 +1,4 @@
-﻿// <ornek-uretildi/> Bu dosya ana projeden OTOMATIK uretildi: govdeler sokuldu, baglanti yok.
+// <ornek-uretildi/> Bu dosya ana projeden OTOMATIK uretildi: govdeler sokuldu, baglanti yok.
 #pragma warning disable
 using Microsoft.AspNetCore.Mvc.Rendering;
 using System.Linq;
@@ -213,7 +213,9 @@ namespace FinansRaporlama.Controllers
 
         [HttpGet("Index")]
         public IActionResult Index(string dbSelection = "DefaultConnection5")
- {ViewBag.SelectedDb = "";
+ {// 7 Ara 2026: rapor Otomatik Fatura Girişi'ne katıldı; doğrudan adres oraya yönlenir, çerçeve "birlesik=1" ile açar.
+if (Request.Query["birlesik"] != "1") return Redirect("/FaturaGiris?sekme=qnb");
+ViewBag.SelectedDb = "";
 ViewBag.QnbSirketler = WebApplication3.OrnekDoldurucu.Liste<KeyValuePair<string, string>>(12);
 WebApplication3.OrnekDoldurucu.Hazirla(this);
 return View("Index");
@@ -221,7 +223,7 @@ return View("Index");
 
         [HttpGet("GetFaturalarListesi")]
         public async Task<IActionResult> GetFaturalarListesi(string startDate, string endDate, string dbSelection)
- {return Json(new { success = true, data = global::WebApplication3.OrnekDoldurucu.Liste<global::FinansRaporlama.Controllers.KarsilastirmaListeResponse>(12) });
+ {return Json(new { success = true, data = global::WebApplication3.Data.QnbFaturaOrnek.ListeYaniti(startDate, endDate), temsilciler = global::WebApplication3.Data.QnbFaturaOrnek.Temsilciler });   // 7 Ara 2026: her durumdan örnek fatura (Data/QnbFaturaOrnek.cs)
 }
 
         private async Task<List<QnbSapKarsilastirmaViewModel>> GetOnlyQnbFaturalar(string vkn, DateTime startDate, DateTime endDate, string dbSelection)
@@ -230,12 +232,12 @@ return View("Index");
 
         [HttpGet("ExtractQnbDetail")]
         public async Task<IActionResult> ExtractQnbDetail(string ettn, string dbSelection)
- {return Json(global::WebApplication3.OrnekDoldurucu.Yeni<global::FinansRaporlama.Controllers.QnbDetailResponse>());
+ {return Json(global::WebApplication3.Data.QnbFaturaOrnek.Detay(ettn));
 }
 
         [HttpGet("GetQnbFaturaDurumu")]
         public async Task<IActionResult> GetQnbFaturaDurumu(string ettn, string dbSelection)
- {return Json(global::WebApplication3.OrnekDoldurucu.Yeni<global::FinansRaporlama.Controllers.QnbFaturaDurumResponse>());
+ {return Json(global::WebApplication3.Data.QnbFaturaOrnek.Durum(ettn));
 }
 
         [HttpGet("SearchSapData")]
@@ -245,7 +247,7 @@ return View("Index");
 
         [HttpGet("GetFaturaTaslak")]
         public async Task<IActionResult> GetFaturaTaslak(string ettn, string dbSelection)
- {return Json(new { success = true, data = global::WebApplication3.OrnekDoldurucu.Yeni<global::FinansRaporlama.Controllers.FaturaTaslakDto>() });
+ {var t = global::WebApplication3.Data.QnbFaturaOrnek.Taslak(ettn); return Json(new { success = t != null, data = t });
 }
 
 
@@ -254,7 +256,7 @@ return View("Index");
 
         [HttpGet("GercekGoruntu")]
         public async Task<IActionResult> GercekGoruntu(string ettn, string dbSelection, string format = "HTML")
- {return Content("Ön yüz örneği: dosya üretilmez.", "text/plain; charset=utf-8");
+ {return Content(global::WebApplication3.Data.QnbFaturaOrnek.Goruntu(ettn), "text/html; charset=utf-8");
 }
 
         [HttpGet("GetFaturaHtml")]
@@ -268,7 +270,41 @@ return View("Index");
 
         [HttpPost("SaveToSap")]
         public async Task<IActionResult> SaveToSap([FromBody] SapSaveRequestDto request)
- {return Json(new { success = true, message = global::WebApplication3.OrnekDoldurucu.Deger<string>("message", 0) });
+ {string h = global::WebApplication3.Data.QnbFaturaOrnek.Kaydet(request?.NumAtCard, request?.CardCode, out string m, FgqKim);
+return Json(new { success = h == null, message = h ?? m });
+}
+
+        // 7 Ara 2026 — işlem simgeleri (kullanıcı: "işlem ikonlarını çalışır hale getir"): belgeden cari aç, irsaliyeyi işle (SAP mal girişi). Örnek veri üzerinde çalışır.
+        [HttpPost("CariAc")]
+        public IActionResult CariAc(string ettn)
+ {string h = global::WebApplication3.Data.QnbFaturaOrnek.CariAc(ettn, out string m, out string kod);
+return Json(new { success = h == null, message = h ?? m, cardCode = kod });
+}
+
+        // 7 Ara 2026 — temsilci · toplu SAP işleme · temsilci onayı (Data/QnbFaturaOrnek.cs). ettnler: virgülle ayrılmış.
+        string FgqKim => global::WebApplication3.Data.OrnekVeri.KullaniciAdi(User?.Identity?.Name ?? "");
+        [HttpGet("TcmbKuru")]
+        public IActionResult TcmbKuru(string pb, string tarih) => Json(new { success = true, kur = global::WebApplication3.Data.QnbFaturaOrnek.TcmbKuru(pb, DateTime.TryParse(tarih, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var t) ? t : DateTime.Today) });
+        [HttpPost("KurKaydet")]
+        public IActionResult KurKaydet(string ettn, string pb, string kaynak, string kur)
+        {
+            decimal.TryParse((kur ?? "").Replace(",", "."), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out decimal k);
+            string h = global::WebApplication3.Data.QnbFaturaOrnek.KurKaydet(ettn, pb, kaynak, k, FgqKim, out string m);
+            return Json(new { success = h == null, message = h ?? m, data = global::WebApplication3.Data.QnbFaturaOrnek.ListeYaniti(null, null) });
+        }
+        [HttpPost("TemsilciAta")]
+        public IActionResult TemsilciAta(string ettnler, string temsilci) { string m = global::WebApplication3.Data.QnbFaturaOrnek.TemsilciAta(ettnler, temsilci, FgqKim); return Json(new { success = !m.StartsWith("Hata"), message = m, data = global::WebApplication3.Data.QnbFaturaOrnek.ListeYaniti(null, null) }); }
+        [HttpPost("OnayaGonder")]
+        public IActionResult OnayaGonder(string ettnler) => Json(new { success = true, message = global::WebApplication3.Data.QnbFaturaOrnek.OnayaGonder(ettnler, FgqKim), data = global::WebApplication3.Data.QnbFaturaOrnek.ListeYaniti(null, null) });
+        [HttpPost("Onayla")]
+        public IActionResult Onayla(string ettnler) => Json(new { success = true, message = global::WebApplication3.Data.QnbFaturaOrnek.Onayla(ettnler, FgqKim), data = global::WebApplication3.Data.QnbFaturaOrnek.ListeYaniti(null, null) });
+        [HttpPost("Reddet")]
+        public IActionResult Reddet(string ettnler, string neden) => Json(new { success = true, message = global::WebApplication3.Data.QnbFaturaOrnek.Reddet(ettnler, neden, FgqKim), data = global::WebApplication3.Data.QnbFaturaOrnek.ListeYaniti(null, null) });
+
+        [HttpPost("IrsaliyeIsle")]
+        public IActionResult IrsaliyeIsle(string ettn)
+ {string h = global::WebApplication3.Data.QnbFaturaOrnek.IrsaliyeIsle(ettn, out string m);
+return Json(new { success = h == null, message = h ?? m });
 }
 
         private async Task<List<SapAlisFaturasiModel>> GetSapAlisFaturalariAsync(string connectionString, DateTime startDate, DateTime endDate)

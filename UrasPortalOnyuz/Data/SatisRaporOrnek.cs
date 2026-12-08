@@ -37,7 +37,7 @@ namespace WebApplication3.Data
         /// <summary>Süreçten bağımsız kararlı tohum (string.GetHashCode her çalıştırmada değişir).</summary>
         private static int Tohum(string s) { unchecked { uint h = 2166136261; foreach (char c in s ?? "") { h ^= c; h *= 16777619; } return (int)(h & 0x7fffffff); } }
         private static string Gun(DateTime? t) => t.HasValue ? t.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "";
-        private static string SirketAdi(string ad) => ad == "Selvi Kimya" ? "Selvi" : (ad ?? "");
+        private static string SirketAdi(string ad) => ad == "Selvi" ? "Selvi Kimya" : (ad ?? "");
         private static string Depo(string sirket) => SatisSiparisOrnek.SirketBul(sirket == "Selvi" ? "Selvi Kimya" : sirket).Depo;
 
         /// <summary>Faaliyet grubunun ürünleri: Fiyat Yönetimi'nde o aileden ürün varsa onlar; yoksa (kağıt, inşaat binderi …) grup adından türetilen ürünler.</summary>

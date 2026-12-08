@@ -122,7 +122,7 @@ namespace WebApplication3.Data
         {
             new TmlTarafMaster { Ad = "Uras Kimya", Tip = "Grup Şirketi", Unvan = "Uras Kimya San. ve Tic. A.Ş.", Vkn = "8930012345", VergiDairesi = "Gebze", Mersis = "0893001234500015", Adres = "GOSB 1000. Cad. No:12 Gebze / Kocaeli", Yetkili = "Kerem Aksoy", YetkiliUnvan = "Genel Müdür" },
             new TmlTarafMaster { Ad = "Alv Kimya", Tip = "Grup Şirketi", Unvan = "ALV Kimya San. A.Ş.", Vkn = "0610023456", VergiDairesi = "Gebze", Mersis = "0061002345600011", Adres = "GOSB 1200. Cad. No:4 Gebze / Kocaeli", Yetkili = "Sevgi Ay", YetkiliUnvan = "Yönetim Kurulu Üyesi" },
-            new TmlTarafMaster { Ad = "Selvi", Tip = "Grup Şirketi", Unvan = "Selvi Kimya ve Ambalaj San. A.Ş.", Vkn = "7600034567", VergiDairesi = "Çerkezköy", Mersis = "0760003456700012", Adres = "ÇOSB 3. Cad. No:8 Çerkezköy / Tekirdağ", Yetkili = "Pınar Ak", YetkiliUnvan = "Finans Müdürü" },
+            new TmlTarafMaster { Ad = "Selvi Kimya", Tip = "Grup Şirketi", Unvan = "Selvi Kimya ve Ambalaj San. A.Ş.", Vkn = "7600034567", VergiDairesi = "Çerkezköy", Mersis = "0760003456700012", Adres = "ÇOSB 3. Cad. No:8 Çerkezköy / Tekirdağ", Yetkili = "Pınar Ak", YetkiliUnvan = "Finans Müdürü" },
             new TmlTarafMaster { Ad = "Avrupa Paper", Tip = "Grup Şirketi", Unvan = "Avrupa Paper Kağıt San. A.Ş.", Vkn = "1190045678", VergiDairesi = "Çorlu", Mersis = "0119004567800014", Adres = "Çorlu OSB 5. Sok. No:3 Çorlu / Tekirdağ", Yetkili = "Onur Bal", YetkiliUnvan = "Mali İşler Direktörü" },
             new TmlTarafMaster { Ad = "Daf Kimya", Tip = "Grup Şirketi", Unvan = "DAF Kimya San. Ltd. Şti.", Vkn = "2670056789", VergiDairesi = "Dilovası", Mersis = "0267005678900019", Adres = "Dilovası OSB 2. Kısım No:7 Dilovası / Kocaeli", Yetkili = "Hülya Er", YetkiliUnvan = "Şirket Müdürü" },
             new TmlTarafMaster { Ad = "Uras Kimya A.Ş.", Tip = "Grup Şirketi", Unvan = "Uras Kimya A.Ş. (Yurt Dışı)", Vkn = "8930012399", VergiDairesi = "Büyük Mükellefler", Mersis = "0893001239900017", Adres = "Maslak Mah. Büyükdere Cad. No:255 Sarıyer / İstanbul", Yetkili = "Esra Kaya", YetkiliUnvan = "Genel Müdür" },
@@ -182,7 +182,7 @@ namespace WebApplication3.Data
                 Y("Uras Kimya", "Uras Kimya", "Marmara Plastik San. A.Ş.", "Fatura", "URS2026100071204", 30, 60, "TRY", 1, "SAS-2026-M-118", K(1, "HM-LDPE-01", "Polietilen LDPE Granül", 12000, "kg", 47.50m), K(2, "HM-EA-02", "Etil Asetat Teknik", 6000, "kg", 44.20m), K(3, "AM-IBC-05", "IBC Tank 1000 L", 20, "adet", 4650m, 20, 111600m)),
                 Y("Uras Kimya", "Uras Kimya", "Marmara Plastik San. A.Ş.", "Fatura", "URS2026100071391", 18, 60, "TRY", 1, "SAS-2026-M-131", K(1, "HM-LDPE-01", "Polietilen LDPE Granül", 8000, "kg", 47.50m)),
                 Y("Uras Kimya", "Uras Kimya", "Karadeniz Ambalaj Ltd. Şti.", "Fatura", "URS2026100070988", 55, 45, "TRY", 1, "SAS-2026-K-092", K(1, "AM-STRC-02", "Streç Film 50cm 17µ", 1500, "rulo", 236m), K(2, "AM-KOLI-01", "Oluklu Mukavva Koli", 40000, "adet", 19.80m)),
-                Y("Selvi", "Selvi", "Marmara Plastik San. A.Ş.", "Fatura", "SLV2026100004512", 25, 60, "TRY", 1, "SAS-2026-S-044", K(1, "AM-KOLI-01", "Oluklu Mukavva Koli 40x30x30", 60000, "adet", 20.40m), K(2, "AM-STRC-02", "Streç Film", 900, "rulo", 240m)),
+                Y("Selvi Kimya", "Selvi Kimya", "Marmara Plastik San. A.Ş.", "Fatura", "SLV2026100004512", 25, 60, "TRY", 1, "SAS-2026-S-044", K(1, "AM-KOLI-01", "Oluklu Mukavva Koli 40x30x30", 60000, "adet", 20.40m), K(2, "AM-STRC-02", "Streç Film", 900, "rulo", 240m)),
                 Y("Avrupa Paper", "Avrupa Paper", "Karadeniz Ambalaj Ltd. Şti.", "Fatura", "AVP2026100002230", 22, 75, "EUR", 47.85m, "SAS-2026-A-017", K(1, "KG-TST-01", "Testliner 140 gr", 180, "ton", 610m, 20), K(2, "KG-FLT-02", "Fluting 120 gr", 120, "ton", 540m, 20)),
                 Y("Uras Kimya", "Uras Kimya", "X Müşterisi", "Sözleşme", "SZL-2026-207", 60, 180, "TRY", 1, "Tedarik sözleşmesi 2026/207", K(1, "SZL", "Sözleşmeye bağlı aylık hak ediş (Eylül–Aralık)", 4, "ay", 187500m, 20)),
                 Y("Uras Kimya", "Petkim Petrokimya Holding A.Ş.", "X Müşterisi", "Cari Alacak", "CAR-2026-00420", 12, 30, "TRY", 1, "Mutabakat 09/2026", K(1, "CAR", "Cari açık kalem — Eylül 2026", 1, "adet", 450000m, 0)),
@@ -671,7 +671,7 @@ namespace WebApplication3.Data
                 var i4 = Yap(9, "Grup İçi Temlik", "TN01 Grup İçi Finansman", "Marmara Plastik alacağının seçili satırları Uras Holding'e temlik (kısmi); tam imzalı, muhasebeleştirme bekliyor.", new[] { ("URS2026100071204", 1, 1m), ("URS2026100071204", 2, 1m), ("URS2026100071391", 1, 0.5m) }, new[] { "Uras Kimya", "Uras Holding" });
                 Gonder(i4); OnaylaHepsi(i4); Belge(i4); Imza(i4, 2);
                 // TML-00049 · Selvi → Alv Kimya → Uras Kimya, kısmi imzalı (1/3)
-                var i5 = Yap(6, "Zincir Temlik", "TN04 Alacak Yönetimi / Faktoring", "Selvi'nin Marmara Plastik alacağı grup içinde zincir temlik; imza süreci devam ediyor.", new[] { ("SLV2026100004512", 1, 1m) }, new[] { "Selvi", "Alv Kimya", "Uras Kimya" });
+                var i5 = Yap(6, "Zincir Temlik", "TN04 Alacak Yönetimi / Faktoring", "Selvi Kimya'nın Marmara Plastik alacağı grup içinde zincir temlik; imza süreci devam ediyor.", new[] { ("SLV2026100004512", 1, 1m) }, new[] { "Selvi Kimya", "Alv Kimya", "Uras Kimya" });
                 Gonder(i5); OnaylaHepsi(i5); Belge(i5); Imza(i5, 1);
                 // TML-00050 · Onay Bekliyor (dövizli, EUR): Avrupa Paper → Uras Holding
                 var i6 = Yap(3, "Alacak Temliki", "TN03 Kredi Teminatı", "Karadeniz Ambalaj EUR alacağının Uras Holding'e temliki (kredi teminatı).", new[] { ("AVP2026100002230", 1, 1m), ("AVP2026100002230", 2, 0.5m) }, new[] { "Avrupa Paper", "Uras Holding" });
@@ -682,16 +682,16 @@ namespace WebApplication3.Data
                 var i8 = Yap(12, "Alacak Temliki", "TN05 Diğer", "Vadesi geçmiş Karadeniz Ambalaj alacağının Daf Kimya'ya temliki.", new[] { ("URS2026100070988", 1, 1m) }, new[] { "Uras Kimya", "Daf Kimya" });
                 Gonder(i8); Onayla(i8, "Onayla", "", "Muhasebe", muh, Z(i8, 4)); Onayla(i8, "Reddet", "Vadesi geçmiş alacak; önce tahsilat / hukuki takip değerlendirilmeli.", "Hukuk", "Av. Deniz Korkmaz", Z(i8, 26));
                 // TML-00053 · Tamamlandı ama Hesap Hatası: Uras Kimya → Selvi (Karadeniz Ambalaj satır 2)
-                var i9 = Yap(16, "Grup İçi Temlik", "TN01 Grup İçi Finansman", "Karadeniz Ambalaj koli faturası satırının Selvi'ye temliki.", new[] { ("URS2026100070988", 2, 1m) }, new[] { "Uras Kimya", "Selvi" });
+                var i9 = Yap(16, "Grup İçi Temlik", "TN01 Grup İçi Finansman", "Karadeniz Ambalaj koli faturası satırının Selvi Kimya'ya temliki.", new[] { ("URS2026100070988", 2, 1m) }, new[] { "Uras Kimya", "Selvi Kimya" });
                 Gonder(i9); OnaylaHepsi(i9); Belge(i9); Imza(i9, 2); Erp(i9, "hesap");
                 // TML-00054 · 5 taraflı zincir Tamamlandı · Uyumlu: Petkim → Uras Kimya → Alv Kimya → Daf Kimya → Uras Power (kalan CAR-00420 yok → SZL kullan)
-                var i10 = Yap(14, "Zincir Temlik", "TN01 Grup İçi Finansman", "5 taraflı zincir temlik (4 transfer step); Uras Power proje finansmanı.", new[] { ("SZL-2026-207", 1, 0.3m) }, new[] { "Uras Kimya", "Alv Kimya", "Daf Kimya", "Selvi", "Uras Power" }, null, "PRJ-2026-07 Enerji Verimliliği");
+                var i10 = Yap(14, "Zincir Temlik", "TN01 Grup İçi Finansman", "5 taraflı zincir temlik (4 transfer step); Uras Power proje finansmanı.", new[] { ("SZL-2026-207", 1, 0.3m) }, new[] { "Uras Kimya", "Alv Kimya", "Daf Kimya", "Selvi Kimya", "Uras Power" }, null, "PRJ-2026-07 Enerji Verimliliği");
                 Gonder(i10); OnaylaHepsi(i10); Belge(i10); Imza(i10, 5); Erp(i10, "uyumlu");
                 // TML-00055 · Ters Kayıt: Uras Kimya → Alv Kimya (Marmara fatura 2 satır 1 kalan %50) muhasebeleşti sonra geri alındı
                 var i11 = Yap(18, "Grup İçi Temlik", "TN01 Grup İçi Finansman", "Marmara Plastik alacağının Alv Kimya'ya temliki; müşteri erken ödeme yaptığı için ters kayıtla geri alındı.", new[] { ("URS2026100071391", 1, 0.4m) }, new[] { "Uras Kimya", "Alv Kimya" });
                 Gonder(i11); OnaylaHepsi(i11); Belge(i11); Imza(i11, 2); Erp(i11, "uyumlu"); var h11 = TersKayit(i11, "Asıl borçlu alacağı temlik edene erken ödedi; temlik konusuz kaldı.", "Muhasebe", muh, Z(i11, 120)); if (h11 != null) throw new InvalidOperationException(h11);
                 // TML-00056 · Belge Üretildi, imzaya gönderilmemiş: Uras Kimya → Uras Holding (Karadeniz satır 1 kalan? kullanılmış) → Selvi fatura satır 2
-                var i12 = Yap(4, "Alacak Temliki", "TN04 Alacak Yönetimi / Faktoring", "Selvi'nin streç film satırı alacağının Uras Holding'e temliki; belge üretildi, imza bekliyor.", new[] { ("SLV2026100004512", 2, 1m) }, new[] { "Selvi", "Uras Holding" });
+                var i12 = Yap(4, "Alacak Temliki", "TN04 Alacak Yönetimi / Faktoring", "Selvi Kimya'nın streç film satırı alacağının Uras Holding'e temliki; belge üretildi, imza bekliyor.", new[] { ("SLV2026100004512", 2, 1m) }, new[] { "Selvi Kimya", "Uras Holding" });
                 Gonder(i12); OnaylaHepsi(i12); Belge(i12);
                 _islemler.Sort((a, b) => b.Id.CompareTo(a.Id));
             }

@@ -88,7 +88,7 @@ namespace WebApplication3.Data
         public static readonly object Kilit = new object();
 
         // ---- Roller (örnek) ----
-        public static readonly (string Ad, string Kod, string Sirket)[] Satinalmacilar = { ("Selin Kara", "skr", "Uras Kimya"), ("Emre Taş", "ets", "Selvi"), ("Burcu Aydın", "bay", "Avrupa Paper") };
+        public static readonly (string Ad, string Kod, string Sirket)[] Satinalmacilar = { ("Selin Kara", "skr", "Uras Kimya"), ("Emre Taş", "ets", "Selvi Kimya"), ("Burcu Aydın", "bay", "Avrupa Paper") };
         public static readonly (string Ad, string Kod) Direktor = ("Kerem Yıldız", "kyz");
         public static readonly (string Ad, string Kod) Muhasebe = ("Nazlı Erdem", "muh36");
 
@@ -141,7 +141,7 @@ namespace WebApplication3.Data
             }
             return l;
         }
-        private static readonly string[] Sirketler = { "Uras Kimya", "Selvi", "Avrupa Paper", "Alv Kimya", "Daf Kimya", "Uras Holding" };
+        private static readonly string[] Sirketler = { "Uras Kimya", "Selvi Kimya", "Avrupa Paper", "Alv Kimya", "Daf Kimya", "Uras Holding" };
         private static readonly (string Ad, string Birim)[] TalepEdenler = { ("Mehmet Arslan", "Üretim"), ("Ayşe Demir", "Bakım"), ("Fatih Koç", "Depo"), ("Zeynep Uçar", "Kalite"), ("Ali Veli", "Bilgi Teknolojileri"), ("Canan Su", "İdari İşler"), ("Hakan Ayyürek", "Finans"), ("Sedef Yılmaz", "Operasyon") };
         private static readonly string[] MasrafMerkezleri = { "CC40 - Üretim", "CC41 - Bakım", "CC42 - Depo", "CC43 - Kalite", "CC10 - Bilgi Teknolojileri", "CC05 - İdari İşler", "CC20 - Finans", "CC30 - Operasyon" };
 
@@ -194,37 +194,37 @@ namespace WebApplication3.Data
             string SK = Satinalmacilar[0].Ad, ET = Satinalmacilar[1].Ad, BA = Satinalmacilar[2].Ad;
             DateTime G(int gun) => gecenAy.AddDays(gun - 1);
             Onayli(Yap(G(2), 0, SK, 1.00m, "Uras Kimya"), 12);
-            Onayli(Yap(G(3), 3, ET, 1.00m, "Selvi"), 11);
+            Onayli(Yap(G(3), 3, ET, 1.00m, "Selvi Kimya"), 11);
             Onayli(Yap(G(4), 9, SK, 1.00m, "Uras Kimya"), 10);
-            Onayli(Yap(G(4), 10, ET, 1.00m, "Selvi"), 10);
+            Onayli(Yap(G(4), 10, ET, 1.00m, "Selvi Kimya"), 10);
             Onayli(Yap(G(5), 7, BA, 1.00m, "Avrupa Paper"), 9);
             Onayli(Yap(G(6), 5, SK, 1.00m, "Uras Kimya"), 9, false);
             Onayli(Yap(G(7), 1, BA, 1.02m, "Avrupa Paper"), 8, false);
             Yap(G(8), 2, SK, 1.00m, "Uras Kimya", fiyatArtis: 14);                          // fiyat artışı uyarısı
-            Onayli(Yap(G(9), 12, ET, 1.00m, "Selvi"), 7);
+            Onayli(Yap(G(9), 12, ET, 1.00m, "Selvi Kimya"), 7);
             Yap(G(10), 4, BA, 1.00m, "Avrupa Paper", siparissiz: true);                       // siparişsiz
             Onayli(Yap(G(11), 13, SK, 1.00m, "Uras Holding", "Uras Kimya"), 6).YansitmaNo = "YN-2026-000339";   // grup içi kullanım; masraf Uras Kimya'ya yansıtıldı
             Yap(G(12), 0, SK, 1.03m, "Uras Kimya");
-            Onayli(Yap(G(12), 11, ET, 1.00m, "Selvi"), 6);
+            Onayli(Yap(G(12), 11, ET, 1.00m, "Selvi Kimya"), 6);
             Red(Yap(G(13), 6, BA, 1.00m, "Avrupa Paper"), 5, "Fatura tutarı sipariş tutarından yüksek; tedarikçiden düzeltme istendi.");
-            Yap(G(14), 3, ET, 1.00m, "Selvi", irsaliyesiz: true);                             // irsaliyesiz
+            Yap(G(14), 3, ET, 1.00m, "Selvi Kimya", irsaliyesiz: true);                             // irsaliyesiz
             Onayli(Yap(G(15), 8, SK, 1.00m, "Uras Kimya"), 5);
             Yap(G(16), 1, SK, 1.00m, "Uras Kimya");
             Yap(G(17), 15, BA, 1.00m, "Avrupa Paper");                                        // demirbaş, eşik üstü olabilir
             Onayli(Yap(G(18), 12, SK, 1.00m, "Uras Kimya"), 4, false);
-            Yap(G(19), 2, ET, 1.00m, "Selvi", "Alv Kimya");                                   // grup içi kullanım; yansıtma bekliyor
+            Yap(G(19), 2, ET, 1.00m, "Selvi Kimya", "Alv Kimya");                                   // grup içi kullanım; yansıtma bekliyor
             Yap(G(20), 14, SK, 1.00m, "Uras Holding", paraBirimi: "EUR", kur: 47.85m);        // döviz (TL karşılığı)
             Onayli(Yap(G(21), 5, BA, 1.00m, "Avrupa Paper"), 3, false);
             Yap(G(22), 0, SK, 1.00m, "Uras Kimya", fiyatArtis: 6);                           // eşik altı artış (uyarı yok)
-            Yap(G(23), 4, ET, 1.00m, "Selvi");
+            Yap(G(23), 4, ET, 1.00m, "Selvi Kimya");
             Yap(G(24), 7, SK, 1.00m, "Uras Kimya");
-            var mk = Yap(G(25), 3, ET, 1.00m, "Selvi");                                       // KESİN mükerrer: aynı tedarikçi + aynı fatura no + aynı tutar (aynı fatura iki kez kaydedilmiş)
-            var mk2 = Yap(G(26), 3, ET, 1.00m, "Selvi"); mk2.FaturaNo = mk.FaturaNo; mk2.Ettn = mk.Ettn; mk2.SiparisNo = mk.SiparisNo; mk2.IrsaliyeNo = mk.IrsaliyeNo; mk2.Kalemler = mk.Kalemler.Select(k => new AlimKalem { Sira = k.Sira, Kod = k.Kod, Aciklama = k.Aciklama, Miktar = k.Miktar, Birim = k.Birim, BirimFiyat = k.BirimFiyat, Iskonto = k.Iskonto, KdvOrani = k.KdvOrani, OncekiBirimFiyat = k.OncekiBirimFiyat }).ToList();
+            var mk = Yap(G(25), 3, ET, 1.00m, "Selvi Kimya");                                       // KESİN mükerrer: aynı tedarikçi + aynı fatura no + aynı tutar (aynı fatura iki kez kaydedilmiş)
+            var mk2 = Yap(G(26), 3, ET, 1.00m, "Selvi Kimya"); mk2.FaturaNo = mk.FaturaNo; mk2.Ettn = mk.Ettn; mk2.SiparisNo = mk.SiparisNo; mk2.IrsaliyeNo = mk.IrsaliyeNo; mk2.Kalemler = mk.Kalemler.Select(k => new AlimKalem { Sira = k.Sira, Kod = k.Kod, Aciklama = k.Aciklama, Miktar = k.Miktar, Birim = k.Birim, BirimFiyat = k.BirimFiyat, Iskonto = k.Iskonto, KdvOrani = k.KdvOrani, OncekiBirimFiyat = k.OncekiBirimFiyat }).ToList();
             var mk3 = Yap(G(27), 0, SK, 1.00m, "Uras Kimya");                                 // yalnız şüphe: aynı tedarikçi + aynı tutar, farklı fatura no
             var mk4 = Yap(G(28), 0, SK, 1.00m, "Uras Kimya"); mk4.Kalemler = mk3.Kalemler.Select(k => new AlimKalem { Sira = k.Sira, Kod = k.Kod, Aciklama = k.Aciklama, Miktar = k.Miktar, Birim = k.Birim, BirimFiyat = k.BirimFiyat, Iskonto = k.Iskonto, KdvOrani = k.KdvOrani, OncekiBirimFiyat = k.OncekiBirimFiyat }).ToList();
             Yap(G(26), 1, BA, 1.00m, "Avrupa Paper");
             Red(Yap(G(27), 12, SK, 1.00m, "Uras Kimya"), 2, "Nakliye sefer sayısı irsaliyelerle uyuşmuyor (12 yerine 9 sefer).");
-            Yap(G(28), 6, ET, 1.00m, "Selvi");
+            Yap(G(28), 6, ET, 1.00m, "Selvi Kimya");
             Yap(G(28), 0, SK, 1.01m, "Uras Kimya");                                           // hammadde bütçesini aşan son alımlar
             Yap(G(29), 2, SK, 1.00m, "Uras Kimya");
             Yap(G(30), 9, BA, 1.00m, "Avrupa Paper");
@@ -232,8 +232,8 @@ namespace WebApplication3.Data
 
             // ---- Bu ay (henüz kapanmamış; ay sonu onayı başlamadı): 10 fatura ----
             DateTime B(int gun) => buAy.AddDays(gun - 1) > bugun ? bugun : buAy.AddDays(gun - 1);
-            Yap(B(1), 0, SK, 1.04m, "Uras Kimya"); Yap(B(2), 3, ET, 1.00m, "Selvi"); Yap(B(3), 9, SK, 1.00m, "Uras Kimya"); Yap(B(4), 10, ET, 1.00m, "Selvi");
-            Yap(B(5), 7, BA, 1.00m, "Avrupa Paper"); Yap(B(8), 5, SK, 1.00m, "Uras Kimya", siparissiz: true); Yap(B(10), 12, ET, 1.00m, "Selvi"); Yap(B(12), 13, SK, 1.00m, "Uras Holding", "Selvi");
+            Yap(B(1), 0, SK, 1.04m, "Uras Kimya"); Yap(B(2), 3, ET, 1.00m, "Selvi Kimya"); Yap(B(3), 9, SK, 1.00m, "Uras Kimya"); Yap(B(4), 10, ET, 1.00m, "Selvi Kimya");
+            Yap(B(5), 7, BA, 1.00m, "Avrupa Paper"); Yap(B(8), 5, SK, 1.00m, "Uras Kimya", siparissiz: true); Yap(B(10), 12, ET, 1.00m, "Selvi Kimya"); Yap(B(12), 13, SK, 1.00m, "Uras Holding", "Selvi Kimya");
             Yap(B(15), 1, BA, 1.00m, "Avrupa Paper", fiyatArtis: 12); Yap(B(18), 4, SK, 1.00m, "Uras Kimya");
 
             // Geçen ayın öncesi (kapatılmış örnek ay): 6 fatura, tamamı onaylı

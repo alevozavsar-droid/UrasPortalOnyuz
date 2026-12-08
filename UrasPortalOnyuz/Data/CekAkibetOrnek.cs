@@ -134,7 +134,7 @@ namespace WebApplication3.Data
         /// <summary>Şirket adı ↔ Nakit Akış Planlama DbName ↔ bağlantı anahtarı.</summary>
         public static readonly (string Ad, string DbName, string DbKey)[] Sirketler =
         {
-            ("Uras Kimya", "URASKIMYA", "DefaultConnection"), ("Selvi", "SELVI", "DefaultConnection5"), ("Avrupa Paper", "AVRUPA_PAPER", "DefaultConnection2"),
+            ("Uras Kimya", "URASKIMYA", "DefaultConnection"), ("Selvi Kimya", "SELVI", "DefaultConnection5"), ("Avrupa Paper", "AVRUPA_PAPER", "DefaultConnection2"),
             ("Alv Kimya", "ALV_KIMYA", "DefaultConnection3"), ("Daf Kimya", "DAF_KIMYA", "DefaultConnection4"), ("URS Makine", "URSMAKINE", "DefaultConnection1"), ("Uras Holding", "URAS_HOLDING", "DefaultConnection10")
         };
         public static string[] GrupSirketleri => Sirketler.Select(s => s.Ad).ToArray();
@@ -142,10 +142,10 @@ namespace WebApplication3.Data
         public static readonly Dictionary<string, decimal> GrupBakiyeleri = new Dictionary<string, decimal>
         {
             // örnek senaryo zinciri (Selvi → Uras Kimya → URS Makine → Uras Holding → Alv Kimya) boyunca borçlar çek tutarını (≈1,75 Mn) karşılar; tohumda ilk iki adım gerçekleştiğinde Selvi ve Uras Kimya borçları o kadar azalır
-            ["Uras Kimya|Uras Holding"] = 1_850_000m, ["Uras Holding|Uras Kimya"] = 420_000m, ["Selvi|Uras Kimya"] = 2_450_000m, ["Uras Kimya|Selvi"] = 310_000m,
+            ["Uras Kimya|Uras Holding"] = 1_850_000m, ["Uras Holding|Uras Kimya"] = 420_000m, ["Selvi Kimya|Uras Kimya"] = 2_450_000m, ["Uras Kimya|Selvi Kimya"] = 310_000m,
             ["Avrupa Paper|Uras Holding"] = 275_000m, ["Uras Holding|Avrupa Paper"] = 640_000m, ["Alv Kimya|Uras Kimya"] = 128_000m, ["Uras Kimya|Alv Kimya"] = 512_000m,
             ["Daf Kimya|Uras Holding"] = 89_000m, ["Uras Holding|Daf Kimya"] = 233_000m,
-            ["Uras Kimya|URS Makine"] = 2_180_000m, ["URS Makine|Uras Holding"] = 1_960_000m, ["Uras Holding|Alv Kimya"] = 1_840_000m, ["Selvi|Alv Kimya"] = 35_000m, ["Daf Kimya|Uras Kimya"] = 210_000m, ["URS Makine|Daf Kimya"] = 95_000m, ["Selvi|Daf Kimya"] = 640_000m, ["Daf Kimya|Alv Kimya"] = 420_000m
+            ["Uras Kimya|URS Makine"] = 2_180_000m, ["URS Makine|Uras Holding"] = 1_960_000m, ["Uras Holding|Alv Kimya"] = 1_840_000m, ["Selvi Kimya|Alv Kimya"] = 35_000m, ["Daf Kimya|Uras Kimya"] = 210_000m, ["URS Makine|Daf Kimya"] = 95_000m, ["Selvi Kimya|Daf Kimya"] = 640_000m, ["Daf Kimya|Alv Kimya"] = 420_000m
         };
         public static decimal GrupBakiye(string a, string b) { lock (Kilit) return GrupBakiyeleri.TryGetValue(a + "|" + b, out var v) ? v : 0; }
         /// <summary>Grup içi bakiye değişikliği (borçlu → alacaklı): + borç artar, − borç kapanır (sıfırın altına inmez; fazlası ters yönde yeni bakiye olur). Grup içi mahsup / temlik belgeleri (Data/GrupIciBelgeOrnek.cs) kullanır.</summary>

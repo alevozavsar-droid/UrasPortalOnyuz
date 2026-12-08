@@ -473,7 +473,7 @@ namespace WebApplication3.Data
                     if (s.DbName == "URASKIMYA")
                     {
                         var adaylar = liste.Where(x => x.U_OdemeYontemi == "Havale / EFT" && x.U_UstDocEntry == null && x.U_BagliBelgeTipi == "Fatura" && x.U_ParaBirimi == "TRY").OrderBy(x => x.DocEntry).ToList();
-                        var sahipler = new[] { ("Alv Kimya", "Mahsup"), ("Selvi", "Mahsup"), ("Daf Kimya", "Temlik") }; int gi = 0;
+                        var sahipler = new[] { ("Alv Kimya", "Mahsup"), ("Selvi Kimya", "Mahsup"), ("Daf Kimya", "Temlik") }; int gi = 0;
                         foreach (var m in new[] { adaylar.FirstOrDefault(x => x.U_Durum == "ÖDENDİ"), adaylar.FirstOrDefault(x => x.U_Durum == "Planlandı"), adaylar.LastOrDefault(x => x.U_Durum == "Bekliyor") }.Where(x => x != null).Distinct())
                         { var (fs, tur) = sahipler[gi++]; m.U_FaturaSahibi = fs; m.U_GrupIciTur = tur; m.U_Notlar = $"{fs} adına ödeme (grup içi · otomatik {tur.ToLower(Tr)} belgesi)"; }
                     }
@@ -524,22 +524,22 @@ namespace WebApplication3.Data
         /// </summary>
         private static void ZincirSenaryosu(DateTime bugun)
         {
-            var cek = CekAkibetOrnek.Kayitlar.Where(k => k.Sirket == "Selvi" && k.Secilebilir && k.Belge == "Çek" && k.Vade > bugun.AddDays(20)).OrderByDescending(k => k.Tutar).FirstOrDefault();
+            var cek = CekAkibetOrnek.Kayitlar.Where(k => k.Sirket == "Selvi Kimya" && k.Secilebilir && k.Belge == "Çek" && k.Vade > bugun.AddDays(20)).OrderByDescending(k => k.Tutar).FirstOrDefault();
             if (cek == null) return; const string db = "ALV_KIMYA"; if (!_odemeler.ContainsKey(db)) _odemeler[db] = new List<NakitAkisViewModel>();
             var m = new NakitAkisViewModel
             {
-                DocEntry = ++_sonDocEntry, DocNum = _sonDocEntry, U_KaynakFirma = db, U_FaturaSahibi = "Alv Kimya", U_OdeyenSirket = "Selvi", U_Kurum = "Öztürk Plastik", U_UrunHizmet = "Hammadde alımı · grup içi çek dolaşımıyla ödeme",
+                DocEntry = ++_sonDocEntry, DocNum = _sonDocEntry, U_KaynakFirma = db, U_FaturaSahibi = "Alv Kimya", U_OdeyenSirket = "Selvi Kimya", U_Kurum = "Öztürk Plastik", U_UrunHizmet = "Hammadde alımı · grup içi çek dolaşımıyla ödeme",
                 U_ParaBirimi = "TRY", U_Tutar = cek.Tutar, U_TutarTL = cek.Tutar, U_Kur = 1, U_OdenenTutarPB = "TRY", U_OdemeYontemi = "Çek", U_PlanlananTarih = cek.Vade.AddDays(-3), BelgeTarihi = bugun.AddDays(-12),
                 U_BagliBelgeTipi = "Fatura", U_KayitTipi = "Fatura", U_FaturaSiparisNo = $"FT-{bugun.Year}-71455", U_BagliDocEntry = 48811, U_IslemTipi = "X", U_Satinalmaci = "Canan Su", U_Durum = "Planlandı", U_EskiDurum = "Planlandı", U_SonOdemeTarihi = cek.Vade, U_FaturaTutari = cek.Tutar,
-                U_MutabakatDurumu = "Mutabık", SonMutabakatTarihi = bugun.AddDays(-5), U_Notlar = "Grup içi çek dolaşımı: Selvi → Uras Kimya → URS Makine → Uras Holding → Alv Kimya → Öztürk Plastik", U_Sira = _odemeler[db].Count + 1, U_TalepEden = "Canan Su"
+                U_MutabakatDurumu = "Mutabık", SonMutabakatTarihi = bugun.AddDays(-5), U_Notlar = "Grup içi çek dolaşımı: Selvi Kimya → Uras Kimya → URS Makine → Uras Holding → Alv Kimya → Öztürk Plastik", U_Sira = _odemeler[db].Count + 1, U_TalepEden = "Canan Su"
             };
             CekAkibetOrnek.Planla(cek.DocEntry, "Öztürk Plastik", m.DocEntry, "Alv Kimya", "Kerem Aksoy");
             m.U_CekDocEntryler = cek.DocEntry.ToString(); _odemeler[db].Add(m); BelgeleriDoldur(m);
             CekAkibetOrnek.DolasimKaydet(cek.DocEntry, new List<string> { "Uras Kimya", "URS Makine", "Uras Holding", "Alv Kimya" }, "Tedarikçiye Ciro", "Öztürk Plastik", m.DocEntry, "Kerem Aksoy");
             CekAkibetOrnek.DolasimAdimGerceklestir(cek.DocEntry, 1, "Kerem Aksoy", bugun.AddDays(-6).AddHours(11)); CekAkibetOrnek.DolasimAdimGerceklestir(cek.DocEntry, 2, "Pınar Ak", bugun.AddDays(-3).AddHours(15));
             BelgeleriDoldur(m);
-            Log(db, m.DocEntry, "Belge Planlandı", $"{cek.No} (Selvi portföyü) Öztürk Plastik ödemesi için planlandı; dolaşım: Selvi → Uras Kimya → URS Makine → Uras Holding → Alv Kimya", "Kerem Aksoy");
-            Log(db, m.DocEntry, "Dolaşım Adımı", $"{cek.No} Selvi → Uras Kimya ciro edildi (1/5)", "Kerem Aksoy"); Log(db, m.DocEntry, "Dolaşım Adımı", $"{cek.No} Uras Kimya → URS Makine ciro edildi (2/5)", "Pınar Ak");
+            Log(db, m.DocEntry, "Belge Planlandı", $"{cek.No} (Selvi Kimya portföyü) Öztürk Plastik ödemesi için planlandı; dolaşım: Selvi Kimya → Uras Kimya → URS Makine → Uras Holding → Alv Kimya", "Kerem Aksoy");
+            Log(db, m.DocEntry, "Dolaşım Adımı", $"{cek.No} Selvi Kimya → Uras Kimya ciro edildi (1/5)", "Kerem Aksoy"); Log(db, m.DocEntry, "Dolaşım Adımı", $"{cek.No} Uras Kimya → URS Makine ciro edildi (2/5)", "Pınar Ak");
         }
 
         // ---------- işlemler ----------

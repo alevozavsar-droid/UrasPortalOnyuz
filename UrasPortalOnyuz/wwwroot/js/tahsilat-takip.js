@@ -811,9 +811,17 @@
   // ---- gönderim ayarları: dönem ve gönderilecek bakiye (tek müşteri ve toplu pencere ortak; dönem türü ile bakiye seçimi tarayıcıda hatırlanır)
   const DONEMLER = [['aylik', 'Aylık'], ['son3', 'Son 3 Aylık Dönem'], ['son6', 'Son 6 Aylık Dönem'], ['yillik', 'Yıllık'], ['ozel', 'Özel Tarih Aralığı'], ['guncel', 'Güncel Bakiye']];
   const BAKIYELER = [['T', 'Toplam (R + X)'], ['R', 'R Bakiyesi'], ['X', 'X Bakiyesi']];
-  const GA = { donem: 'aylik', ay: '', yil: 0, bas: '', bit: '', bakiye: ['T'] };
-  try { const s = JSON.parse(localStorage.getItem('tkIltAyar') || '{}'); if (DONEMLER.some(d => d[0] === s.donem)) GA.donem = s.donem; if (Array.isArray(s.bakiye)) GA.bakiye = s.bakiye.filter(x => x === 'T' || x === 'R' || x === 'X'); } catch (x) { }
-  const gaKaydet = () => { try { localStorage.setItem('tkIltAyar', JSON.stringify({ donem: GA.donem, bakiye: GA.bakiye })); } catch (x) { } };
+  const GA = { donem: 'aylik', ay: '', yil: 0, bas: '', bit: '', bakiye: ['T'], tip: ['R', 'X'], duzen: 'ortak' };
+  try { const s = JSON.parse(localStorage.getItem('tkIltAyar') || '{}'); if (DONEMLER.some(d => d[0] === s.donem)) GA.donem = s.donem; if (Array.isArray(s.bakiye)) GA.bakiye = s.bakiye.filter(x => x === 'T' || x === 'R' || x === 'X'); if (Array.isArray(s.tip)) { const t = s.tip.filter(x => x === 'R' || x === 'X'); if (t.length) GA.tip = t; } if (s.duzen === 'ayri') GA.duzen = 'ayri'; } catch (x) { }
+  const gaKaydet = () => { try { localStorage.setItem('tkIltAyar', JSON.stringify({ donem: GA.donem, bakiye: GA.bakiye, tip: GA.tip, duzen: GA.duzen })); } catch (x) { } };
+  // 7 Ara 2026 (kullanıcı: "işlem tipi ayrı seçilsin; belge türleri buna istinaden ayrı seçilsin; X ve R ortak mı belgede gönderilsin yoksa ayrı ayrı mı, seçilebilir olsun" — Tahsilat ve Yurt Dışı Satış CRM › Aylık Süreç):
+  //   İşlem Tipi (R · X) ve Belge Düzeni (ortak · ayrı) ayrı seçilir; X / R Ekstresi kartları kalktı. Cari Ekstre seçilen işlem tipine göre R Ekstresi / X Ekstresi / ikisi ayrı / ortak ekstre olarak gider;
+  //   bakiye bildirimi ve mutabakat talebi ortak düzende tek belgede R + X + Toplam, ayrı düzende R ve X için ayrı belge (sunucu: bakiye = R,X → iki bağlantı).
+  const gaIkisi = () => GA.tip.includes('R') && GA.tip.includes('X'), gaAyri = () => gaIkisi() && GA.duzen === 'ayri';
+  const gaBakiye = () => !gaIkisi() ? [GA.tip[0] || 'R'] : gaAyri() ? ['R', 'X'] : ['T', 'R', 'X'];
+  const gaBelge = x => x !== 'Cari Ekstre' ? [x] : !gaIkisi() ? [(GA.tip[0] || 'R') + ' Ekstresi'] : gaAyri() ? ['R Ekstresi', 'X Ekstresi'] : ['Cari Ekstre'];
+  const gaTipAd = () => !gaIkisi() ? (GA.tip[0] || 'R') : gaAyri() ? 'R Ve X · Ayrı Ayrı' : 'R + X · Ortak';
+  const KARTLAR = Object.keys(ICERIK).filter(x => x !== 'X Ekstresi' && x !== 'R Ekstresi'), kartAd = x => /^[XR] Ekstresi$/.test(x) ? 'Cari Ekstre' : x;
   const AY_AD = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
   const isoG = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const gaAylar = () => { const b = bugunD(), l = []; for (let i = 0; i < 13; i++) { const d = new Date(b.getFullYear(), b.getMonth() - i, 1); l.push({ ym: isoG(d).slice(0, 7), ad: `${AY_AD[d.getMonth()]} ${d.getFullYear()}${i ? '' : ' · Bugüne Kadar'}` }); } return l; };
@@ -823,15 +831,15 @@
     : GA.donem === 'ozel' ? `<input type="date" id="tkGBas" value="${GA.bas}" max="${isoG(bugunD())}" title="Başlangıç Tarihi"><span>–</span><input type="date" id="tkGBit" value="${GA.bit}" max="${isoG(bugunD())}" title="Bitiş Tarihi">` : '';
   /** ortak gönderim formu: kanal · belge kartları · dönem · gönderilecek bakiye · ek not (t: yanıtlanan talep, tur: ön seçili belge, toplu: toplu gönderim penceresi) */
   function gonderimFormH(t, tur, toplu) {
-    gaVarsayilan(); const sec = x => (t && icerikAd(t.tur) === x) || (tur && icerikAd(tur) === x);
-    const kartlar = Object.keys(ICERIK).map(x => `<div class="kart" data-icerik="${esc(x)}" title="${esc(ICERIK[x].a)}"><label><input type="checkbox" name="tkIIcerik" value="${esc(x)}"${sec(x) ? ' checked' : ''}><i class="fas ${ICERIK[x].ikon}"></i><b>${esc(x)}</b></label><small data-kbilgi></small><button type="button" class="tk-dgm" data-onizle="${esc(x)}"><i class="fas fa-eye"></i>Önizle</button></div>`).join('');
+    gaVarsayilan(); const sec = x => (t && kartAd(icerikAd(t.tur)) === x) || (tur && kartAd(icerikAd(tur)) === x);
+    const kartlar = KARTLAR.map(x => `<div class="kart" data-icerik="${esc(x)}" title="${esc(ICERIK[x].a)}"><label><input type="checkbox" name="tkIIcerik" value="${esc(x)}"${sec(x) ? ' checked' : ''}><i class="fas ${ICERIK[x].ikon}"></i><b>${esc(x)}</b></label><small data-kbilgi></small><button type="button" class="tk-dgm" data-onizle="${esc(x)}"><i class="fas fa-eye"></i>Önizle</button></div>`).join('');
     return `<div class="satir"><span class="e">Kanal</span><label><input type="checkbox" name="tkIKanal" value="WhatsApp"${toplu ? '' : ' checked'}> <i class="fab fa-whatsapp"></i> WhatsApp</label><label><input type="checkbox" name="tkIKanal" value="E-posta"${t ? '' : ' checked'}> <i class="fas fa-envelope"></i> E-posta</label><small id="tkIKanalNot"></small></div>
+        <div class="satir bakiye islem"><span class="e" title="Gönderilecek İşlem Tipi">İşlem Tipi</span>${['R', 'X'].map(k => `<label class="tk-gtip ${k.toLowerCase()}"><input type="checkbox" name="tkGTip" value="${k}"${GA.tip.includes(k) ? ' checked' : ''}> <i>${k}</i></label>`).join('')}<span class="tk-gsec" id="tkGDuzen" title="İki işlem tipi seçiliyken: belgeler ortak mı, ayrı ayrı mı">${[['ortak', 'R Ve X Ortak · Tek Belge'], ['ayri', 'R Ve X Ayrı Ayrı Belge']].map(([k, a]) => `<button type="button" class="tk-dgm${GA.duzen === k ? ' acik' : ''}" data-gduzen="${k}"${gaIkisi() ? '' : ' disabled'}>${a}</button>`).join('')}</span><span class="deger" id="tkGBakiyeDeger"></span></div>
         <div class="satir kartlar"><span class="e">Belge</span><div class="kartlar">${kartlar}</div></div>
         <div class="satir donem"><span class="e">Dönem</span><span class="tk-gsec" id="tkGDonem">${DONEMLER.map(([k, a]) => `<button type="button" class="tk-dgm${GA.donem === k ? ' acik' : ''}" data-gdonem="${k}">${a}</button>`).join('')}</span><span class="ek" id="tkGDonemEk">${gaDonemEkH()}</span><b class="aralik" id="tkGAralik"></b></div>
-        <div class="satir bakiye"><span class="e" title="Gönderilecek Bakiye Bilgisi">Bakiye</span>${BAKIYELER.map(([k, a]) => `<label><input type="checkbox" name="tkGBakiye" value="${k}"${GA.bakiye.includes(k) ? ' checked' : ''}> ${a}</label>`).join('')}<span class="deger" id="tkGBakiyeDeger"></span></div>
         <div class="satir"><span class="e">Ek Not</span><textarea id="tkIMesaj" rows="2" maxlength="2000" placeholder="İsteğe bağlı not…">${t ? `Talebiniz üzerine ${esc(icerikAd(t.tur))} ektedir.` : ''}</textarea></div>`;
   }
-  const gaIstek = () => ({ Kanallar: $$('input[name=tkIKanal]:checked', iPencere).map(x => x.value), Icerik: $$('input[name=tkIIcerik]:checked', iPencere).map(x => x.value), Mesaj: ($('#tkIMesaj') || {}).value || '', DonemTur: GA.donem, Ay: GA.ay, Yil: GA.yil, Bas: GA.bas, Bit: GA.bit, Bakiye: GA.bakiye });
+  const gaIstek = () => ({ Kanallar: $$('input[name=tkIKanal]:checked', iPencere).map(x => x.value), Icerik: $$('input[name=tkIIcerik]:checked', iPencere).flatMap(x => gaBelge(x.value)), Mesaj: ($('#tkIMesaj') || {}).value || '', DonemTur: GA.donem, Ay: GA.ay, Yil: GA.yil, Bas: GA.bas, Bit: GA.bit, Bakiye: gaBakiye() });
   /** ön izleme paketi: seçimlere göre alıcı, kanal uygunluğu, dönem kapanış bakiyesi, belge bağlantıları ve gidecek metin sunucudan alınır (kayıt oluşmaz) */
   function hazirla(hemen) {
     clearTimeout(onzZ); if (TOPLU && TOPLU.sonuc) TOPLU.sonuc = null;
@@ -840,8 +848,8 @@
       const d = await post('/Tahsilat/IletisimHazirla', g).catch(() => null); if (sira !== hzSira || iPencere.hidden) return; const a = $('#tkGAralik');
       if (!d || !d.success) { HZ = null; if (a) { a.textContent = (d && d.message) || 'Ön izleme alınamadı.'; a.classList.add('hata'); } if (TOPLU) topluCiz(); return; }
       HZ = d; if (a) { a.textContent = d.donem.aralik; a.classList.remove('hata'); }
-      const S = d.satirlar, say = { 'X Ekstresi': topla(S, s => s.hareketX), 'R Ekstresi': topla(S, s => s.hareketR), 'Cari Ekstre': topla(S, s => s.hareketX + s.hareketR) };
-      $$('.kart[data-icerik]', iPencere).forEach(el => { const n = say[el.dataset.icerik], b = $('[data-kbilgi]', el); if (b) b.textContent = n == null ? '' : `${n} hareket`; });
+      const S = d.satirlar, nx = topla(S, s => s.hareketX), nr = topla(S, s => s.hareketR), say = { 'Cari Ekstre': gaIkisi() && gaAyri() ? 'R · X ayrı belge' : '' };   // 8 Ara 2026 (kullanıcı: "94 Hareket yazısını sil"): ekstre kartında hareket sayısı yazılmaz
+      $$('.kart[data-icerik]', iPencere).forEach(el => { const n = say[el.dataset.icerik], b = $('[data-kbilgi]', el); if (b) b.textContent = n == null ? (gaAyri() && /^Cari (Bakiye|Mutabakat)/.test(el.dataset.icerik) ? 'R · X ayrı belge' : '') : n; });
       const bd = $('#tkGBakiyeDeger'); if (bd) bd.innerHTML = S.length ? `<span class="tk-oxr yatay"${S.length === 1 ? ` title="${esc(S[0].bakiyeMetin)}"` : ''}>${['r', 'x', 't'].map(t => `<span class="${t}"><i>${t.toUpperCase()}</i><b>${tl2(topla(S, s => s.bakiye[t]))}</b></span>`).join('')}</span>` : '';
       if (TOPLU) topluCiz(); else { const s = S[0], p = $('#tkIMetinOnz'); if (s && p && !METIN_ELLE) p.value = s.metin; if (ONZ !== null) belgeOnizle(ONZ, IK); }
     }, hemen ? 0 : 250);
@@ -851,8 +859,9 @@
     const kap = $('#tkIOnz'), ac = $('#tkIOnzAc'), bas = $('#tkIOnzBaslik'), s = HZ && HZ.satirlar.find(r => r.kod === kod); if (!kap) return; ONZ = x; if (bas) bas.textContent = x || 'Gönderim Mesajı';
     if (!s) { kap.dataset.url = ''; kap.innerHTML = '<div class="bos">Ön izleme hazırlanıyor…</div>'; if (ac) ac.hidden = true; return; }
     if (!x) { kap.dataset.url = ''; kap.innerHTML = `<pre class="mesaj">${esc(s.metin)}</pre>`; if (ac) ac.hidden = true; return; }
-    const b = (s.tumBelgeler || []).find(q => q.tur === x), url = b && b.url ? b.url + '&goster=1' : ''; if (!url) { kap.dataset.url = ''; kap.innerHTML = '<div class="bos">Bu belge için ön izleme yok.</div>'; if (ac) ac.hidden = true; return; }
-    if (ac) { ac.href = url; ac.hidden = false; } if (kap.dataset.url === url) return; kap.dataset.url = url; kap.innerHTML = `<iframe src="${esc(url)}#toolbar=0&view=FitH" title="${esc(x)}"></iframe>`;
+    // seçilen işlem tipi / belge düzenine göre bir ya da iki belge (ayrı düzende R ve X alt alta)
+    const urls = gaBelge(x).flatMap(t => { const b = (s.tumBelgeler || []).find(q => q.tur === t); return b ? [b.url, b.url2] : []; }).filter(Boolean).map(u => u + '&goster=1'), url = urls.join(' '); if (!url) { kap.dataset.url = ''; kap.innerHTML = '<div class="bos">Bu belge için ön izleme yok.</div>'; if (ac) ac.hidden = true; return; }
+    if (ac) { ac.href = urls[0]; ac.hidden = false; } if (kap.dataset.url === url) return; kap.dataset.url = url; kap.innerHTML = urls.map(u => `<iframe src="${esc(u)}#toolbar=0&view=FitH" title="${esc(x)}"${urls.length > 1 ? ' class="yari"' : ''}></iframe>`).join('');
   }
   // ---- İletişim ve Mutabakat Geçmişi: gönderim kayıtları (tarih · saat, kullanıcı, belge türü, tarih aralığı, bildirilen bakiye, gönderim durumu, mutabakat durumu)
   const gidenler = kod => iletisimler().filter(i => i.yon === 'Giden' && (!kod || i.cariKodu === kod));
@@ -1001,7 +1010,7 @@
     oxrHizala(t);
     const hazir = kan.length ? S.filter(s => s.hazir).length : 0, eksik = S.length - hazir, bos = !HZ.icerik.length && !gaIstek().Mesaj.trim();
     const acikId = son ? son.flatMap(r => (r.kayitlar || []).filter(k => k.durum === 'Hazırlandı').map(k => k.id)) : [];   // gönderim sonrası: henüz Gönderildi işaretlenmemiş kayıtlar
-    if (oz) oz.innerHTML = `<span><b>${S.length}</b> Müşteri</span><span><b>${HZ.icerik.length}</b> Belge${HZ.icerik.length ? ': ' + HZ.icerik.map(x => rozet(x, 'bilgi')).join(' ') : ''}</span><span>Dönem <b>${esc(HZ.donem.ad)}</b> ${esc(HZ.donem.aralik)}</span><span>Kanal <b>${esc(kan.join(' + ') || '—')}</b></span><span>Bakiye <b>${esc(tip.map(x => x === 'T' ? 'Toplam' : x).join(' · ') || '—')}</b></span>${son ? `<span>${rozet('Gönderim Hazırlandı', 'ok')}${acikId.length ? ` <button type="button" class="tk-dgm" id="tkTHepsiGitti" title="Bağlantıları açıp gönderdiyseniz kalan ${acikId.length} kaydı Gönderildi olarak işaretleyin"><i class="fas fa-check-double"></i>Tümünü Gönderildi İşaretle (${acikId.length})</button>` : ''}</span>` : `<span>${rozet(hazir + ' Hazır', hazir ? 'ok' : 'hata')}${eksik && kan.length ? ' ' + rozet(eksik + ' İletişim Bilgisi Eksik', 'hata') : ''}</span>`}`;
+    if (oz) oz.innerHTML = `<span><b>${S.length}</b> Müşteri</span><span><b>${HZ.icerik.length}</b> Belge${HZ.icerik.length ? ': ' + HZ.icerik.map(x => rozet(x, 'bilgi')).join(' ') : ''}</span><span>Dönem <b>${esc(HZ.donem.ad)}</b> ${esc(HZ.donem.aralik)}</span><span>Kanal <b>${esc(kan.join(' + ') || '—')}</b></span><span>İşlem Tipi <b>${esc(gaTipAd())}</b></span>${son ? `<span>${rozet('Gönderim Hazırlandı', 'ok')}${acikId.length ? ` <button type="button" class="tk-dgm" id="tkTHepsiGitti" title="Bağlantıları açıp gönderdiyseniz kalan ${acikId.length} kaydı Gönderildi olarak işaretleyin"><i class="fas fa-check-double"></i>Tümünü Gönderildi İşaretle (${acikId.length})</button>` : ''}</span>` : `<span>${rozet(hazir + ' Hazır', hazir ? 'ok' : 'hata')}${eksik && kan.length ? ' ' + rozet(eksik + ' İletişim Bilgisi Eksik', 'hata') : ''}</span>`}`;
     const lo = $('#tkTListeOzet'); if (lo) lo.textContent = ` · ${S.length} Müşteri`;
     if (dg) { dg.disabled = !!son || !hazir || bos; dg.innerHTML = `<i class="fas fa-paper-plane"></i>${son ? 'Hazırlandı' : `Gönder${hazir ? ` (${hazir} Müşteri)` : ''}`}`; }
     // ön izleme başlığı: müşteri seçimi + mesaj / belge düğmeleri
@@ -1027,6 +1036,7 @@
   iPencere.addEventListener('click', e => {
     if (e.target === iPencere || e.target.closest('[data-i="kapat"]')) { iltKapat(); return; }
     if (e.target.closest('#tkIGonder')) { if (TOPLU) topluGonder(); else iltGonder(); return; } if (e.target.closest('#tkISimule')) { iltSimule(); return; }
+    const gz = e.target.closest('[data-gduzen]'); if (gz) { if (gz.disabled) return; GA.duzen = gz.dataset.gduzen; gaKaydet(); $$('#tkGDuzen .tk-dgm').forEach(b => b.classList.toggle('acik', b.dataset.gduzen === GA.duzen)); hazirla(true); return; }
     const gd = e.target.closest('[data-gdonem]'); if (gd) { GA.donem = gd.dataset.gdonem; gaKaydet(); $$('#tkGDonem .tk-dgm').forEach(b => b.classList.toggle('acik', b.dataset.gdonem === GA.donem)); $('#tkGDonemEk').innerHTML = gaDonemEkH(); hazirla(true); return; }
     if (e.target.closest('#tkIMetinSablon')) { METIN_ELLE = false; e.target.closest('#tkIMetinSablon').hidden = true; hazirla(true); return; }
     const al = e.target.closest('[data-alici]'); if (al) { SECKISI = +al.dataset.alici; aliciCiz(); return; }
@@ -1051,7 +1061,7 @@
     if (e.target.name === 'tkKAna') { const el = e.target.closest('.kisi'); if (+el.dataset.id) kisiKaydet(el, false); return; }
     if (e.target.id === 'tkGAy') { GA.ay = e.target.value; hazirla(true); return; } if (e.target.id === 'tkGYil') { GA.yil = +e.target.value; hazirla(true); return; }
     if (e.target.id === 'tkGBas' || e.target.id === 'tkGBit') { GA.bas = $('#tkGBas').value; GA.bit = $('#tkGBit').value; hazirla(true); return; }
-    if (e.target.name === 'tkGBakiye') { GA.bakiye = $$('input[name=tkGBakiye]:checked', iPencere).map(x => x.value); gaKaydet(); hazirla(true); return; }
+    if (e.target.name === 'tkGTip') { let t = $$('input[name=tkGTip]:checked', iPencere).map(x => x.value); if (!t.length) { e.target.checked = true; t = [e.target.value]; } GA.tip = t; $$('#tkGDuzen .tk-dgm').forEach(b => { b.disabled = !gaIkisi(); }); gaKaydet(); hazirla(true); return; }
     if (e.target.id === 'tkTOnzKod') { TOPLU.onz = e.target.value; topluCiz(); return; }
     if (e.target.name === 'tkIKanal' || e.target.name === 'tkIIcerik') hazirla(true);
   });

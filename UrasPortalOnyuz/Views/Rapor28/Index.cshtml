@@ -1,4 +1,4 @@
-﻿@model WebApplication3.Models.AktarimRaporuViewModel
+@model WebApplication3.Models.AktarimRaporuViewModel
 @using System.Globalization
 @using Microsoft.AspNetCore.Routing
 @using WebApplication3.Models
@@ -29,7 +29,7 @@
     var bakiyeTipi = (string)ViewBag.BakiyeTipi ?? "TRY";
     var mizanHesaplamaTuru = (string)ViewBag.MizanHesaplamaTuru ?? "SAP";
     var hesapListWithLevels = (ViewBag.HesapListWithLevels as Dictionary<string, int>) ?? new Dictionary<string, int>();
-    var startDateValue = (string)ViewBag.StartDate;
+    var startDateValue = string.IsNullOrEmpty(Context.Request.Query["startDate"]) ? "2020-01-01" : (string)ViewBag.StartDate;   // 7 Ara 2026 (kullanıcı): başlangıç kendiliğinden 01.01.2020, bitiş bugün; ikisi de değiştirilebilir
     var endDateValue = (string)ViewBag.EndDate;
 
     // Formatlama
@@ -77,12 +77,81 @@
     }
 }
 
+@functions {
+    // ---- 7 Ara 2026 yeni mizan tasarımı: yardımcılar ----
+    /// <summary>Kırılım sırası: alt hesaplar önce, toplam (üst hesap) satırı onların ALTINDA. Kaynak hesap koduna göre sıralı gelir (üst hesap alt hesaplarından önce).
+    /// Grup: satırın altında hesap var; Ust: listedeki en yakın üst hesabın kodu (yoksa boş).</summary>
+    static List<(T Oge, bool Grup, string Ust)> MzSirala<T>(IEnumerable<T> kaynak, Func<T, string> kod)
+    {
+        var cikti = new List<(T, bool, string)>(); var yigin = new List<(T Oge, bool Grup, string Ust)>();
+        foreach (var x in kaynak)
+        {
+            string k = kod(x) ?? "";
+            while (yigin.Count > 0) { string u = kod(yigin[yigin.Count - 1].Oge) ?? ""; if (k.Length > u.Length && k.StartsWith(u, StringComparison.Ordinal)) break; cikti.Add(yigin[yigin.Count - 1]); yigin.RemoveAt(yigin.Count - 1); }
+            string ust = "";
+            if (yigin.Count > 0) { var son = yigin[yigin.Count - 1]; yigin[yigin.Count - 1] = (son.Oge, true, son.Ust); ust = kod(son.Oge); }
+            yigin.Add((x, false, ust));
+        }
+        while (yigin.Count > 0) { cikti.Add(yigin[yigin.Count - 1]); yigin.RemoveAt(yigin.Count - 1); }
+        return cikti;
+    }
+    /// <summary>Art arda gelen aynı anahtarlı (döviz cinsi) satırları bölümlere ayırır.</summary>
+    static List<List<T>> MzBolumler<T>(IEnumerable<T> kaynak, Func<T, string> anahtar)
+    {
+        var l = new List<List<T>>(); string son = null;
+        foreach (var x in kaynak) { string a = anahtar(x); if (l.Count == 0 || a != son) { l.Add(new List<T>()); son = a; } l[l.Count - 1].Add(x); }
+        return l;
+    }
+    static int MzSeviye(string kod) => kod.Length == 1 ? 0 : kod.Length == 2 ? 1 : kod.Length == 3 ? 2 : kod.Count(c => c == '.') == 1 ? 3 : 4;
+    static string MzSifir(decimal v) => v == 0 ? " sifir" : "";
+    static string MzTarih(string s) => DateTime.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.None, out var t) ? t.ToString("dd.MM.yyyy") : (s ?? "");
+    // doğası gereği ters yönde bakiye veren düzenleyici hesaplar: varlıkta alacak (karşılık, reeskont, amortisman), kaynakta borç
+    static readonly HashSet<string> MzDuzVarlik = new HashSet<string> { "103", "119", "122", "124", "129", "137", "139", "158", "199", "222", "224", "229", "237", "239", "241", "243", "244", "246", "247", "249", "257", "268", "278", "298", "299" };
+    static readonly HashSet<string> MzDuzKaynak = new HashSet<string> { "302", "308", "322", "337", "371", "402", "408", "422", "437", "501", "503", "580", "591" };
+    /// <summary>Durum rozeti: bakiyenin yönü hesabın doğasına göre yorumlanır (ekran görüntüsündeki Varlık · Borçluyuz · Ters Bakiye · Kapalı ayrımı).
+    /// Varlık hesabı borç bakiye = Varlık (alacak hesabıysa Alacaklıyız); banka / cari alacak bakiye = Borçluyuz; kasa, çek, stok gibi hesapların alacak bakiyesi = Ters Bakiye.</summary>
+    static (string Ad, string Sinif, string Ikon) MzDurum(string kod, decimal net)
+    {
+        if (net == 0) return ("Kapalı", "kapali", "fa-check");
+        bool borc = net > 0; char k = kod[0]; string k3 = kod.Length >= 3 ? kod.Substring(0, 3) : "", k2 = kod.Length >= 2 ? kod.Substring(0, 2) : "";
+        var ters = ("Ters Bakiye", "ters", "fa-triangle-exclamation"); var alacakli = ("Alacaklıyız", "alacakli", "fa-arrow-down"); var borclu = ("Borçluyuz", "borclu", "fa-arrow-up"); var duzen = ("Düzenleyici", "notr", "fa-sliders");
+        switch (k)
+        {
+            case '1': case '2':
+                if (MzDuzVarlik.Contains(k3)) return borc ? ters : (k3 == "103" ? borclu : duzen);
+                bool alacakHesabi = k2 == "12" || k2 == "13" || k2 == "22" || k2 == "23" || k3 == "159" || k3 == "195" || k3 == "196";
+                if (borc) return alacakHesabi ? alacakli : ("Varlık", "varlik", "fa-wallet");
+                return alacakHesabi || k3 == "102" ? borclu : ters;
+            case '3': case '4':
+                if (MzDuzKaynak.Contains(k3)) return borc ? duzen : ters;
+                if (!borc) return borclu;
+                return k2 == "32" || k2 == "33" || k2 == "42" || k2 == "43" ? alacakli : ters;
+            case '5':
+                if (MzDuzKaynak.Contains(k3)) return borc ? ("Özkaynak", "notr", "fa-landmark") : ters;
+                return borc ? ters : ("Özkaynak", "notr", "fa-landmark");
+            case '6':
+                if (k2 == "69") return ("Sonuç", "notr", "fa-scale-balanced");
+                bool gelir = k2 == "" || k2 == "60" && (k3 == "" || k3 == "600" || k3 == "601" || k3 == "602") || k2 == "64" || k2 == "67";
+                if (gelir) return borc ? ters : ("Gelir", "notr", "fa-arrow-trend-up");
+                return borc ? ("Gider", "notr", "fa-arrow-trend-down") : ters;
+            case '7':
+                bool yansitma = k3.Length == 3 && k3[2] == '1';
+                if (yansitma) return borc ? ters : ("Yansıtma", "notr", "fa-right-left");
+                return borc ? ("Gider", "notr", "fa-arrow-trend-down") : ters;
+            default:
+                return borc ? ("Borç Bakiye", "notr", "fa-circle") : ("Alacak Bakiye", "notr", "fa-circle");
+        }
+    }
+}
+
 @section Styles {
     <!-- Bootstrap ve FontAwesome Layout'tan geldiği için çıkarıldı -->
     <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
     <link href="https://cdn.jsdelivr.net/npm/select2-bootstrap-5-theme@1.3.0/dist/select2-bootstrap-5-theme.min.css" rel="stylesheet" />
 
     <link rel="stylesheet" href="~/css/mizan.css" asp-append-version="true" />
+    <link rel="stylesheet" href="/css/suzgec-cubuk.css?v=2" />
+    <link rel="stylesheet" href="/css/mizan-islem.css?v=23" />
 }
 
 <div id="mzYukleniyor" aria-live="polite">
@@ -94,385 +163,315 @@
 <div class="container-fluid pb-4 pt-2">
     @Html.AntiForgeryToken()
 
-    <div class="filter-card">
-        <div class="filter-header py-2">
-            <div class="d-flex align-items-center">
-                <i class="fas fa-table me-2"></i>
-                <div>
-                    <h6 class="mb-0 fw-bold">@ViewData["Title"]</h6>
-                </div>
-            </div>
-            <div class="small">
-                Veritabanı: <strong>@currentSelectedDbDisplay</strong>
-            </div>
+    @* ===== sekme şeridi (7 Ara 2026): Mizan · Ay Sonu Onayı · Mutabakat · Bağlı Cariler — wwwroot/js/mizan-islem.js, Data/MizanIslem.cs ===== *@
+    <div class="mzi-serit" id="mzi" data-db="@currentDb" data-sirket="@currentSelectedDbDisplay">
+        <div class="mzi-sekmeler">
+            <button type="button" class="mzi-sekme aktif" data-p="mizan"><i class="fas fa-table me-1"></i>Mizan</button>
+            <button type="button" class="mzi-sekme" data-p="onay"><i class="fas fa-clipboard-check me-1"></i>Ay Sonu Onayı</button>
+            <button type="button" class="mzi-sekme" data-p="mutabakat"><i class="fas fa-handshake me-1"></i>Mutabakat</button>
+            <button type="button" class="mzi-sekme" data-p="bagli"><i class="fas fa-link me-1"></i>Bağlı Cariler</button>
         </div>
+        <div class="mzi-serit-sag"><span id="mziMesaj"></span><span class="mzi-donem-kap" hidden><span>Dönem</span><select id="mziDonem" class="form-select form-select-sm"></select></span></div>
+    </div>
+    <div class="mzi-panel aktif" data-p="mizan">
 
-        <div class="card-body p-2">
-            <form asp-controller="Rapor28" asp-action="@(islemTipiHaric ? "IndexIslemTipiHaric" : "Index")" method="get" id="filterForm">
-                
-                @if (!string.IsNullOrEmpty(currentDb))
+    @* ===== 7 Ara 2026 — yeni mizan tasarımı (kullanıcının ekran görüntüsü: "mizan tasarımını bu tarzda yap"): tek satır başlık, kompakt araç çubuğu (özet kutuları + süzgeçler),
+       seviye sekmeleri · arama · durum çipleri, sık satırlı tablo; toplam satırı kırılımın ALTINDA gelir. Etkileşim: wwwroot/js/mizan-tablo.js, stil: css/mizan.css (.mzn) ===== *@
+    @{ bool veriVar = (bakiyeTipi == "TRY" && tryModelData.Any()) || (bakiyeTipi == "Doviz" && dovizliModelData.Any()); }
+    <div class="mzn" id="mzn">
+        <form asp-controller="Rapor28" asp-action="@(islemTipiHaric ? "IndexIslemTipiHaric" : "Index")" method="get" id="filterForm">
+            @if (!string.IsNullOrEmpty(currentDb))
+            {
+                <input type="hidden" name="db" value="@currentDb" />
+            }
+            @* Filtrelerin ait olduğu şirket: şirket değişince önceki seçimler yeni şirkete taşınmaz (bkz. Rapor28Controller filtreDb) *@
+            <input type="hidden" name="filtreDb" value="@currentDb" />
+            <input type="hidden" name="calistir" value="1" />  @* 8 Ara 2026: sayfa ilk açılışta varsayılan seçimlerle (R + Y, 0 bakiyeler gizli) kendiliğinden çalışır; calistir=1 Raporla ile gelen seçimleri ayırır (bkz. Rapor28Controller) *@
+
+            <div class="mzn-bas">
+                <h6>@ViewData["Title"]</h6>
+                <span class="mzn-db" title="Veritabanı"><i class="fas fa-database"></i>@currentSelectedDbDisplay</span>
+                <span class="mzn-aralik">@MzTarih(startDateValue) – @MzTarih(endDateValue)</span>
+                <span class="mzn-bas-sag">
+                    <button type="button" class="mzn-dgm" id="mznSuzAc" title="Sütun Başlıklarının Altında Süzgeç Satırı Aç / Kapat"><i class="fas fa-filter"></i>Tabloda Süz</button>
+                    <button type="button" id="btnKiyasla" class="mzn-dgm" title="SAP ve Web Mizanını Kıyasla"><i class="fas fa-balance-scale"></i>Kıyasla</button>
+                    <span class="dropdown">
+                        <button type="button" class="mzn-dgm dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"><i class="fas fa-download"></i>Dışa Aktar</button>
+                        <ul class="dropdown-menu dropdown-menu-end mzn-menu">
+                            <li><button type="button" class="dropdown-item mzi-excel" data-dosya="Mizan" data-tablo="#mizanTable" data-ad="Mizan" data-baslik="@ViewData["Title"]"><i class="fas fa-file-excel"></i>Excel</button></li>
+                            <li><button type="button" class="dropdown-item mzi-excel" data-pdf="1" data-dosya="Mizan" data-tablo="#mizanTable" data-ad="Mizan" data-baslik="@ViewData["Title"]"><i class="fas fa-file-pdf"></i>PDF</button></li>
+                        </ul>
+                    </span>
+                </span>
+            </div>
+
+            <div class="mzn-arac">
+                @if (veriVar)
                 {
-                    <input type="hidden" name="db" value="@currentDb" />
+                    <div class="mzn-kpi borc"><span>Toplam Borç</span><b>@dashBorc.ToString("N2", cultureInfo)</b></div>
+                    <div class="mzn-kpi alacak"><span>Toplam Alacak</span><b>@dashAlacak.ToString("N2", cultureInfo)</b></div>
+                    <div class="mzn-kpi net"><span>Net Bakiye</span><b>@Math.Abs(dashBakiye).ToString("N2", cultureInfo)</b><small>@(dashBakiye > 0 ? "Borç Bakiyesi" : dashBakiye < 0 ? "Alacak Bakiyesi" : "Dengede")</small></div>
                 }
-                @* Filtrelerin ait olduğu şirket: şirket değişince önceki seçimler yeni şirkete taşınmaz (bkz. Rapor28Controller filtreDb) *@
-                <input type="hidden" name="filtreDb" value="@currentDb" />
-                <input type="hidden" name="calistir" value="1" />  @* sayfa ilk açılışta boş gelir; rapor yalnızca Raporla ile çalışır *@
-
-                <div class="row g-2">
-                    <div class="col-md-2">
-                        <label class="form-label">Ana Hesap</label>
-                        <select class="form-select form-select-sm" id="anaHesap" name="anaHesap" multiple="multiple">
-                            @foreach (var hesap in mainHesapList)
-                            {
-                                <option value="@hesap.HesapKodu" selected="@(selectedAnaHesap.Contains(hesap.HesapKodu))">@hesap.HesapKodu - @hesap.HesapAdi</option>
-                            }
-                        </select>
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label">Detay Hesap</label>
-                        <select class="form-select form-select-sm" id="hesapKodlari" name="hesapKodlari" multiple="multiple">
-                            @foreach (var hesap in hesapList)
-                            {
-                                <option value="@hesap.HesapKodu" selected="@(selectedHesapKodlari.Contains(hesap.HesapKodu))">@hesap.HesapKodu - @hesap.HesapAdi</option>
-                            }
-                        </select>
-                    </div>
-                    <div class="col-md-2">
-                        <label class="form-label">Başlangıç</label>
-                        <input type="date" class="form-control form-control-sm" id="startDate" name="startDate" value="@startDateValue">
-                    </div>
-                    <div class="col-md-2">
-                        <label class="form-label">Bitiş</label>
-                        <input type="date" class="form-control form-control-sm" id="endDate" name="endDate" value="@endDateValue">
-                    </div>
-
-                    <div class="col-md-3 d-flex align-items-end gap-1">
-                        <button type="submit" class="btn btn-primary btn-sm flex-fill fw-bold shadow-sm">
-                            <i class="fas fa-sync-alt me-1"></i> Raporla
-                        </button>
-                        
-                        <button type="button" id="btnKiyasla" class="btn btn-warning btn-sm fw-bold shadow-sm" title="SAP ve Web Mizanını Kıyasla">
-                            <i class="fas fa-balance-scale"></i> Kıyasla
-                        </button>
-                        <a href="@Url.Action(islemTipiHaric ? "IndexIslemTipiHaric" : "Index", "Rapor28", new { db = currentDb })" class="btn btn-outline-secondary btn-sm fw-bold shadow-sm" title="Filtreleri temizle (hesap, tarih ve seçimleri sıfırlar)">
-                            <i class="fas fa-eraser"></i> Temizle
-                        </a>
-
-                        @{
-                            var rp = new RouteValueDictionary();
-                            if (!string.IsNullOrEmpty(currentDb))
-                            {
-                                rp.Add("db", currentDb);
-                            }
-                            rp.Add("startDate", ViewBag.StartDate); 
-                            rp.Add("endDate", ViewBag.EndDate);
-                            rp.Add("hesapKodlari", selectedHesapKodlari);
-                            for (int i = 0; i < selectedAnaHesap.Count; i++) { rp.Add($"anaHesap[{i}]", selectedAnaHesap[i]); }
-                            rp.Add("kebirMizan", kebirMizan); 
-                            rp.Add("includeZeroBalance", includeZeroBalance);
-                            rp.Add("bakiyeTipi", bakiyeTipi); 
-                            rp.Add("mizanHesaplamaTuru", mizanHesaplamaTuru);
-                            for (int i = 0; i < selectedAktarimTipi.Count; i++) { rp.Add($"aktarimTipi[{i}]", selectedAktarimTipi[i]); }
+                <div class="mzn-sec">
+                    <select class="form-select form-select-sm" id="anaHesap" name="anaHesap" multiple="multiple">
+                        @foreach (var hesap in mainHesapList)
+                        {
+                            <option value="@hesap.HesapKodu" selected="@(selectedAnaHesap.Contains(hesap.HesapKodu))">@hesap.HesapKodu - @hesap.HesapAdi</option>
                         }
-                        <div class="btn-group">
-                            <a href="@Url.Action("DownloadExcel", "Rapor28", rp)" class="btn btn-success btn-sm"><i class="fas fa-file-excel"></i></a>
-                            <a href="@Url.Action("DownloadPdf", "Rapor28", rp)" class="btn btn-danger btn-sm"><i class="fas fa-file-pdf"></i></a>
-                        </div>
-                    </div>
+                    </select>
                 </div>
+                <div class="mzn-sec detay">
+                    <select class="form-select form-select-sm" id="hesapKodlari" name="hesapKodlari" multiple="multiple">
+                        @foreach (var hesap in hesapList)
+                        {
+                            <option value="@hesap.HesapKodu" selected="@(selectedHesapKodlari.Contains(hesap.HesapKodu))">@hesap.HesapKodu - @hesap.HesapAdi</option>
+                        }
+                    </select>
+                </div>
+                <input type="date" id="startDate" name="startDate" value="@startDateValue" title="Başlangıç">
+                <input type="date" id="endDate" name="endDate" value="@endDateValue" title="Bitiş">
+                <button type="submit" class="mzn-dgm koyu"><i class="fas fa-sync-alt"></i>Raporla</button>
+                <a href="@Url.Action(islemTipiHaric ? "IndexIslemTipiHaric" : "Index", "Rapor28", new { db = currentDb })" class="mzn-dgm" title="Filtreleri Temizle (Hesap, Tarih ve Seçimleri Sıfırlar)"><i class="fas fa-eraser"></i>Temizle</a>
 
-                <div class="row g-2 mt-2 align-items-center mx-0 px-0">
-                    
-                    @if (!islemTipiHaric)
-                    {
-                        <div class="col-md-2 ps-0">
-                            <select class="form-select form-select-sm shadow-sm" id="aktarimTipi" name="aktarimTipi" multiple="multiple" data-placeholder="İşlem Tipi">
-                                <option value="Y" selected="@(selectedAktarimTipi.Contains("Y"))">Y (Yevmiye)</option>
-                                <option value="X" selected="@(selectedAktarimTipi.Contains("X"))">X (Kapanış)</option>
-                                <option value="R" selected="@(selectedAktarimTipi.Contains("R"))">R (Kur Farkı)</option>
-                                <option value="BOS" selected="@(selectedAktarimTipi.Contains("BOS"))">Boş</option>
-                            </select>
-                        </div>
-                    }
+                @if (!islemTipiHaric)
+                {
+                    <div class="mz-seg" role="group" aria-label="İşlem tipi">
+                        <span class="mz-seg-etiket">İşlem</span>
+                        <input type="checkbox" class="btn-check" name="aktarimTipi" id="atY" value="Y" @(selectedAktarimTipi.Contains("Y") ? "checked" : "")>
+                        <label class="mz-chip kare" for="atY" title="Y (Yevmiye)">Y</label>
+                        <input type="checkbox" class="btn-check" name="aktarimTipi" id="atX" value="X" @(selectedAktarimTipi.Contains("X") ? "checked" : "")>
+                        <label class="mz-chip kare" for="atX" title="X (Kapanış)">X</label>
+                        <input type="checkbox" class="btn-check" name="aktarimTipi" id="atR" value="R" @(selectedAktarimTipi.Contains("R") ? "checked" : "")>
+                        <label class="mz-chip kare" for="atR" title="R (Kur Farkı)">R</label>
+                        <input type="checkbox" class="btn-check" name="aktarimTipi" id="atBos" value="BOS" @(selectedAktarimTipi.Contains("BOS") ? "checked" : "")>
+                        <label class="mz-chip" for="atBos" title="İşlem Tipi Boş Olanlar">Boş</label>
+                    </div>
+                }
+                <div class="mz-seg" role="group" aria-label="Mizan türü">
+                    <span class="mz-seg-etiket">Tür</span>
+                    <input type="radio" class="btn-check" name="mizanHesaplamaTuru" id="mizanSAP" value="SAP" @(mizanHesaplamaTuru == "SAP" ? "checked" : "")>
+                    <label class="mz-chip" for="mizanSAP">Hızlı (SAP)</label>
+                    <input type="radio" class="btn-check" name="mizanHesaplamaTuru" id="mizanWEB" value="WEB" @(mizanHesaplamaTuru == "WEB" ? "checked" : "")>
+                    <label class="mz-chip" for="mizanWEB">Detaylı (Web)</label>
+                </div>
+                <div class="mz-seg" role="group" aria-label="Para birimi">
+                    <span class="mz-seg-etiket">Para</span>
+                    <input type="radio" class="btn-check" name="bakiyeTipi" id="tryMizan" value="TRY" @(bakiyeTipi == "TRY" ? "checked" : "")>
+                    <label class="mz-chip" for="tryMizan">TL Mizan</label>
+                    <input type="radio" class="btn-check" name="bakiyeTipi" id="dovizliMizan" value="Doviz" @(bakiyeTipi == "Doviz" ? "checked" : "")>
+                    <label class="mz-chip" for="dovizliMizan">Dövizli Mizan</label>
+                </div>
+                <div class="mz-seg" role="group" aria-label="Ek filtreler">
+                    <span class="mz-seg-etiket">Filtre</span>
+                    <input type="checkbox" class="btn-check" id="includeZeroBalance" name="includeZeroBalance" value="true" @(includeZeroBalance ? "checked" : "")>
+                    <label class="mz-chip" for="includeZeroBalance">0 Bakiyeler</label>
+                    <input type="checkbox" class="btn-check" id="kebirMizan" name="kebirMizan" value="true" @(kebirMizan ? "checked" : "")>
+                    <label class="mz-chip" for="kebirMizan">Sadece Kebir</label>
+                </div>
+                @if (islemTipiHaric)
+                {
+                    <a href="@Url.Action("Index", "Rapor28", new { db = currentDb })" class="mzn-dgm"><i class="fas fa-undo"></i>Standart Mizan</a>
+                }
+                else
+                {
+                    <a href="@Url.Action("IndexIslemTipiHaric", "Rapor28", new { db = currentDb })" class="mzn-dgm"><i class="fas fa-filter"></i>İşlem Tipi Hariç</a>
+                }
+            </div>
+        </form>
 
-                    <div class="col d-flex align-items-center flex-wrap gap-3">
-                        
-                        @* Seçenekler: radyo kutusu yerine tek tıkla seçilen "chip"ler; seçili olan dolu mavi + onay işareti *@
-                        <div class="mz-seg" role="group" aria-label="Mizan türü">
-                            <span class="mz-seg-etiket"><i class="fas fa-bolt"></i> Tür</span>
-                            <input type="radio" class="btn-check" name="mizanHesaplamaTuru" id="mizanSAP" value="SAP" @(mizanHesaplamaTuru == "SAP" ? "checked" : "")>
-                            <label class="mz-chip" for="mizanSAP"><i class="fas fa-check"></i>Hızlı (SAP)</label>
-                            <input type="radio" class="btn-check" name="mizanHesaplamaTuru" id="mizanWEB" value="WEB" @(mizanHesaplamaTuru == "WEB" ? "checked" : "")>
-                            <label class="mz-chip" for="mizanWEB"><i class="fas fa-check"></i>Detaylı (Web)</label>
-                        </div>
-
-                        <div class="mz-seg" role="group" aria-label="Para birimi">
-                            <span class="mz-seg-etiket"><i class="fas fa-coins"></i> Para</span>
-                            <input type="radio" class="btn-check" name="bakiyeTipi" id="tryMizan" value="TRY" @(bakiyeTipi == "TRY" ? "checked" : "")>
-                            <label class="mz-chip" for="tryMizan"><i class="fas fa-check"></i>TL Mizan</label>
-                            <input type="radio" class="btn-check" name="bakiyeTipi" id="dovizliMizan" value="Doviz" @(bakiyeTipi == "Doviz" ? "checked" : "")>
-                            <label class="mz-chip" for="dovizliMizan"><i class="fas fa-check"></i>Dövizli Mizan</label>
-                        </div>
-
-                        <div class="mz-seg" role="group" aria-label="Ek filtreler">
-                            <span class="mz-seg-etiket"><i class="fas fa-sliders"></i> Filtre</span>
-                            <input type="checkbox" class="btn-check" id="includeZeroBalance" name="includeZeroBalance" value="true" @(includeZeroBalance ? "checked" : "")>
-                            <label class="mz-chip mz-chip-onay" for="includeZeroBalance"><i class="fas fa-check"></i>0 Bakiyeler</label>
-                            <input type="checkbox" class="btn-check" id="kebirMizan" name="kebirMizan" value="true" @(kebirMizan ? "checked" : "")>
-                            <label class="mz-chip mz-chip-onay" for="kebirMizan"><i class="fas fa-check"></i>Sadece Kebir</label>
-                        </div>
-
-                        <div class="ms-auto">
-                            @if (islemTipiHaric)
+        @if (veriVar)
+        {
+            <div class="mzn-alt">
+                <div class="mzn-seviye" id="mznSeviye" role="group" aria-label="Kırılım seviyesi">
+                    <button type="button" data-s="2" title="Yalnız Kebir Hesaplar">Kebir</button><button type="button" data-s="3" title="Kebir ve Ara Hesaplar">Ara Hesap</button><button type="button" data-s="9" class="secili">Tümü</button>
+                </div>
+                <span class="mzn-ara"><i class="fas fa-search"></i><input type="text" id="mznAra" placeholder="Hesap Kodu Ya Da Adı" autocomplete="off"></span>
+                <button type="button" class="mzn-cip alacakli" data-d="Alacaklıyız"><i class="fas fa-arrow-down"></i>Alacaklıyız <b></b></button>
+                <button type="button" class="mzn-cip borclu" data-d="Borçluyuz"><i class="fas fa-arrow-up"></i>Borçluyuz <b></b></button>
+                <button type="button" class="mzn-cip ters" data-d="Ters Bakiye"><i class="fas fa-triangle-exclamation"></i>Ters Bakiye <b></b></button>
+                <span class="mzn-say" id="mznSay"></span>
+            </div>
+            <section class="mzn-kaydir">
+                <table class="mzn-tablo" id="mizanTable" data-dinamik="kapali">
+                    <thead>
+                        <tr>
+                            <th class="sortable" data-type="string">Hesap Kodu <i class="fas fa-sort sort-icon"></i></th>
+                            <th class="sortable" data-type="string">Hesap Adı <i class="fas fa-sort sort-icon"></i></th>
+                            @if (bakiyeTipi == "Doviz")
                             {
-                                <a href="@Url.Action("Index", "Rapor28", new { db = currentDb })" class="btn btn-outline-primary btn-sm fw-bold"><i class="fas fa-undo"></i> Standart Mizan</a>
+                                <th class="sortable orta" data-type="string">Döviz <i class="fas fa-sort sort-icon"></i></th>
+                                <th class="sortable orta" data-type="numeric">Borç (TL) <i class="fas fa-sort sort-icon"></i></th>
+                                <th class="sortable orta" data-type="numeric">Alacak (TL) <i class="fas fa-sort sort-icon"></i></th>
+                                <th class="sortable orta" data-type="numeric">B. Bakiye (TL) <i class="fas fa-sort sort-icon"></i></th>
+                                <th class="sortable orta" data-type="numeric">A. Bakiye (TL) <i class="fas fa-sort sort-icon"></i></th>
+                                <th class="sortable orta" data-type="numeric">Borç (D) <i class="fas fa-sort sort-icon"></i></th>
+                                <th class="sortable orta" data-type="numeric">Alacak (D) <i class="fas fa-sort sort-icon"></i></th>
+                                <th class="sortable orta" data-type="numeric">B. Bakiye (D) <i class="fas fa-sort sort-icon"></i></th>
+                                <th class="sortable orta" data-type="numeric">A. Bakiye (D) <i class="fas fa-sort sort-icon"></i></th>
                             }
                             else
                             {
-                                <a href="@Url.Action("IndexIslemTipiHaric", "Rapor28", new { db = currentDb })" class="btn btn-outline-secondary btn-sm fw-bold"><i class="fas fa-filter"></i> İşlem Tipi Hariç</a>
+                                <th class="sortable orta" data-type="numeric">Borç <i class="fas fa-sort sort-icon"></i></th>
+                                <th class="sortable orta" data-type="numeric">Alacak <i class="fas fa-sort sort-icon"></i></th>
+                                <th class="sortable orta" data-type="numeric">Borç Bakiye <i class="fas fa-sort sort-icon"></i></th>
+                                <th class="sortable orta" data-type="numeric">Alacak Bakiye <i class="fas fa-sort sort-icon"></i></th>
+                                <th class="sortable orta" data-type="numeric">Net Bakiye <i class="fas fa-sort sort-icon"></i></th>
                             }
-                        </div>
-
-                    </div>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    @if ((bakiyeTipi == "TRY" && tryModelData.Any()) || (bakiyeTipi == "Doviz" && dovizliModelData.Any()))
-    {
-        <div class="row mb-3 g-2">
-            <div class="col-md-4">
-                <div class="summary-card border-left-primary py-2 d-flex justify-content-between align-items-center">
-                    <div>
-                        <div class="text-xs fw-bold text-primary text-uppercase">TOPLAM BORÇ</div>
-                        <div class="h5 text-gray-800">@dashBorc.ToString("N2", cultureInfo)</div>
-                    </div>
-                    <i class="fas fa-lira-sign fa-2x text-gray-300 opacity-25"></i>
-                </div>
-            </div>
-            <div class="col-md-4">
-                <div class="summary-card border-left-success py-2 d-flex justify-content-between align-items-center">
-                    <div>
-                        <div class="text-xs fw-bold text-success text-uppercase">TOPLAM ALACAK</div>
-                        <div class="h5 text-gray-800">@dashAlacak.ToString("N2", cultureInfo)</div>
-                    </div>
-                    <i class="fas fa-lira-sign fa-2x text-gray-300 opacity-25"></i>
-                </div>
-            </div>
-            <div class="col-md-4">
-                <div class="summary-card border-left-info py-2 d-flex justify-content-between align-items-center">
-                    <div>
-                        <div class="text-xs fw-bold text-info text-uppercase">NET BAKİYE</div>
-                        <div class="h5 text-gray-800">@dashBakiye.ToString("N2", cultureInfo)</div>
-                    </div>
-                    <i class="fas fa-balance-scale fa-2x text-gray-300 opacity-25"></i>
-                </div>
-            </div>
-        </div>
-
-        <div class="card shadow-sm border-0">
-            <div class="card-body p-0">
-                <div class="table-responsive">
-                    <table class="mizan-table table-sm table-hover mb-0" id="mizanTable">
-                        <thead>
-                            <tr>
-                                <th class="sortable" data-type="string" style="width: 12%;">HESAP KODU <i class="fas fa-sort sort-icon ms-1"></i></th>
-                                <th class="sortable" data-type="string">HESAP ADI <i class="fas fa-sort sort-icon ms-1"></i></th>
-                                @if (bakiyeTipi == "Doviz")
+                            <th class="sortable orta" data-type="string">Durum <i class="fas fa-sort sort-icon"></i></th>
+                            <th class="ara"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (bakiyeTipi == "TRY")
+                        {
+                            foreach (var (item, grup, ust) in MzSirala(tryModelData, h => h.HesapKodu))
+                            {
+                                int sv = MzSeviye(item.HesapKodu);
+                                decimal net = item.ToplamBorc - item.ToplamAlacak, borcBakiye = net > 0 ? net : 0, alacakBakiye = net < 0 ? -net : 0;
+                                var d = MzDurum(item.HesapKodu, net);
+                                <tr class="sv@(sv)@(grup ? " grup" : "")" data-kod="@item.HesapKodu" data-ust="@ust" data-sv="@sv" data-durum="@d.Ad">
+                                    <td class="kod"><span style="padding-left:@(sv * 6)px"><i class="@(grup ? "fas fa-angle-down mzn-ok" : "mzn-bosluk")"></i>@item.HesapKodu</span></td>
+                                    <td class="ad" title="@item.HesapAdi">@item.HesapAdi</td>
+                                    <td class="num borc@(MzSifir(item.ToplamBorc))">@item.ToplamBorc.ToString("N2", cultureInfo)</td>
+                                    <td class="num alacak@(MzSifir(item.ToplamAlacak))">@item.ToplamAlacak.ToString("N2", cultureInfo)</td>
+                                    <td class="num@(MzSifir(borcBakiye))">@borcBakiye.ToString("N2", cultureInfo)</td>
+                                    <td class="num@(MzSifir(alacakBakiye))">@alacakBakiye.ToString("N2", cultureInfo)</td>
+                                    <td class="num net @(net > 0 ? "arti" : net < 0 ? "eksi" : "sifir")">@net.ToString("N2", cultureInfo)</td>
+                                    <td class="durum"><span class="mzn-rozet @d.Sinif"><i class="fas @d.Ikon"></i>@d.Ad</span></td>
+                                    <td class="ara">
+                                        <button type="button" class="btn-detail" title="Muavin Detayı"
+                                                data-hesapkodu="@item.HesapKodu"
+                                                data-aktarim-tipleri='@Html.Raw(JsonSerializer.Serialize(selectedAktarimTipi))'
+                                                data-bakiye-tipi="@bakiyeTipi"
+                                                data-bs-toggle="modal" data-bs-target="#muavinModal"><i class="fas fa-search"></i></button>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                        else
+                        {
+                            foreach (var bolum in MzBolumler(dovizliModelData, h => h.DovizCinsi))
+                            {
+                                string doviz = bolum[0].DovizCinsi;
+                                <tr class="separator-row" data-bolum="@doviz">
+                                    <td colspan="13">@doviz Hesapları</td>
+                                </tr>
+                                foreach (var (item, grup, ust) in MzSirala(bolum, h => h.HesapKodu))
                                 {
-                                    <th class="sortable text-center" data-type="string" style="width:50px;">DÖVİZ <i class="fas fa-sort sort-icon ms-1"></i></th>
-                                    <th class="sortable text-end text-muted" data-type="numeric" style="width:9%;">BORÇ (TL) <i class="fas fa-sort sort-icon ms-1"></i></th>
-                                    <th class="sortable text-end text-muted" data-type="numeric" style="width:9%;">ALACAK (TL) <i class="fas fa-sort sort-icon ms-1"></i></th>
-                                    <th class="sortable text-end text-dark" data-type="numeric" style="width:9%;">B. BAKİYE (TL) <i class="fas fa-sort sort-icon ms-1"></i></th>
-                                    <th class="sortable text-end text-dark" data-type="numeric" style="width:9%;">A. BAKİYE (TL) <i class="fas fa-sort sort-icon ms-1"></i></th>
-                                    <th class="sortable text-end" data-type="numeric" style="width:9%;">BORÇ (D) <i class="fas fa-sort sort-icon ms-1"></i></th>
-                                    <th class="sortable text-end" data-type="numeric" style="width:9%;">ALACAK (D) <i class="fas fa-sort sort-icon ms-1"></i></th>
-                                    <th class="sortable text-end" data-type="numeric" style="width:9%;">B. BAKİYE (D) <i class="fas fa-sort sort-icon ms-1"></i></th>
-                                    <th class="sortable text-end" data-type="numeric" style="width:9%;">A. BAKİYE (D) <i class="fas fa-sort sort-icon ms-1"></i></th>
-                                    <th class="sortable text-center" data-type="string" style="width:8%;">DURUM <i class="fas fa-sort sort-icon ms-1"></i></th>
+                                    int sv = MzSeviye(item.HesapKodu);
+                                    decimal net = item.TLBorc - item.TLAlacak, tlBorcBakiye = net > 0 ? net : 0, tlAlacakBakiye = net < 0 ? -net : 0;
+                                    decimal dovBorcBakiye = item.DovizBorc > item.DovizAlacak ? item.DovizBorc - item.DovizAlacak : 0, dovAlacakBakiye = item.DovizAlacak > item.DovizBorc ? item.DovizAlacak - item.DovizBorc : 0;
+                                    var d = MzDurum(item.HesapKodu, net);
+                                    <tr class="sv@(sv)@(grup ? " grup" : "")" data-kod="@item.HesapKodu" data-ust="@ust" data-sv="@sv" data-durum="@d.Ad" data-bolum="@doviz">
+                                        <td class="kod"><span style="padding-left:@(sv * 6)px"><i class="@(grup ? "fas fa-angle-down mzn-ok" : "mzn-bosluk")"></i>@item.HesapKodu</span></td>
+                                        <td class="ad" title="@item.HesapAdi">@item.HesapAdi</td>
+                                        <td class="orta"><span class="mzn-pb">@item.DovizCinsi</span></td>
+                                        <td class="num borc@(MzSifir(item.TLBorc))">@item.TLBorc.ToString("N2", cultureInfo)</td>
+                                        <td class="num alacak@(MzSifir(item.TLAlacak))">@item.TLAlacak.ToString("N2", cultureInfo)</td>
+                                        <td class="num@(MzSifir(tlBorcBakiye))">@tlBorcBakiye.ToString("N2", cultureInfo)</td>
+                                        <td class="num@(MzSifir(tlAlacakBakiye))">@tlAlacakBakiye.ToString("N2", cultureInfo)</td>
+                                        <td class="num borc@(MzSifir(item.DovizBorc))">@item.DovizBorc.ToString("N2", cultureInfo)</td>
+                                        <td class="num alacak@(MzSifir(item.DovizAlacak))">@item.DovizAlacak.ToString("N2", cultureInfo)</td>
+                                        <td class="num@(MzSifir(dovBorcBakiye))">@dovBorcBakiye.ToString("N2", cultureInfo)</td>
+                                        <td class="num@(MzSifir(dovAlacakBakiye))">@dovAlacakBakiye.ToString("N2", cultureInfo)</td>
+                                        <td class="durum"><span class="mzn-rozet @d.Sinif"><i class="fas @d.Ikon"></i>@d.Ad</span></td>
+                                        <td class="ara">
+                                            <button type="button" class="btn-detail" title="Muavin Detayı"
+                                                    data-hesapkodu="@item.HesapKodu"
+                                                    data-aktarim-tipleri='@Html.Raw(JsonSerializer.Serialize(selectedAktarimTipi))'
+                                                    data-bakiye-tipi="@bakiyeTipi"
+                                                    data-bs-toggle="modal" data-bs-target="#muavinModal"><i class="fas fa-search"></i></button>
+                                        </td>
+                                    </tr>
                                 }
-                                else
-                                {
-                                    <th class="sortable text-end" data-type="numeric">BORÇ <i class="fas fa-sort sort-icon ms-1"></i></th>
-                                    <th class="sortable text-end" data-type="numeric">ALACAK <i class="fas fa-sort sort-icon ms-1"></i></th>
-                                    <th class="sortable text-end text-dark" data-type="numeric">BORÇ BAKİYE <i class="fas fa-sort sort-icon ms-1"></i></th>
-                                    <th class="sortable text-end text-dark" data-type="numeric">ALACAK BAKİYE <i class="fas fa-sort sort-icon ms-1"></i></th>
-                                    <th class="sortable text-center" data-type="string" style="width:10%;">DURUM <i class="fas fa-sort sort-icon ms-1"></i></th>
-                                }
-                                <th style="width: 30px;"></th>
-                            </tr>
-                        </thead>
-                        <tbody>
+                            }
+                        }
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <td colspan="@(bakiyeTipi == "Doviz" ? 3 : 2)" class="sag">Genel Toplam</td>
                             @if (bakiyeTipi == "TRY")
                             {
-                                foreach (var item in tryModelData)
-                                {
-                                    string rowClass;
-                                    int indent;
-                                    
-                                    // Parent Hesaplanması (Sadece Gruplama/Sıralama İçin JS Tarafında Kullanılır)
-                                    string parentCode = "";
-                                    int lastDot = item.HesapKodu.LastIndexOf('.');
-                                    if (lastDot > 0) { parentCode = item.HesapKodu.Substring(0, lastDot); } 
-                                    else if (item.HesapKodu.Length > 1) { parentCode = item.HesapKodu.Substring(0, item.HesapKodu.Length - 1); }
-
-                                    if (item.HesapKodu.Length == 1) { rowClass = "level-0-row"; indent = 0; }
-                                    else if (item.HesapKodu.Length == 2) { rowClass = "level-1-row"; indent = 15; }
-                                    else if (item.HesapKodu.Length == 3) { rowClass = "level-2-row"; indent = 30; }
-                                    else if (item.HesapKodu.Length > 3 && item.HesapKodu.Count(c => c == '.') == 1) { rowClass = "level-3-row"; indent = 45; }
-                                    else { rowClass = "level-other-row"; indent = 60; }
-
-                                    decimal borcBakiye = item.ToplamBorc > item.ToplamAlacak ? item.ToplamBorc - item.ToplamAlacak : 0;
-                                    decimal alacakBakiye = item.ToplamAlacak > item.ToplamBorc ? item.ToplamAlacak - item.ToplamBorc : 0;
-
-                                    string durum = item.ToplamBorc > item.ToplamAlacak ? "Alacaklıyız" : (item.ToplamAlacak > item.ToplamBorc ? "Borçluyuz" : "Kapalı");
-                                    string durumColor = item.ToplamBorc > item.ToplamAlacak ? "text-success" : (item.ToplamAlacak > item.ToplamBorc ? "text-danger" : "text-secondary");
-
-                                    <tr class="@rowClass" data-parent="@parentCode">
-                                        <td>
-                                            <div style="padding-left: @(indent)px;" class="text-nowrap">@item.HesapKodu</div>
-                                        </td>
-                                        <td class="text-truncate" style="max-width: 350px;" title="@item.HesapAdi">@item.HesapAdi</td>
-                                        <td class="num-cell @(item.ToplamBorc > 0 ? "text-debt" : "")">@item.ToplamBorc.ToString("N2", cultureInfo)</td>
-                                        <td class="num-cell @(item.ToplamAlacak > 0 ? "text-credit" : "")">@item.ToplamAlacak.ToString("N2", cultureInfo)</td>
-                                        <td class="num-cell fw-bold">@borcBakiye.ToString("N2", cultureInfo)</td>
-                                        <td class="num-cell fw-bold">@alacakBakiye.ToString("N2", cultureInfo)</td>
-                                        <td class="text-center fw-bold @durumColor">@durum</td>
-                                        <td class="text-center p-0">
-                                            <button type="button" class="btn-detail mx-auto shadow-sm"
-                                                    data-hesapkodu="@item.HesapKodu"
-                                                    data-aktarim-tipleri='@Html.Raw(JsonSerializer.Serialize(selectedAktarimTipi))'
-                                                    data-bakiye-tipi="@bakiyeTipi"
-                                                    data-bs-toggle="modal" data-bs-target="#muavinModal">
-                                                <i class="fas fa-search"></i>
-                                            </button>
-                                        </td>
-                                    </tr>
-                                }
+                                <td class="num borc">@footerBorc.ToString("N2", cultureInfo)</td>
+                                <td class="num alacak">@footerAlacak.ToString("N2", cultureInfo)</td>
+                                <td class="num">@footerBorcBakiye.ToString("N2", cultureInfo)</td>
+                                <td class="num">@footerAlacakBakiye.ToString("N2", cultureInfo)</td>
+                                <td class="num net @(dashBakiye > 0 ? "arti" : dashBakiye < 0 ? "eksi" : "sifir")">@dashBakiye.ToString("N2", cultureInfo)</td>
                             }
                             else
                             {
-                                string currentDoviz = null;
-
-                                foreach (var item in dovizliModelData)
-                                {
-                                    if (currentDoviz != item.DovizCinsi)
-                                    {
-                                        <tr class="separator-row">
-                                            <td colspan="13" class="text-center py-1">===== @item.DovizCinsi HESAPLARI =====</td>
-                                        </tr>
-                                        currentDoviz = item.DovizCinsi;
-                                    }
-
-                                    string parentCode = "";
-                                    int lastDot = item.HesapKodu.LastIndexOf('.');
-                                    if (lastDot > 0) { parentCode = item.HesapKodu.Substring(0, lastDot); } 
-                                    else if (item.HesapKodu.Length > 1) { parentCode = item.HesapKodu.Substring(0, item.HesapKodu.Length - 1); }
-
-                                    string rowClass;
-                                    int indent;
-
-                                    if (item.HesapKodu.Length == 1) { rowClass = "level-0-row"; indent = 0; }
-                                    else if (item.HesapKodu.Length == 2) { rowClass = "level-1-row"; indent = 15; }
-                                    else if (item.HesapKodu.Length == 3) { rowClass = "level-2-row"; indent = 30; }
-                                    else if (item.HesapKodu.Length > 3 && item.HesapKodu.Count(c => c == '.') == 1) { rowClass = "level-3-row"; indent = 45; }
-                                    else { rowClass = "level-other-row"; indent = 60; }
-
-                                    decimal tlBorcBakiye = item.TLBorc > item.TLAlacak ? item.TLBorc - item.TLAlacak : 0;
-                                    decimal tlAlacakBakiye = item.TLAlacak > item.TLBorc ? item.TLAlacak - item.TLBorc : 0;
-                                    
-                                    decimal dovBorcBakiye = item.DovizBorc > item.DovizAlacak ? item.DovizBorc - item.DovizAlacak : 0;
-                                    decimal dovAlacakBakiye = item.DovizAlacak > item.DovizBorc ? item.DovizAlacak - item.DovizBorc : 0;
-
-                                    string durum = item.TLBorc > item.TLAlacak ? "Alacaklıyız" : (item.TLAlacak > item.TLBorc ? "Borçluyuz" : "Kapalı");
-                                    string durumColor = item.TLBorc > item.TLAlacak ? "text-success" : (item.TLAlacak > item.TLBorc ? "text-danger" : "text-secondary");
-
-                                    <tr class="@rowClass" data-parent="@parentCode">
-                                        <td>
-                                            <div style="padding-left: @(indent)px;" class="text-nowrap">@item.HesapKodu</div>
-                                        </td>
-                                        <td class="text-truncate" style="max-width: 350px;" title="@item.HesapAdi">@item.HesapAdi</td>
-                                        <td class="text-center"><span class="badge bg-white text-dark border border-secondary" style="font-size: 0.65rem;">@item.DovizCinsi</span></td>
-
-                                        <td class="num-cell text-muted @(item.TLBorc > 0 ? "text-debt" : "")">@item.TLBorc.ToString("N2", cultureInfo)</td>
-                                        <td class="num-cell text-muted @(item.TLAlacak > 0 ? "text-credit" : "")">@item.TLAlacak.ToString("N2", cultureInfo)</td>
-                                        <td class="num-cell fw-bold text-dark">@tlBorcBakiye.ToString("N2", cultureInfo)</td>
-                                        <td class="num-cell fw-bold text-dark">@tlAlacakBakiye.ToString("N2", cultureInfo)</td>
-
-                                        <td class="num-cell @(item.DovizBorc > 0 ? "text-debt" : "")">@item.DovizBorc.ToString("N2", cultureInfo)</td>
-                                        <td class="num-cell @(item.DovizAlacak > 0 ? "text-credit" : "")">@item.DovizAlacak.ToString("N2", cultureInfo)</td>
-                                        <td class="num-cell fw-bold">@dovBorcBakiye.ToString("N2", cultureInfo)</td>
-                                        <td class="num-cell fw-bold">@dovAlacakBakiye.ToString("N2", cultureInfo)</td>
-
-                                        <td class="text-center fw-bold @durumColor">@durum</td>
-                                        
-                                        <td class="text-center p-0">
-                                            <button type="button" class="btn-detail mx-auto shadow-sm"
-                                                    data-hesapkodu="@item.HesapKodu"
-                                                    data-aktarim-tipleri='@Html.Raw(JsonSerializer.Serialize(selectedAktarimTipi))'
-                                                    data-bakiye-tipi="@bakiyeTipi"
-                                                    data-bs-toggle="modal" data-bs-target="#muavinModal">
-                                                <i class="fas fa-search"></i>
-                                            </button>
-                                        </td>
-                                    </tr>
-                                }
+                                <td class="num borc">@footerBorc.ToString("N2", cultureInfo)</td>
+                                <td class="num alacak">@footerAlacak.ToString("N2", cultureInfo)</td>
+                                <td class="num">@footerBorcBakiye.ToString("N2", cultureInfo)</td>
+                                <td class="num">@footerAlacakBakiye.ToString("N2", cultureInfo)</td>
+                                <td class="num borc">@footerDovizBorc.ToString("N2", cultureInfo)</td>
+                                <td class="num alacak">@footerDovizAlacak.ToString("N2", cultureInfo)</td>
+                                <td class="num">@footerDovizBorcBakiye.ToString("N2", cultureInfo)</td>
+                                <td class="num">@footerDovizAlacakBakiye.ToString("N2", cultureInfo)</td>
                             }
-                        </tbody>
-                        <tfoot>
-                            <tr>
-                                <td colspan="@(bakiyeTipi == "Doviz" ? 3 : 2)" class="text-end fw-bold">
-                                    GENEL TOPLAM:
-                                </td>
-                                @if (bakiyeTipi == "TRY")
-                                {
-                                    <td class="num-cell fw-bold">@footerBorc.ToString("N2", cultureInfo)</td>
-                                    <td class="num-cell fw-bold">@footerAlacak.ToString("N2", cultureInfo)</td>
-                                    <td class="num-cell fw-bold text-debt">@footerBorcBakiye.ToString("N2", cultureInfo)</td>
-                                    <td class="num-cell fw-bold text-credit">@footerAlacakBakiye.ToString("N2", cultureInfo)</td>
-                                    <td></td> <!-- Durum Boşluk -->
-                                }
-                                else
-                                {
-                                    <td class="num-cell fw-bold text-muted">@footerBorc.ToString("N2", cultureInfo)</td>
-                                    <td class="num-cell fw-bold text-muted">@footerAlacak.ToString("N2", cultureInfo)</td>
-                                    <td class="num-cell fw-bold text-dark">@footerBorcBakiye.ToString("N2", cultureInfo)</td>
-                                    <td class="num-cell fw-bold text-dark">@footerAlacakBakiye.ToString("N2", cultureInfo)</td>
-                                    <td class="num-cell fw-bold">@footerDovizBorc.ToString("N2", cultureInfo)</td>
-                                    <td class="num-cell fw-bold">@footerDovizAlacak.ToString("N2", cultureInfo)</td>
-                                    <td class="num-cell fw-bold text-debt">@footerDovizBorcBakiye.ToString("N2", cultureInfo)</td>
-                                    <td class="num-cell fw-bold text-credit">@footerDovizAlacakBakiye.ToString("N2", cultureInfo)</td>
-                                    <td></td> <!-- Durum Boşluk -->
-                                }
-                                <td></td> <!-- Buton Boşluk -->
-                            </tr>
-                        </tfoot>
-                    </table>
-                </div>
-            </div>
-        </div>
-    }
-    else
-    {
-        @if ((bool?)ViewBag.RaporCalistirilmadi == true)
+                            <td></td>
+                            <td></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </section>
+        }
+        else if ((bool?)ViewBag.RaporCalistirilmadi == true)
         {
             <div class="mz-bos">
                 <div class="mz-bos-ic"><i class="fas fa-table-list"></i></div>
-                <h6>Mizan henüz hazırlanmadı</h6>
+                <h6>Mizan Henüz Hazırlanmadı</h6>
                 <p>Üstteki filtreleri (hesap, tarih, tür, para birimi) seçip <b>Raporla</b> düğmesine basın. Rapor büyük olduğu için sayfa ilk açılışta boş gelir.</p>
-                <button type="button" class="btn btn-primary btn-sm fw-bold px-4" onclick="document.getElementById('filterForm').requestSubmit ? document.getElementById('filterForm').requestSubmit() : document.getElementById('filterForm').submit();"><i class="fas fa-sync-alt me-1"></i> Raporla</button>
+                <button type="button" class="mzn-dgm koyu" onclick="document.getElementById('filterForm').requestSubmit ? document.getElementById('filterForm').requestSubmit() : document.getElementById('filterForm').submit();"><i class="fas fa-sync-alt"></i>Raporla</button>
             </div>
         }
         else
         {
-            <div class="text-center py-5">
-                <div class="mb-2"><i class="fas fa-search fa-2x text-gray-300"></i></div>
-                <h6 class="text-gray-800">Kayıt Bulunamadı</h6>
-                <p class="text-muted small">Lütfen filtre kriterlerini kontrol ediniz.</p>
+            <div class="mz-bos">
+                <div class="mz-bos-ic"><i class="fas fa-search"></i></div>
+                <h6>Kayıt Bulunamadı</h6>
+                <p>Lütfen filtre kriterlerini kontrol ediniz.</p>
             </div>
         }
-    }
+    </div>
+    <button type="button" class="mzn-sihir mzi-kt-ac" title="Akıllı Kontrol · Mükerrer · Belirsiz · Ters Bakiye (Bütün Mizan)"><i class="fas fa-wand-magic-sparkles"></i></button>
+
+    </div>
+    @* ===== Ay Sonu Onayı: şirket × dönem × kebir hesap; onay · düzeltme isteği · geçmiş ===== *@
+    <div class="mzi-panel" data-p="onay">
+        <div class="mzi-kart">
+            <div class="mzi-kart-b" style="border-bottom:0"><span><i class="fas fa-calendar-check me-1"></i>Dönem Takibi · Son 12 Ay</span><span class="mzi-arac"><span class="mzi-takip" id="mziTakip"></span><span class="mzi-takip-ozet" id="mziTakipOzet"></span></span></div>
+        </div>
+        <div class="mzi-kart">
+            <div class="mzi-kart-b"><span><i class="fas fa-clipboard-check me-1"></i>Ay Sonu Mizan Bakiye Onayı · Muhasebe<span class="mzi-pill" id="mziOnDonem"></span></span>
+                <span class="mzi-arac"><input type="text" id="mziOnNot" placeholder="Onay Notu" style="width:220px" /><button type="button" class="mzi-dgm koyu" id="mziOnGonder" disabled title="Seçilen hesapları muhasebe onayından önce ilgili departmanlara onaya gönder">Departmana Gönder</button><button type="button" class="mzi-dgm yesil" id="mziOnSecili" disabled title="Seçilen hesaplara muhasebe onayı ver (departman onayı beklenenler atlanır)">Seçilenleri Onayla</button><button type="button" class="mzi-dgm mzi-excel" data-dosya="Mizan_Ay_Sonu_Onayi" data-tablo="#mziOnTablo" data-ad="Ay Sonu Onayı" data-baslik="Ay Sonu Mizan Bakiye Onayı"><i class="fas fa-file-excel me-1"></i>Excel</button></span></div>
+            <div class="mzi-surec" id="mziOnSurec"></div>
+            <div class="mzi-kaydir"><table class="mzi-tablo" id="mziOnTablo" data-dinamik="kapali"><thead><tr><th style="width:30px"><input type="checkbox" id="mziOnTum" title="Onaylanmamışların Hepsini Seç" /></th><th>Hesap</th><th class="para">Borç · Alacak</th><th class="para"><span class="mzi-rx r">R</span> Bakiye</th><th class="para"><span class="mzi-rx x">X</span> Bakiye</th><th class="para">Bakiye<small>Toplam</small></th><th>Kontrol · Mutabakat</th><th>Durum · Aşama</th><th>İşlem</th></tr></thead><tbody id="mziOnGovde"></tbody><tfoot id="mziOnAlt"></tfoot></table></div>
+        </div>
+    </div>
+    @* ===== Mutabakat: müşteri · tedarikçi; kayıt + e-posta / WhatsApp bağlantısı (gerçek gönderim yok). 8 Ara 2026: aylık takip — son 12 ayın kutuları, durum şeridi, Aylık Detay / 12 Aylık Takip görünümleri (başlık ve gövde mizan-islem.js'te çizilir) ===== *@
+    <div class="mzi-panel" data-p="mutabakat">
+        <div class="mzi-kart">
+            <div class="mzi-kart-b" style="border-bottom:0"><span><i class="fas fa-calendar-check me-1"></i>Mutabakat Takibi · Son 12 Ay</span><span class="mzi-arac"><span class="mzi-takip" id="mziMtTakip"></span><span class="mzi-takip-ozet" id="mziMtTakipOzet"></span></span></div>
+        </div>
+        <div class="mzi-kart">
+            <div class="mzi-surec" id="mziMtSurec"></div>
+            <div id="mziMtSuzgec"></div>
+            <span id="mziMtEk" hidden><button type="button" class="mzi-chip" id="mziMtSifir" title="Bakiyesi Sıfır Olanları da Göster">0 ₺</button> <button type="button" class="mzi-dgm koyu" id="mziMtGonder" title="Seçili Satırlara Toplu Mutabakat Gönder" disabled>Gönder</button> <button type="button" class="mzi-dgm mzi-excel" data-dosya="Mizan_Mutabakat" data-tablo="#mziMtTablo" data-ad="Mutabakat" data-baslik="Mizan Mutabakatı"><i class="fas fa-file-excel me-1"></i>Excel</button></span>
+            <div class="mzi-kaydir"><table class="mzi-tablo" id="mziMtTablo" data-dinamik="kapali"><thead id="mziMtBas"></thead><tbody id="mziMtGovde"></tbody><tfoot id="mziMtAlt"></tfoot></table></div>
+        </div>
+    </div>
+    @* ===== Bağlı Cariler: aynı firmanın müşteri (120) ve tedarikçi (320) kartı ===== *@
+    <div class="mzi-panel" data-p="bagli">
+        <div class="mzi-kart">
+            <div class="mzi-kart-b"><span><i class="fas fa-link me-1"></i>Bağlı Cariler · Müşteri ↔ Tedarikçi</span><span class="mzi-arac"><button type="button" class="mzi-dgm mzi-excel" data-dosya="Mizan_Bagli_Cariler" data-tablo="#mziBgTablo" data-ad="Bağlı Cariler" data-baslik="Bağlı Cariler · Müşteri ↔ Tedarikçi"><i class="fas fa-file-excel me-1"></i>Excel</button></span></div>
+            <div class="mzi-kaydir"><table class="mzi-tablo" id="mziBgTablo" data-dinamik="kapali"><thead><tr><th>Müşteri Kartı</th><th>Tedarikçi Kartı</th><th>Vergi No</th><th class="para">Alacağımız</th><th class="para">Borcumuz</th><th class="para">Net</th><th class="para">Mahsup Edilebilir</th><th>Mutabakat</th><th>Kontrol</th><th>İşlem</th></tr></thead><tbody id="mziBgGovde"></tbody><tfoot id="mziBgAlt"></tfoot></table></div>
+        </div>
+        <div class="mzi-kart">
+            <div class="mzi-kart-b"><span><i class="fas fa-object-group me-1"></i>Eşleştirme · Bağsız Kartlar</span><span class="mzi-arac"><select id="mziBgM" style="width:290px"></select><span>↔</span><select id="mziBgT" style="width:290px"></select><button type="button" class="mzi-dgm koyu" id="mziBgBagla"><i class="fas fa-link me-1"></i>Bağla</button></span></div>
+            <table class="mzi-tablo" data-dinamik="kapali"><thead><tr><th>Müşteri Kartı</th><th>Tedarikçi Kartı</th><th>Eşleşme Nedeni</th><th class="para">Alacağımız</th><th class="para">Borcumuz</th><th>İşlem</th></tr></thead><tbody id="mziBgAday"></tbody></table>
+        </div>
+    </div>
 
     <div class="mt-3 ms-2 mb-4">
         <a asp-action="Index" asp-controller="Home" asp-route-db="@currentDb" class="btn btn-outline-secondary fw-bold shadow-sm">
@@ -482,29 +481,145 @@
 
 </div>
 
-<div class="modal fade" id="muavinModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
-        <div class="modal-content border-0 shadow-lg">
-            <div class="modal-header py-2 text-white bg-primary">
-                <h6 class="modal-title fw-bold"><i class="fas fa-list-alt me-2"></i> Muavin Detayı</h6>
-                <button type="button" class="btn-close btn-close-white small" data-bs-dismiss="modal" aria-label="Kapat"></button>
-            </div>
-            <div class="modal-body bg-light p-2">
-                <div id="muavinDetailHeader" class="bg-white p-2 rounded shadow-sm mb-2 border-left-primary small"></div>
-                <div class="table-responsive bg-white rounded shadow-sm">
-                    <table class="table table-sm table-hover mb-0 muavin-table small">
-                        <thead class="bg-light"></thead>
-                        <tbody id="muavinTableBody"></tbody>
-                    </table>
+@* ===== Muavin Detayı (7 Ara 2026): arama · işlem tipi süzgeci · sıralama · alt toplam · Akıllı Kontrol · Excel'e Aktar; Yev. No → Yevmiye Fişi ===== *@
+<div class="modal fade mzi-modal" id="muavinModal" tabindex="-1" aria-hidden="true" data-bs-focus="false"><div class="modal-dialog modal-xl" style="max-width:96vw"><div class="modal-content">
+    <div class="modal-header"><h6 class="modal-title"><i class="fas fa-list-alt me-2"></i>Muavin Detayı<span class="mzi-pill" id="mziMvPill"></span></h6><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button></div>
+    <div class="modal-body">
+        <div class="mzi-ozet" id="mziMvOzet"></div>
+        <div class="mzi-arac mb-2"><input type="search" id="mziMvAra" placeholder="Ara: Yev. No, Ref, Açıklama, Tutar" style="width:230px" title="Yev. No, Ref, Açıklama, Çek No, Kimden, Oluşturan, Tutar" /><span id="mziMvTip"><button type="button" class="mzi-chip mavi" data-t="R">R</button> <button type="button" class="mzi-chip mavi" data-t="Y">Y</button> <button type="button" class="mzi-chip sari" data-t="X">X</button> <button type="button" class="mzi-chip" data-t="Boş">İşlem Tipi Boş</button></span><button type="button" class="mzi-dgm" id="mziMvKontrol"><i class="fas fa-wand-magic-sparkles me-1"></i>Akıllı Kontrol</button><span id="mziMvGor" class="mzi-mv-gor" hidden><button type="button" class="mzi-chip" data-b="0">Tüm Satırlar</button><button type="button" class="mzi-chip sari" data-b="1">Yalnız Bulgular</button></span><span id="mziMvSonuc" style="font-size:.72rem"></span><button type="button" class="mzi-dgm" id="mziMvTemizle" hidden title="Aramayı, süzgeçleri ve kontrol sonucunu kaldırır; muavin ilk açıldığı hâle döner"><i class="fas fa-rotate-left me-1"></i>Temizle</button><span class="ms-auto"></span><button type="button" class="mzi-dgm koyu" id="mziMvGonder" title="Bu muavin görünümünü (işlem tipi, arama, seçili satırlar) şirket içinden bir kişiye ya da birime görev olarak gönder; Görev Merkezi'nden aynı görünümle açılır"><i class="fas fa-paper-plane me-1"></i>İlgili Kişiye Gönder</button><button type="button" class="mzi-dgm" id="mziMvExcel"><i class="fas fa-file-excel me-1"></i>Excel'e Aktar</button></div>
+        @* 8 Ara 2026 (kullanıcı: "Muavin Detayı formunda da gönderebilsin şirket içinden ilgili kişiye, o da Görev Durumu raporunda aynı formatta açılsın"): gönderim satırı — Görev Merkezi'nde görev açar *@
+        <div class="mzi-arac mzi-mv-gf mb-2" id="mziMvGf" hidden>
+            <select id="mziMvGfTur" title="Talep Türü"></select>
+            <select id="mziMvGfKisi" title="Görevin Atanacağı Kişi Ya Da Birim" style="width:230px"></select>
+            <select id="mziMvGfOncelik" title="Öncelik Derecesi"></select>
+            <input type="date" id="mziMvGfTermin" title="Tamamlanması Gereken Tarih" />
+            <input type="text" id="mziMvGfNot" placeholder="Not: Ne İsteniyor" maxlength="600" />
+            <button type="button" class="mzi-dgm koyu" id="mziMvGfGonder"><i class="fas fa-paper-plane me-1"></i>Gönder</button><button type="button" class="mzi-dgm" id="mziMvGfVazgec">Vazgeç</button>
+            <span id="mziMvGfOzet" class="mzi-mv-gfo"></span><span id="mziMvGfSonuc" class="mzi-mv-gfs"></span>
+        </div>
+        <div class="mzi-mv-kaydir"><table class="mzi-tablo" id="mziMvTablo" data-dinamik="kapali"><thead id="mziMvBas"></thead><tbody id="mziMvGovde"></tbody><tfoot id="mziMvAlt"></tfoot></table></div>
+    </div>
+    <div class="modal-footer"><button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Kapat</button></div>
+</div></div></div>
+@* ===== Yevmiye Fişi ===== *@
+<div class="modal fade mzi-modal" id="mziFis" tabindex="-1" aria-hidden="true" data-bs-focus="false"><div class="modal-dialog modal-xl modal-dialog-scrollable"><div class="modal-content">
+    <div class="modal-header"><h6 class="modal-title"><i class="fas fa-file-invoice me-2"></i>Yevmiye Fişi<span class="mzi-pill" id="mziFsPill"></span></h6><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button></div>
+    <div class="modal-body">
+        <div class="mzi-bolum" style="margin-top:0">Başlık</div><div class="mzi-fis-izgara" id="mziFsBaslik"></div>
+        <div class="mzi-kutu mb-2"><span>Açıklama</span><b style="white-space:normal" id="mziFsAciklama"></b></div>
+        <div class="mzi-bolum">Kullanıcı Tanımlı Alanlar</div><div class="mzi-fis-izgara" id="mziFsAlan"></div>
+        <div class="mzi-bolum">Satırlar <span id="mziFsNot" class="ms-2"></span></div>
+        <table class="mzi-tablo" data-dinamik="kapali"><thead><tr><th>Hesap Kodu</th><th>Hesap Adı</th><th>Açıklama</th><th class="para">Borç</th><th class="para">Alacak</th></tr></thead><tbody id="mziFsSatir"></tbody><tfoot id="mziFsAlt"></tfoot></table>
+        <div class="mzi-bolum">Değişiklik Günlüğü</div>
+        <table class="mzi-tablo" data-dinamik="kapali"><thead><tr><th>Zaman</th><th>Kullanıcı</th><th>İşlem</th><th>Açıklama</th></tr></thead><tbody id="mziFsGunluk"></tbody></table>
+    </div>
+    <div class="modal-footer"><button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Kapat</button></div>
+</div></div></div>
+@* ===== Akıllı Kontrol: mükerrer · belirsiz · ters bakiye (kural tabanlı) ===== *@
+<div class="modal fade mzi-modal" id="mziKontrol" tabindex="-1" aria-hidden="true" data-bs-focus="false"><div class="modal-dialog modal-xl" style="max-width:92vw"><div class="modal-content">
+    <div class="modal-header"><h6 class="modal-title"><i class="fas fa-wand-magic-sparkles me-2"></i>Akıllı Kontrol · Mükerrer · Belirsiz · Ters Bakiye<span class="mzi-pill" id="mziKtPill"></span></h6><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button></div>
+    <div class="modal-body">
+        <div class="mzi-arac mb-2"><span id="mziKtTur"></span><span class="ms-auto"></span><input type="search" id="mziKtAra" placeholder="Ara: Hesap, Yev. No, Belge, Açıklama" /><button type="button" class="mzi-dgm" id="mziKtExcel"><i class="fas fa-file-excel me-1"></i>Excel'e Aktar</button></div>
+        <div class="mzi-mv-kaydir"><table class="mzi-tablo" id="mziKtTablo" data-dinamik="kapali"><thead><tr><th>Tür</th><th>Hesap</th><th>Bulgu</th><th>Yev. No</th><th>Tarih</th><th>Belge · Açıklama</th><th class="para">Tutar</th></tr></thead><tbody id="mziKtGovde"></tbody><tfoot id="mziKtAlt"></tfoot></table></div>
+    </div>
+    <div class="modal-footer"><span class="me-auto text-muted">Kontrol kurallarla çalışır; yapay zeka bağlantısı bu kopyada tanımlı değil.</span><button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Kapat</button></div>
+</div></div></div>
+@* ===== Mutabakat Detayı (8 Ara 2026): cari × ay — gönderim, gönderilen mesaj, yanıt, karşı taraf bakiyesi · fark, işlem geçmişi; ay kutularıyla aylar arasında gezilir ===== *@
+<div class="modal fade mzi-modal" id="mziMdModal" tabindex="-1" aria-hidden="true" data-bs-focus="false"><div class="modal-dialog modal-xl modal-dialog-scrollable"><div class="modal-content">
+    <div class="modal-header"><h6 class="modal-title"><i class="fas fa-handshake me-2"></i>Mutabakat Detayı<span class="mzi-pill" id="mziMdPill"></span></h6><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button></div>
+    <div class="modal-body">
+        <div class="mzi-md-ust"><span class="mzi-takip" id="mziMdAylar"></span><span class="mzi-takip-ozet" id="mziMdAyOzet"></span></div>
+        <div id="mziMdGovde"></div>
+    </div>
+    <div class="modal-footer"><span class="me-auto" id="mziMdIslem"></span><button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Kapat</button></div>
+</div></div></div>
+@* ===== Yanıt İşle (8 Ara 2026): karşı taraf yanıt bağlantısını kullanmadıysa yanıtı muhasebe elle işler ===== *@
+<div class="modal fade mzi-modal" id="mziYnModal" tabindex="-1" aria-hidden="true" data-bs-focus="false"><div class="modal-dialog"><div class="modal-content">
+    <div class="modal-header"><h6 class="modal-title"><i class="fas fa-reply me-2"></i>Yanıt İşle<span class="mzi-pill" id="mziYnPill"></span></h6><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button></div>
+    <div class="modal-body mzi-yn">
+        <div class="s"><label>Bildirilen Bakiye</label><b id="mziYnBildirilen"></b></div>
+        <div class="s"><label>Yanıt</label><span id="mziYnSecim"><button type="button" class="mzi-dgm mzi-yn-s m" data-s="m"><i class="fas fa-check me-1"></i>Mutabık</button><button type="button" class="mzi-dgm mzi-yn-s d" data-s="d"><i class="fas fa-xmark me-1"></i>Mutabık Değil</button></span></div>
+        <div class="s" id="mziYnFarkSatir" hidden><label>Karşı Taraf Bakiyesi</label><span class="mzi-yn-b"><input type="number" id="mziYnKarsi" step="0.01" min="0" placeholder="0,00" /><select id="mziYnYon"><option value="B">Borç Bakiye</option><option value="A">Alacak Bakiye</option></select><span>Fark <b id="mziYnFark">—</b></span></span></div>
+        <div class="s"><label>Yanıtlayan</label><input type="text" id="mziYnKisi" maxlength="120" placeholder="Ad Soyad" /></div>
+        <div class="s"><label>Karşı Taraf Açıklaması</label><textarea id="mziYnNot" rows="3" maxlength="1000" placeholder="Karşı Tarafın İlettiği Açıklama"></textarea></div>
+    </div>
+    <div class="modal-footer"><span class="me-auto text-danger" id="mziYnSonuc" style="font-size:.75rem"></span><button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Vazgeç</button><button type="button" class="mzi-dgm koyu" id="mziYnKaydet"><i class="fas fa-save me-1"></i>Kaydet</button></div>
+</div></div></div>
+@* ===== geçmiş (onay · mutabakat) ===== *@
+<div class="modal fade mzi-modal" id="mziGecmis" tabindex="-1" aria-hidden="true" data-bs-focus="false"><div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content">
+    <div class="modal-header"><h6 class="modal-title"><i class="fas fa-clock-rotate-left me-2"></i>Geçmiş<span class="mzi-pill" id="mziGcPill"></span></h6><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button></div>
+    <div class="modal-body"><table class="mzi-tablo" data-dinamik="kapali"><thead><tr><th>Zaman</th><th>Kişi</th><th>İşlem</th><th>Açıklama</th><th>İlk Kayıttan</th></tr></thead><tbody id="mziGcGovde"></tbody></table></div>
+    <div class="modal-footer"><button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Kapat</button></div>
+</div></div></div>
+@* ===== ay sonu onayı: düzeltme isteği ===== *@
+<div class="modal fade mzi-modal" id="mziDzModal" tabindex="-1" aria-hidden="true" data-bs-focus="false"><div class="modal-dialog"><div class="modal-content">
+    <div class="modal-header"><h6 class="modal-title"><i class="fas fa-user-pen me-2"></i>Düzeltme İste<span class="mzi-pill" id="mziDzPill"></span></h6><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button></div>
+    <div class="modal-body"><div class="mzi-form"><select id="mziDzKisi" class="genis"></select></div><div class="mzi-form mt-2"><input type="text" id="mziDzNot" class="genis" placeholder="Not: Ne Düzeltilecek" /></div></div>
+    <div class="modal-footer"><span class="me-auto text-danger" id="mziDzSonuc"></span><button type="button" class="btn btn-dark btn-sm" id="mziDzKaydet"><i class="fas fa-paper-plane me-1"></i>Düzeltme İste</button><button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Kapat</button></div>
+</div></div></div>
+@* ===== ay sonu onayı: departman onayına gönder (7 Ara 2026) — hesap başına departman adımları (kişi isteğe bağlı), en sonda Muhasebe ===== *@
+<div class="modal fade mzi-modal" id="mziAkModal" tabindex="-1" aria-hidden="true" data-bs-focus="false"><div class="modal-dialog modal-dialog-scrollable mzi-ak-dialog"><div class="modal-content">
+    <div class="modal-header"><h6 class="modal-title"><i class="fas fa-paper-plane me-2"></i>Departman Onayına Gönder<span class="mzi-pill" id="mziAkPill"></span></h6><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button></div>
+    @* 8 Ara 2026 (kullanıcı: "Toplu Mutabakat Gönderim ekranındaki gibi detaylı ve dinamik bir yapıda olsun; ilgili departman, sorumlu personel, talep türü, gönderilecek belgeler, açıklama, öncelik ve tamamlanma tarihi seçilebilsin"):
+       1 · Ne Gönderilecek (talep türü · belgeler · öncelik · tamamlanma tarihi · açıklama) · Ön İzleme (açılacak görev / seçilen belge) · 2 · Kime Gönderilecek (departman ve sorumlu kişi: ortak akış + hesap bazında akış) *@
+    <div class="modal-body">
+        <div class="mzi-mg-ust">
+            <div class="mzi-kart mzi-mg-kart">
+                <div class="mzi-kart-b"><span><i class="fas fa-paper-plane me-1"></i>1 · Ne Gönderilecek</span></div>
+                <div class="mzi-mg-form mzi-ak-form">
+                    <div class="s"><label>Talep Türü</label><div class="mzi-mg-dugmeler" id="mziAkTur"></div></div>
+                    <div class="s"><label>Belge</label><div class="mzi-mg-belge" id="mziAkBelge"></div></div>
+                    <div class="s"><label>Öncelik</label><div class="mzi-mg-dugmeler" id="mziAkOncelik"></div></div>
+                    <div class="s"><label>Tamamlanma Tarihi</label><div class="mzi-mg-dugmeler"><input type="date" id="mziAkTermin" /><span class="mzi-mg-aralik" id="mziAkTerminAd"></span></div></div>
+                    <div class="s"><label>Açıklama</label><div><textarea id="mziAkNot" rows="3" maxlength="500" placeholder="Ne Kontrol Edilecek, Neye Dikkat Edilmeli"></textarea></div></div>
                 </div>
             </div>
-            <div class="modal-footer bg-white py-1">
-                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Kapat</button>
+            <div class="mzi-kart mzi-mg-kart">
+                <div class="mzi-kart-b"><span><i class="fas fa-eye me-1"></i>Ön İzleme</span><span class="mzi-arac"><select id="mziAkOnzKod" title="Ön İzlenen Hesap"></select><button type="button" class="mzi-dgm koyu" id="mziAkOnzGorev">Görev</button><button type="button" class="mzi-dgm" id="mziAkOnzExcel" hidden><i class="fas fa-file-excel me-1"></i>Excel</button><button type="button" class="mzi-dgm" id="mziAkOnzPdf" hidden><i class="fas fa-file-pdf me-1"></i>PDF</button></span></div>
+                <div class="mzi-mg-onz" id="mziAkOnz"></div>
             </div>
         </div>
+        <div class="mzi-kart" style="margin-bottom:0">
+            <div class="mzi-kart-b"><span><i class="fas fa-users me-1"></i>2 · Kime Gönderilecek · Departman › Muhasebe</span><span class="mzi-arac"><span class="mzi-ak-ortak-ad">Ortak Akış</span><span class="mzi-ak-h" id="mziAkOrtak"></span><button type="button" class="mzi-dgm koyu" id="mziAkUygula" title="Ortak akışı listedeki bütün hesaplara uygula">Hepsine Uygula</button></span></div>
+            <div class="mzi-ak-liste"><table class="mzi-tablo" id="mziAkTablo" data-dinamik="kapali"><thead><tr><th>Hesap</th><th class="para">Bakiye</th><th>Onay Akışı · Departman · Sorumlu Kişi</th><th>Durum</th><th></th></tr></thead><tbody id="mziAkGovde"></tbody><tfoot id="mziAkAlt"></tfoot></table></div>
+        </div>
     </div>
-</div>
-
+    <div class="modal-footer"><span class="me-auto" id="mziAkOzet"></span><span class="text-danger" id="mziAkSonuc"></span><button type="button" class="btn btn-dark btn-sm" id="mziAkGonder"><i class="fas fa-paper-plane me-1"></i>Departmana Gönder</button><button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Kapat</button></div>
+</div></div></div>
+@* ===== hesap belgesi (8 Ara 2026): görevdeki belge bağlantısı /Rapor28?sekme=onay&donem=…&hesap=KOD&belge=AD bu pencereyi açar ===== *@
+<div class="modal fade mzi-modal" id="mziBlModal" tabindex="-1" aria-hidden="true" data-bs-focus="false"><div class="modal-dialog modal-xl modal-dialog-scrollable"><div class="modal-content">
+    <div class="modal-header"><h6 class="modal-title"><i class="fas fa-file-lines me-2"></i><span id="mziBlBaslik">Belge</span><span class="mzi-pill" id="mziBlPill"></span></h6><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button></div>
+    <div class="modal-body"><div class="mzi-mg-onz mzi-bl-govde" id="mziBlGovde"></div></div>
+    <div class="modal-footer"><span class="me-auto" id="mziBlDiger"></span><button type="button" class="mzi-dgm" id="mziBlExcel"><i class="fas fa-file-excel me-1"></i>Excel</button><button type="button" class="mzi-dgm" id="mziBlPdf"><i class="fas fa-file-pdf me-1"></i>PDF</button><button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Kapat</button></div>
+</div></div></div>
+@* ===== mutabakat gönderimi ===== *@
+<div class="modal fade mzi-modal" id="mziMutModal" tabindex="-1" aria-hidden="true" data-bs-focus="false"><div class="modal-dialog modal-dialog-scrollable mzi-mg-dialog"><div class="modal-content">
+    <div class="modal-header"><h6 class="modal-title"><i class="fas fa-paper-plane me-2"></i>Toplu Mutabakat Gönderimi<span class="mzi-pill" id="mziMgPill"></span></h6><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button></div>
+    <div class="modal-body">
+        <div class="mzi-mg-ust">
+            <div class="mzi-kart mzi-mg-kart">
+                <div class="mzi-kart-b"><span><i class="fas fa-paper-plane me-1"></i>1 · Ne Gönderilecek</span></div>
+                <div class="mzi-mg-form">
+                    <div class="s"><label>Kanal</label><div id="mziMgKanal"><label class="mzi-mg-onay"><input type="checkbox" value="WhatsApp" /><i class="fab fa-whatsapp"></i>WhatsApp</label><label class="mzi-mg-onay"><input type="checkbox" value="E-posta" /><i class="fas fa-envelope"></i>E-Posta</label></div></div>
+                    <div class="s"><label>İşlem Tipi</label><div class="mzi-mg-dugmeler" id="mziMgBakiye"></div></div>
+                    <div class="s"><label>Belge</label><div class="mzi-mg-belge" id="mziMgBelge"></div></div>
+                    <div class="s"><label>Dönem</label><div class="mzi-mg-dugmeler" id="mziMgDonem"></div></div>
+                    <div class="s"><label>Bilgi · Not</label><div class="mzi-mg-ikili"><select id="mziMgEk" title="Bilgi satırına eklenecek kişi"></select><input type="text" id="mziMgNot" placeholder="Ek Not (İsteğe Bağlı)" /></div></div>
+                    <div class="s"><label>Mesaj</label><div><textarea id="mziMgMesaj" rows="4" title="{yetkili} · {sirket} · {tarih} · {hesap} · {bakiye} · {yon} · {bakiyeTuru} · {ekler} · {not} · {gonderen}"></textarea></div></div>
+                </div>
+            </div>
+            <div class="mzi-kart mzi-mg-kart">
+                <div class="mzi-kart-b"><span><i class="fas fa-eye me-1"></i>Önizleme</span><span class="mzi-arac"><select id="mziMgOnzKod" title="Önizlenen Satır"></select><button type="button" class="mzi-dgm koyu" id="mziMgOnzMesaj">Mesaj</button><button type="button" class="mzi-dgm" id="mziMgOnzExcel" hidden><i class="fas fa-file-excel me-1"></i>Excel</button><button type="button" class="mzi-dgm" id="mziMgOnzPdf" hidden><i class="fas fa-file-pdf me-1"></i>PDF</button></span></div>
+                <div class="mzi-mg-onz" id="mziMgOnz"></div>
+            </div>
+        </div>
+        <div class="mzi-kart" style="margin-bottom:0">
+            <div class="mzi-kart-b"><span><i class="fas fa-users me-1"></i>2 · Kime Gönderilecek<span class="mzi-pill" id="mziMgSay"></span></span></div>
+            <div class="mzi-mg-liste"><table class="mzi-tablo" id="mziMgTablo" data-dinamik="kapali"><thead><tr><th>Cari / Hesap</th><th>Alıcı</th><th>WhatsApp</th><th>E-Posta</th><th>Bilgi · İlgili Kişi</th><th>Dönem Hareketi</th><th class="para">Bildirilecek Bakiye</th><th>Mutabakat</th><th>Durum</th><th>İşlem</th></tr></thead><tbody id="mziMgGovde"></tbody><tfoot id="mziMgAlt"></tfoot></table></div>
+        </div>
+    </div>
+    <div class="modal-footer"><span class="me-auto" id="mziMgOzet"></span><span id="mziMgSonuc"></span><button type="button" class="btn btn-dark btn-sm" id="mziMgHazirla"><i class="fas fa-paper-plane me-1"></i>Gönder</button><button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Kapat</button></div>
+</div></div></div>
 <div class="modal fade" id="kiyaslamaModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content border-0 shadow-lg">
@@ -538,6 +653,10 @@
 
 @section Scripts {
     <script src="~/js/mizan-secim.js" asp-append-version="true"></script>
+    <script src="/js/tablo-excel.js?v=16"></script>
+    <script src="/js/suzgec-cubuk.js?v=2"></script>
+    <script src="/js/mizan-islem.js?v=22"></script>
+    <script src="/js/mizan-tablo.js?v=1"></script>
     <!-- jQuery ve Bootstrap Layout'tan geldiği için çıkarıldı -->
     <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/moment.js/2.29.1/moment.min.js"></script>
@@ -549,226 +668,8 @@
         const cultureInfo = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         const allHesapList = @Html.Raw(JsonSerializer.Serialize(hesapList.ToDictionary(h => h.HesapKodu, h => h.HesapAdi)));
 
-        // --- SIRALAMA (SORTING) MANTIĞI EKLENDİ ---
-        let currentSortCol = -1;
-        let currentSortDir = 'asc';
-
-        function sortTable(colIndex, isNumeric, thElement) {
-            const tbody = document.querySelector('#mizanTable tbody');
-            if (!tbody) return;
-
-            if (currentSortCol === colIndex) {
-                currentSortDir = currentSortDir === 'asc' ? 'desc' : 'asc';
-            } else {
-                currentSortCol = colIndex;
-                currentSortDir = 'asc';
-            }
-
-            document.querySelectorAll('#mizanTable th i.sort-icon').forEach(icon => {
-                icon.className = 'fas fa-sort sort-icon ms-1 text-muted';
-            });
-            const activeIcon = thElement.querySelector('i.sort-icon');
-            if (activeIcon) {
-                activeIcon.className = currentSortDir === 'asc' ? 'fas fa-sort-up sort-icon ms-1 text-dark' : 'fas fa-sort-down sort-icon ms-1 text-dark';
-            }
-
-            const rows = Array.from(tbody.querySelectorAll('tr'));
-            let chunks = [];
-            let currentChunk = [];
-            let currentParent = null;
-
-            // Kardeş detay satırlarını aynı "parent" etrafında kümele
-            rows.forEach(row => {
-                if (row.classList.contains('separator-row')) {
-                    if (currentChunk.length > 0) {
-                        chunks.push({ parent: currentParent, rows: currentChunk });
-                        currentChunk = [];
-                    }
-                    chunks.push({ isSeparator: true, row: row });
-                    currentParent = null;
-                    return;
-                }
-
-                const parentCode = row.getAttribute('data-parent') || "ROOT";
-
-                if (parentCode !== currentParent) {
-                    if (currentChunk.length > 0) {
-                        chunks.push({ parent: currentParent, rows: currentChunk });
-                    }
-                    currentChunk = [row];
-                    currentParent = parentCode;
-                } else {
-                    currentChunk.push(row);
-                }
-            });
-            if (currentChunk.length > 0) {
-                chunks.push({ parent: currentParent, rows: currentChunk });
-            }
-
-            // Oluşan kardeş bloklarını kendi içlerinde sırala (Gruplar arası hiyerarşi BAZILMAZ)
-            chunks.forEach(chunk => {
-                if (chunk.isSeparator || chunk.rows.length <= 1) return; 
-
-                chunk.rows.sort((a, b) => {
-                    const cellA = a.children[colIndex].innerText.trim();
-                    const cellB = b.children[colIndex].innerText.trim();
-
-                    let valA, valB;
-                    if (isNumeric) {
-                        valA = parseFloat(cellA.replace(/\./g, '').replace(',', '.')) || 0;
-                        valB = parseFloat(cellB.replace(/\./g, '').replace(',', '.')) || 0;
-                    } else {
-                        valA = cellA.toLowerCase();
-                        valB = cellB.toLowerCase();
-                    }
-
-                    if (valA < valB) return currentSortDir === 'asc' ? -1 : 1;
-                    if (valA > valB) return currentSortDir === 'asc' ? 1 : -1;
-                    return 0;
-                });
-            });
-
-            // Sıralı Kardeş Bloklarını Tabloya Geri Yapıştır
-            tbody.innerHTML = '';
-            chunks.forEach(chunk => {
-                if (chunk.isSeparator) {
-                    tbody.appendChild(chunk.row);
-                } else {
-                    chunk.rows.forEach(r => tbody.appendChild(r));
-                }
-            });
-        }
-
-         function loadMuavinRecords(hesapKodu, btnAktarimTipleri, bakiyeTipi) {
-    const detailHeader = $('#muavinDetailHeader');
-    const tableBody = $('#muavinTableBody');
-    const isDovizli = bakiyeTipi === 'Doviz';
-    const tableColspan = isDovizli ? 11 : 8;
-
-    tableBody.html(`<tr><td colspan="${tableColspan}" class="text-center p-3"><div class="spinner-border spinner-border-sm text-primary" role="status"></div><div class="mt-1 text-muted small">Yükleniyor...</div></td></tr>`);
-
-    const headerRow = `<tr>
-        <th style="width:10%">TARİH</th>
-        <th style="width:8%">YEV. NO</th>
-        <th style="width:5%">TÜR</th>
-        <th style="width:10%">REF</th>
-        <th>AÇIKLAMA</th>
-        <th style="width:5%">TİP</th>
-        ${isDovizli ? '<th class="text-center" style="width:5%">DÖVİZ</th>' : ''}
-        <th class="text-end text-muted" style="width:10%">BORÇ (TL)</th>
-        <th class="text-end text-muted" style="width:10%">ALACAK (TL)</th>
-        ${isDovizli ? '<th class="text-end" style="width:10%">BORÇ (D)</th><th class="text-end" style="width:10%">ALACAK (D)</th>' : ''}
-    </tr>`;
-    $('#muavinModal .muavin-table thead').html(headerRow);
-
-    // DİKKAT: Verileri doğrudan ekrandaki filtre alanlarından anlık olarak okuyoruz.
-    var seciliMizanTuru = $('input[name="mizanHesaplamaTuru"]:checked').val() || 'SAP';
-    var seciliStartDate = $('#startDate').val() || startDate;
-    var seciliEndDate = $('#endDate').val() || endDate;
-    
-    // Eğer İşlem Tipi dropdown'ı varsa oradan al, yoksa butondaki datayı kullan
-    var seciliAktarimTipi = $('#aktarimTipi').val();
-    if (!seciliAktarimTipi || seciliAktarimTipi.length === 0) {
-        seciliAktarimTipi = btnAktarimTipleri && btnAktarimTipleri.length > 0 ? btnAktarimTipleri : ['BOS'];
-    }
-
-    $.ajax({
-        url: `@Url.Action("GetMuavinDetay", "Rapor28")`,
-        type: 'GET',
-        traditional: true, // <--- C# TARAFINDA LİSTELERİN DOĞRU OKUNMASI İÇİN EN KRİTİK AYAR BURASI!
-        data: {
-            startDate: seciliStartDate,
-            endDate: seciliEndDate,
-            aktarimTipi: seciliAktarimTipi,
-            hesapKodu: hesapKodu,
-            mizanHesaplamaTuru: seciliMizanTuru,
-            db: currentDbParam
-        },
-        success: function (response) {
-            tableBody.empty();
-            let dataList = [];
-            if (response.data) dataList = response.data;
-            else if (Array.isArray(response)) dataList = response;
-
-            if (dataList.length > 0) {
-                const hesapAdiText = (response.hesapAdi) ? response.hesapAdi : (allHesapList[hesapKodu] || '');
-
-                detailHeader.html(`
-                    <div class="d-flex justify-content-between align-items-center">
-                        <div>
-                            <span class="text-primary fw-bold"><i class="fas fa-file-invoice me-1"></i>${hesapKodu}</span>
-                            <span class="text-dark ms-2 fw-bold">${hesapAdiText}</span>
-                        </div>
-                        <span class="badge bg-primary">${moment(seciliStartDate).format('DD.MM.YYYY')} - ${moment(seciliEndDate).format('DD.MM.YYYY')}</span>
-                    </div>
-                `);
-
-                let totalTLBorc = 0; let totalTLAlacak = 0;
-                let totalDovizBorc = 0; let totalDovizAlacak = 0;
-
-                dataList.forEach(item => {
-                    const tlBorc = item.tlBorc || item.TLBorc || 0;
-                    const tlAlacak = item.tlAlacak || item.TLAlacak || 0;
-                    const dovizBorc = item.dovizBorc || item.DovizBorc || 0;
-                    const dovizAlacak = item.dovizAlacak || item.DovizAlacak || 0;
-
-                    const tarihRaw = item.tarih || item.Tarih || item.RefDate;
-                    const formattedDate = moment(tarihRaw).isValid() ? moment(tarihRaw).format('DD.MM.YYYY') : '-';
-                    const yevmiyeNo = item.yevmiyeNo || item.YevmiyeNo || item.TransId || '';
-                    const islemTuru = item.islemTuru || item.IslemTuru || '';
-                    const muhatap = item.muhatapHesap || item.MuhatapHesap || '-';
-                    const aciklama = item.aciklama || item.Aciklama || item.Memo || '';
-                    const aktTip = item.aktarimTipi || item.AktarimTipi || '-';
-                    const dovizCinsi = item.dovizCinsi || item.DovizCinsi || '';
-
-                    totalTLBorc += tlBorc; totalTLAlacak += tlAlacak;
-                    totalDovizBorc += dovizBorc; totalDovizAlacak += dovizAlacak;
-
-                    let row = `<tr>
-                        <td>${formattedDate}</td>
-                        <td>${yevmiyeNo}</td>
-                        <td><span class="badge bg-light text-dark border border-secondary" style="font-weight:normal;">${islemTuru}</span></td>
-                        <td class="small text-muted">${muhatap}</td>
-                        <td class="text-truncate" style="max-width: 200px;" title="${aciklama}">${aciklama}</td>
-                        <td class="text-center"><small>${aktTip}</small></td>`;
-
-                    if(isDovizli) {
-                        row += `<td class="text-center small">${dovizCinsi}</td>`;
-                    }
-
-                    row += `<td class="num-cell ${tlBorc > 0 ? 'text-debt' : 'text-muted'}">${tlBorc > 0 ? cultureInfo.format(tlBorc) : '-'}</td>
-                            <td class="num-cell ${tlAlacak > 0 ? 'text-credit' : 'text-muted'}">${tlAlacak > 0 ? cultureInfo.format(tlAlacak) : '-'}</td>`;
-
-                    if (isDovizli) {
-                        row += `<td class="num-cell ${dovizBorc > 0 ? 'text-debt' : 'text-muted'}">${dovizBorc > 0 ? cultureInfo.format(dovizBorc) : '-'}</td>
-                                <td class="num-cell ${dovizAlacak > 0 ? 'text-credit' : 'text-muted'}">${dovizAlacak > 0 ? cultureInfo.format(dovizAlacak) : '-'}</td>`;
-                    }
-                    row += `</tr>`;
-                    tableBody.append(row);
-                });
-
-                let totalRow = `<tr class="table-light fw-bold border-top">
-                    <td colspan="${isDovizli ? 7 : 6}" class="text-end">TOPLAM</td>`;
-
-                totalRow += `<td class="num-cell text-debt">${cultureInfo.format(totalTLBorc)}</td>
-                             <td class="num-cell text-credit">${cultureInfo.format(totalTLAlacak)}</td>`;
-
-                if (isDovizli) {
-                    totalRow += `<td class="num-cell text-debt">${cultureInfo.format(totalDovizBorc)}</td>
-                                 <td class="num-cell text-credit">${cultureInfo.format(totalDovizAlacak)}</td>`;
-                }
-                totalRow += `</tr>`;
-                tableBody.append(totalRow);
-
-            } else {
-                tableBody.html(`<tr><td colspan="${tableColspan}" class="text-center py-3 text-muted">Kayıt bulunamadı.</td></tr>`);
-            }
-        },
-        error: function (xhr) {
-            tableBody.html(`<tr><td colspan="${tableColspan}" class="text-center text-danger py-2">Hata oluştu: Sunucu ile iletişim kurulamadı.</td></tr>`);
-        }
-    });
-}
+        // Tablo etkileşimi (seviye, arama, durum çipleri, sütun süzgeci, sıralama, aç / kapat): wwwroot/js/mizan-tablo.js (7 Ara 2026 yeni tasarım)
+        // Muavin Detayı, Yevmiye Fişi, Akıllı Kontrol ve sekmeler: wwwroot/js/mizan-islem.js (7 Ara 2026)
 
         $(document).ready(function () {
             // Raporla: sunucu çalışırken perde göster (geri tuşuyla dönüşte perde kalmasın diye pageshow'da gizlenir)
@@ -777,10 +678,6 @@
 
             initializeSelect2WithButtons('#anaHesap', 'Ana Hesap');
             initializeSelect2WithButtons('#hesapKodlari', 'Detay Hesap');
-
-            if (!@islemTipiHaric.ToString().ToLower()) {
-                initializeSelect2WithButtons('#aktarimTipi', 'İşlem Tipi');
-            }
 
              $('#anaHesap').on('select2:select', function () {
                     if ($('#hesapKodlari').val().length > 0) $('#hesapKodlari').val(null).trigger('change');
@@ -797,26 +694,6 @@
                 }
             });
 
-            // Başlık Tıklama Sıralama Event Listener
-            document.querySelectorAll('#mizanTable th.sortable').forEach(th => {
-                th.addEventListener('click', function () {
-                    const colIndex = this.cellIndex;
-                    const isNumeric = this.getAttribute('data-type') === 'numeric';
-                    sortTable(colIndex, isNumeric, this);
-                });
-            });
-
-            // Muavin Detay
-            $(document).on('click', '.btn-detail', function () {
-                const btn = $(this);
-                let aktarimTipleri = [];
-                try {
-                    const rawData = btn.attr('data-aktarim-tipleri');
-                    if(rawData) aktarimTipleri = JSON.parse(rawData);
-                } catch (e) { console.error(e); }
-                loadMuavinRecords(btn.data('hesapkodu'), aktarimTipleri, btn.data('bakiye-tipi'));
-            });
-
             $('#btnKiyasla').on('click', function () {
                 const modal = new bootstrap.Modal(document.getElementById('kiyaslamaModal'));
                 modal.show();
@@ -831,7 +708,7 @@
                     </tr>
                 `);
 
-                let aktarimTipleri = $('#aktarimTipi').val() || [];
+                let aktarimTipleri = $('input[name="aktarimTipi"]:checked').map(function () { return this.value; }).get();
 
                 $.ajax({
                     url: '@Url.Action("GetKiyaslamaRaporu", "Rapor28")',

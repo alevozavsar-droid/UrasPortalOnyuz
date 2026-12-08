@@ -240,7 +240,7 @@ namespace WebApplication3.Data
             Dictionary<string, string> D(string sirket, string cari, string konu, string belgeTipi, string belgeNo, string tutar, string pb, int sonOdemeGun, string yontem, string oncelik, string aciklama) => new Dictionary<string, string>
             { ["sirket"] = sirket, ["cari"] = cari, ["konu"] = konu, ["fatura"] = "", ["belgeTipi"] = belgeTipi, ["belgeNo"] = belgeNo, ["tutar"] = tutar, ["pb"] = pb, ["sonOdeme"] = bugun.AddDays(sonOdemeGun).ToString("yyyy-MM-dd"), ["yontem"] = yontem, ["oncelik"] = oncelik, ["aciklama"] = aciklama };
             // Satın alma (Selvi): tedarikçi faturası, onaylı → finansa iletildi
-            TalepMotoru.Tohum(Kod, "Emre Taş", "Emre Taş", "FATURA", D("Selvi", "Korozo Ambalaj", "Ambalaj / Yardımcı Malzeme", "Fatura", "FT-2026-55120", "148000", "TRY", 6, "Çek", "Normal", "Ambalaj film partisi faturası; vade sonu ödemesi."), 3);
+            TalepMotoru.Tohum(Kod, "Emre Taş", "Emre Taş", "FATURA", D("Selvi Kimya", "Korozo Ambalaj", "Ambalaj / Yardımcı Malzeme", "Fatura", "FT-2026-55120", "148000", "TRY", 6, "Çek", "Normal", "Ambalaj film partisi faturası; vade sonu ödemesi."), 3);
             // Muhasebe: KDV beyannamesi, finans onayı bekliyor
             TalepMotoru.Tohum(Kod, "Nazlı Erdem", "Nazlı Erdem", "RESMI", D("Uras Kimya", "Gebze Vergi Dairesi", "KDV Beyannamesi", "Vergi", "KDV-2026-10", "1284500", "TRY", 12, "Havale / EFT", "Acil", "Ekim 2026 1 no.lu KDV beyannamesi tahakkuku."), 1, 0);
             // Finans: kredi taksidi, onaylı (Finans + Direktör) → nakit akışa alındı

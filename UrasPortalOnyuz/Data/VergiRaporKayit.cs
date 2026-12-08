@@ -247,6 +247,7 @@ namespace WebApplication3.Data
             new Tatil { Tarih = "2026-07-15", Ad = "Demokrasi ve Millî Birlik Günü" }, new Tatil { Tarih = "2026-08-30", Ad = "Zafer Bayramı" }, new Tatil { Tarih = "2026-10-29", Ad = "Cumhuriyet Bayramı" },
         };
 
+        static string SirketStd(string s) => s == "Selvi" ? "Selvi Kimya" : s;
         static Depo_ Yukle()
         {
             if (_d != null) return _d;
@@ -258,6 +259,17 @@ namespace WebApplication3.Data
             _d.Sorumlular ??= new List<SorumluAyar>(); _d.Butceler ??= new List<ButceSatir>(); _d.Mutabakatlar ??= new List<Mutabakat>();
             _d.Yetkiler ??= new List<YetkiAyar>(); _d.Kilitler ??= new List<DonemKilit>(); _d.SirketAyarlari ??= new List<SirketAyar>(); _d.Oranlar ??= new List<OranDonem>(); _d.Gorevler ??= new List<Gorev>(); _d.NakitTahminler ??= new List<NakitTahmin>(); _d.MaliVeriler ??= new List<MaliVeri>(); _d.Simulasyonlar ??= new List<SimDuzeltme>();
             _d.Hesaplar ??= new List<HesapAyar>(); _d.OzelHesaplar ??= new List<Hesap>(); _d.Yapilandirmalar ??= new List<Yapilandirma>(); foreach (var y in _d.Yapilandirmalar) y.Belgeler ??= new List<Belge>();
+            // 8 Ara 2026 (şirket adı standardı "Selvi Kimya"): dosyada eski kısa adla ("Selvi") duran şirket alanları okunurken standart ada çevrilir; dosya elle değiştirilmez, sonraki yazımda yeni adla kaydedilir.
+            foreach (var k in _d.Kayitlar) { k.Sirket = SirketStd(k.Sirket); k.NakitSirket = SirketStd(k.NakitSirket); foreach (var o in k.Odemeler ?? new List<Odeme>()) if (o?.Kanal != null && o.Kanal.StartsWith("Selvi Ödedi")) o.Kanal = "Selvi Kimya" + o.Kanal.Substring(5); }
+            foreach (var y in _d.Yapilandirmalar) { y.Sirket = SirketStd(y.Sirket); y.NakitSirket = SirketStd(y.NakitSirket); }
+            foreach (var x in _d.Gunluk) if (x != null) x.Sirket = SirketStd(x.Sirket);
+            foreach (var x in _d.Durumlar) if (x != null) x.Sirket = SirketStd(x.Sirket);
+            foreach (var x in _d.Mutabakatlar) if (x != null) x.Sirket = SirketStd(x.Sirket);
+            foreach (var x in _d.SirketAyarlari) if (x != null) { x.Sirket = SirketStd(x.Sirket); x.Odeyen = SirketStd(x.Odeyen); }
+            foreach (var x in _d.Gorevler) if (x != null) x.Sirket = SirketStd(x.Sirket);
+            foreach (var x in _d.NakitTahminler) if (x != null) { x.Sirket = SirketStd(x.Sirket); x.Odeyen = SirketStd(x.Odeyen); }
+            foreach (var x in _d.MaliVeriler) if (x != null) x.Sirket = SirketStd(x.Sirket);
+            foreach (var x in _d.Simulasyonlar) if (x != null) x.Sirket = SirketStd(x.Sirket);
             // 2 Ara 2026 (kullanıcı: "grafikler gözükmemiş" — depodan alınan kopyada veri dosyası olmadığından rapor boş açılıyordu): veri dosyası HİÇ YOKSA
             // (yeni kurulum) "Örnek" işaretli veri bir kez üretilir. Dosya varsa — içi boş ya da okunamaz olsa bile — dokunulmaz; gerçek kayıt üretilmez.
             if (ilkKurulum)
@@ -440,12 +452,12 @@ namespace WebApplication3.Data
         static readonly (string Sirket, decimal D190, decimal I191, decimal H391)[] KdvPanel =
         {
             ("Alv Kimya", 1230463.69m, 1854948.53m, 5780574.98m), ("ALV Filo", 23000.17m, 16810.95m, 0m), ("Asia Kimya", -1409667.34m, 1246452.09m, 1209752.54m), ("Avrasya", 0m, 760182.04m, 1813966.39m),
-            ("Avrupa Paper", 4281532.72m, 47102.99m, 4127625.33m), ("Daf Kimya", -1657002.95m, 0m, 0m), ("Selvi", -8971120.37m, 6439452.84m, 9272456.28m), ("Uras Holding", 1606497.21m, 13392.72m, 1590000.00m),
+            ("Avrupa Paper", 4281532.72m, 47102.99m, 4127625.33m), ("Daf Kimya", -1657002.95m, 0m, 0m), ("Selvi Kimya", -8971120.37m, 6439452.84m, 9272456.28m), ("Uras Holding", 1606497.21m, 13392.72m, 1590000.00m),
             ("Uras Kimya", -15979039.34m, 389430554.62m, 6851751.09m), ("URS Makine", 213461.25m, 2540.00m, 0m),
         };
         static readonly (string Sirket, decimal Olcek)[] OrnekOlcek =
         {
-            ("Uras Kimya", 900000m), ("Selvi", 700000m), ("Avrupa Paper", 450000m), ("Alv Kimya", 550000m), ("Daf Kimya", 120000m), ("Uras Kimya A.Ş.", 200000m), ("Uras Power", 150000m), ("Uras Holding", 90000m),
+            ("Uras Kimya", 900000m), ("Selvi Kimya", 700000m), ("Avrupa Paper", 450000m), ("Alv Kimya", 550000m), ("Daf Kimya", 120000m), ("Uras Kimya A.Ş.", 200000m), ("Uras Power", 150000m), ("Uras Holding", 90000m),
             ("ALV Filo", 40000m), ("Asia Kimya", 180000m), ("Avrasya", 160000m), ("URS Makine", 30000m),
         };
         /// <summary>Muhtasar beyannamesinin kalemleri (1 Ara 2026, kullanıcının verdiği liste; sıra önemlidir).</summary>
@@ -577,7 +589,7 @@ namespace WebApplication3.Data
                     var hk = Kdv(p.H391, p.I191, p.D190, "Kaynak: Grup Şirketleri KDV Raporu Paneli, 01.01.2026 – 01.12.2026 (kümülatif bakiye)");
                     Ekle(p.Sirket, 12, "KDV 1", "GİB", $"Kasım {yil}", Math.Max(0m, hk.Sonuc), hk);
                 }
-                foreach (var (sirket, donem, yuk, kurum, ana, ceza, odenen) in new[] { ("Selvi", "2024 / Kasım", "KDV 1", "GİB", 1850000m, 412000m, 600000m), ("Daf Kimya", "2025 / Mart", "SGK Primi", "SGK", 640000m, 96500m, 0m), ("Avrupa Paper", "2025 / II. Dönem", "Geçici Kurumlar Vergisi", "GİB", 925000m, 138750m, 925000m), ("Uras Holding", "2023", "Muhtasar (Stopaj)", "GİB", 310000m, 121000m, 150000m) })
+                foreach (var (sirket, donem, yuk, kurum, ana, ceza, odenen) in new[] { ("Selvi Kimya", "2024 / Kasım", "KDV 1", "GİB", 1850000m, 412000m, 600000m), ("Daf Kimya", "2025 / Mart", "SGK Primi", "SGK", 640000m, 96500m, 0m), ("Avrupa Paper", "2025 / II. Dönem", "Geçici Kurumlar Vergisi", "GİB", 925000m, 138750m, 925000m), ("Uras Holding", "2023", "Muhtasar (Stopaj)", "GİB", 310000m, 121000m, 150000m) })
                 {
                     var k = new Kayit { Id = ++kimlik, Ornek = true, Tip = "gecmis", Sirket = sirket, Yukumluluk = yuk, Kurum = kurum, Donem = donem, Elle = true, Tahakkuk = ana, Ceza = ceza, FisNo = $"ÖRN-GD-{kimlik:0000}", Aciklama = "Örnek Kayıt", Giren = OrnekKisiler[rnd.Next(OrnekKisiler.Length)], GirisZamani = new DateTime(yil, 1, 5, 10, 30, 0) };
                     if (odenen > 0) k.Odemeler.Add(new Odeme { Id = ++odKimlik, Tarih = $"{yil}-0{rnd.Next(2, 9)}-15", Tutar = odenen, Tur = "Nakit", Kanal = OrnekBankalar[rnd.Next(4)], BelgeNo = $"DKT-{odKimlik:00000}", Aciklama = "Örnek Ödeme", Giren = k.Giren, Zaman = new DateTime(yil, 6, 15, 11, 0, 0) });

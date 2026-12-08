@@ -1,5 +1,5 @@
 ﻿@{
-    ViewData["Title"] = "Grup İçi Satış (Uras → Selvi → Müşteri)";
+    ViewData["Title"] = "Grup İçi Satış (Uras → Selvi Kimya → Müşteri)";
     Layout = "~/Views/Shared/_Layout.cshtml";
 
     var databases = (List<WebApplication3.Controllers.Rapor152Controller.DatabaseConfig>)ViewBag.Databases;
@@ -160,13 +160,13 @@
                             <label class="col-sm-3 form-label mb-0 text-danger fw-bold">@selviSirketAdi Müşterisi <span class="text-danger">*</span></label>
                             <div class="col-sm-9">
                                 <select id="SelviCardCode" class="form-select select2-init searchable-field req-add">
-                                    <option value="">Selvi'deki asıl müşteriyi seçiniz...</option>
+                                    <option value="">Selvi Kimya'daki asıl müşteriyi seçiniz...</option>
                                     @foreach (var c in selviCustomers)
                                     {
                                         <option value="@c.CardCode" data-name="@c.CardName">@c.CardCode - @c.CardName</option>
                                     }
                                 </select>
-                                <div class="form-text" style="font-size:.72rem;">Selvi'deki sipariş, irsaliye ve fatura bu müşteriye kesilir. Adresi Lojistik, şoförü Nakliye sekmesinde seçilir.</div>
+                                <div class="form-text" style="font-size:.72rem;">Selvi Kimya'daki sipariş, irsaliye ve fatura bu müşteriye kesilir. Adresi Lojistik, şoförü Nakliye sekmesinde seçilir.</div>
                             </div>
                         </div>
                         <div class="row mb-3 align-items-center">
@@ -431,7 +431,7 @@
                 </div>
 
                 <div class="tab-pane fade p-4 bg-white" id="selvi-pane" role="tabpanel">
-                    <div class="alert alert-warning py-2 small mb-3"><i class="fas fa-info-circle me-1"></i>Bu bölümdeki adres ve şoför, <b>Selvi'de</b> kesilecek sipariş / irsaliye / faturaya yazılır. Adres eksikse alanları doldurup "Selvi Cariye Ekle" ile Selvi'deki cari karta kaydedin.</div>
+                    <div class="alert alert-warning py-2 small mb-3"><i class="fas fa-info-circle me-1"></i>Bu bölümdeki adres ve şoför, <b>Selvi Kimya'da</b> kesilecek sipariş / irsaliye / faturaya yazılır. Adres eksikse alanları doldurup "Selvi Kimya Cariye Ekle" ile Selvi Kimya'daki cari karta kaydedin.</div>
                     <div class="row g-5">
                         <div class="col-md-6 address-box">
                             <h6 class="fw-bold text-dark border-bottom pb-2 mb-3">
@@ -443,7 +443,7 @@
                                     <option value="">- Seçiniz -</option>
                                 </select>
                                 <button type="button" class="btn btn-sm btn-outline-success searchable-field" onclick="saveSelviAddressToBP('S')" title="Formdaki bu adresi Cariye Kaydet">
-                                    <i class="fas fa-save"></i> Selvi Cariye Ekle
+                                    <i class="fas fa-save"></i> Selvi Kimya Cariye Ekle
                                 </button>
                             </div>
 
@@ -478,7 +478,7 @@
                                     <option value="">- Seçiniz -</option>
                                 </select>
                                 <button type="button" class="btn btn-sm btn-outline-success searchable-field" onclick="saveSelviAddressToBP('B')" title="Formdaki bu adresi Cariye Kaydet">
-                                    <i class="fas fa-save"></i> Selvi Cariye Ekle
+                                    <i class="fas fa-save"></i> Selvi Kimya Cariye Ekle
                                 </button>
                             </div>
 
@@ -507,7 +507,7 @@
                 
                     <div class="row g-5 mt-1">
                         <div class="col-md-6 address-box">
-                            <h6 class="fw-bold text-dark border-bottom pb-2 mb-3"><i class="fas fa-id-card text-secondary me-2"></i>Selvi Şoför Bilgileri (Selvi listesinden)</h6>
+                            <h6 class="fw-bold text-dark border-bottom pb-2 mb-3"><i class="fas fa-id-card text-secondary me-2"></i>Selvi Kimya Şoför Bilgileri (Selvi Kimya listesinden)</h6>
 
                             <div class="d-flex align-items-end gap-2 mb-3">
                                 <div class="flex-grow-1">
@@ -1260,7 +1260,7 @@
                 data: JSON.stringify(payload),
                 success: function(res) {
                     if(res.success) {
-                        toastr.success(selviHedef ? "Şoför Selvi listesine eklendi ve seçildi." : "Şoför sisteme eklendi ve seçildi.");
+                        toastr.success(selviHedef ? "Şoför Selvi Kimya listesine eklendi ve seçildi." : "Şoför sisteme eklendi ve seçildi.");
                         const newOption = new Option(`${res.data.name} (${res.data.plate})`, res.data.docEntry, true, true);
                         if (selviHedef) { selviDrivers.unshift(res.data); $('#SelviDriverListSelect').append(newOption).trigger('change'); }
                         else { allDrivers.unshift(res.data); $('#DriverListSelect').append(newOption).trigger('change'); }
@@ -1303,7 +1303,7 @@
                 if (s) $('#SelviShipToCode').val(s.addressName).trigger('change');
                 if (b) $('#SelviPayToCode').val(b.addressName).trigger('change');
                 const eksik = !s || !s.street || !s.county || !s.zipCode || !s.country;
-                if (eksik) toastr.warning("Selvi müşterisinin sevk adresi eksik. Adres & Şoför sekmesinden tamamlayın.", "Selvi adresi", { timeOut: 8000 });
+                if (eksik) toastr.warning("Selvi Kimya müşterisinin sevk adresi eksik. Adres & Şoför sekmesinden tamamlayın.", "Selvi Kimya adresi", { timeOut: 8000 });
                 // Kalemlerin Selvi fiyatlarını bilgi olarak yenile
                 $('#linesBody tr').each(function () { selviKalemBilgisi($(this)); });
             });
@@ -1331,11 +1331,11 @@
 
         window.saveSelviAddressToBP = function (type) {
             const cardCode = $('#SelviCardCode').val();
-            if (!cardCode) { toastr.warning("Önce Selvi müşterisini seçin."); return; }
+            if (!cardCode) { toastr.warning("Önce Selvi Kimya müşterisini seçin."); return; }
             const prefix = type === 'S' ? 'SelviShipTo' : 'SelviPayTo';
             const street = $(`#${prefix}Street`).val(), country = $(`#${prefix}Country`).val();
             if (!street || !country) { toastr.warning("Adres satırı 1 ve Ülke/Bölge boş bırakılamaz."); return; }
-            const addrName = prompt(type === 'S' ? "Selvi sevk adresi için Adres Tanıtıcı (Örn: Fabrika):" : "Selvi fatura adresi için Adres Tanıtıcı (Örn: Merkez):");
+            const addrName = prompt(type === 'S' ? "Selvi Kimya sevk adresi için Adres Tanıtıcı (Örn: Fabrika):" : "Selvi Kimya fatura adresi için Adres Tanıtıcı (Örn: Merkez):");
             if (!addrName) return;
             const payload = {
                 AddressName: addrName, AddressType: type, Street: street,
@@ -1399,12 +1399,12 @@
             if (!itemCode) return;
             $.get('/Rapor152/GetSelviItemInfo', { urasItemCode: itemCode, selviCardCode: cari }, function (res) {
                 const sel = row.find('.item-select');
-                if (!res.success) { toastr.error(res.message, 'Selvi kalem eşlemesi', { timeOut: 10000 }); sel.closest('td').css('background', '#fee2e2'); return; }
+                if (!res.success) { toastr.error(res.message, 'Selvi Kimya kalem eşlemesi', { timeOut: 10000 }); sel.closest('td').css('background', '#fee2e2'); return; }
                 sel.closest('td').css('background', '');
                 const info = row.find('.batch-info');
                 const mevcut = info.text();
-                info.attr('title', 'Selvi kodu: ' + res.selviItemCode + ' | Selvi fiyatı: ' + formatNumber(res.price) + ' ' + res.currency);
-                row.find('.item-select').attr('title', 'Selvi: ' + res.selviItemCode + ' — ' + (res.selviItemName || '') + ' | ' + formatNumber(res.price) + ' ' + res.currency);
+                info.attr('title', 'Selvi Kimya kodu: ' + res.selviItemCode + ' | Selvi Kimya fiyatı: ' + formatNumber(res.price) + ' ' + res.currency);
+                row.find('.item-select').attr('title', 'Selvi Kimya: ' + res.selviItemCode + ' — ' + (res.selviItemName || '') + ' | ' + formatNumber(res.price) + ' ' + res.currency);
             });
         }
         $(document).on('change', '.item-select', function () { const row = $(this).closest('tr'); setTimeout(function () { partileriYukle(row); selviKalemBilgisi(row); }, 150); });
@@ -2631,13 +2631,13 @@
                 };
 
                 // ---- Selvi tarafı doğrulamaları ----
-                if (!$('#SelviCardCode').val()) { toastr.warning("Selvi'deki asıl müşteriyi seçiniz."); $('#SelviCardCode').select2('open'); return; }
-                if (!$('#SelviSRCNAME').val() || !$('#SelviSRCPLAKA').val() || !$('#SelviSRCVKN').val()) { toastr.warning("Selvi tarafı için şoför seçiniz (Nakliye sekmesi)."); $('#transport-tab').tab('show'); return; }
+                if (!$('#SelviCardCode').val()) { toastr.warning("Selvi Kimya'daki asıl müşteriyi seçiniz."); $('#SelviCardCode').select2('open'); return; }
+                if (!$('#SelviSRCNAME').val() || !$('#SelviSRCPLAKA').val() || !$('#SelviSRCVKN').val()) { toastr.warning("Selvi Kimya tarafı için şoför seçiniz (Nakliye sekmesi)."); $('#transport-tab').tab('show'); return; }
                 if (!$('#SelviShipToStreet').val() || !$('#SelviShipToCounty').val() || !$('#SelviShipToZipCode').val() || !$('#SelviShipToCountry').val() || !$('#SelviShipToState').val()) {
-                    toastr.warning("Selvi müşterisinin sevk adresi eksik: Adres Satır 1, İlçe, İl, Posta Kodu ve Ülke zorunludur. Eksikse 'Cariye Ekle' ile Selvi'ye kaydedin."); $('#selvi-tab').tab('show'); return;
+                    toastr.warning("Selvi Kimya müşterisinin sevk adresi eksik: Adres Satır 1, İlçe, İl, Posta Kodu ve Ülke zorunludur. Eksikse 'Cariye Ekle' ile Selvi Kimya'ya kaydedin."); $('#selvi-tab').tab('show'); return;
                 }
                 if (!$('#SelviPayToStreet').val() || !$('#SelviPayToCounty').val() || !$('#SelviPayToZipCode').val() || !$('#SelviPayToCountry').val() || !$('#SelviPayToState').val()) {
-                    toastr.warning("Selvi müşterisinin fatura adresi eksik."); $('#selvi-tab').tab('show'); return;
+                    toastr.warning("Selvi Kimya müşterisinin fatura adresi eksik."); $('#selvi-tab').tab('show'); return;
                 }
 
                 $('#loadingOverlay').css('display', 'flex');

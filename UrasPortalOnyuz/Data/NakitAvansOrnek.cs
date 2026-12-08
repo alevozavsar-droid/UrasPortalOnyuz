@@ -243,7 +243,7 @@ namespace WebApplication3.Data
             K("P1001", "Ali Veli", "Uras Kimya", "Bilgi Teknolojileri", "IT Uzmanı", "CC10 - Bilgi Teknolojileri", "it02", "Talep Sahibi"),
             K("P1002", "Kerem Aksoy", "Uras Kimya", "Bilgi Teknolojileri", "IT Müdürü", "CC10 - Bilgi Teknolojileri", "fns2", "Yönetici"),
             K("P1003", "Nazlı Erdem", "Uras Kimya", "Muhasebe", "Muhasebe Uzmanı", "CC21 - Muhasebe", "muh36", "Muhasebe"),
-            K("P1004", "Tolga Yaman", "Selvi", "Satış", "Satış Temsilcisi", "CC30 - Satış", "sat5", "Talep Sahibi"),
+            K("P1004", "Tolga Yaman", "Selvi Kimya", "Satış", "Satış Temsilcisi", "CC30 - Satış", "sat5", "Talep Sahibi"),
             K("P1005", "Gizem Tan", "Avrupa Paper", "Satış", "Satış Uzmanı", "CC30 - Satış", "sat8", "Talep Sahibi"),
             K("P1006", "Onur Bal", "Uras Kimya", "Muhasebe", "Muhasebe Şefi", "CC21 - Muhasebe", "muh58", "Muhasebe"),
             K("P1007", "Sevgi Ay", "Uras Holding", "Yönetim", "Genel Müdür Yardımcısı", "CC01 - Yönetim", "ykb", "Üst Yönetim"),
@@ -261,7 +261,7 @@ namespace WebApplication3.Data
             K("P1019", "Selçuk Arı", "Uras Holding", "Hukuk", "Hukuk Müşaviri", "CC03 - Hukuk", "sar", "Hukuk"),
             K("P1020", "Ahmet Özkan", "Uras Holding", "Finans", "Finans Sorumlusu", "CC20 - Finans", "aoz", "Finans"), // gün sonu mutabakatı: gün içi işlemleri onaylar (Data/GunSonuOrnek.cs)
             // Satın alma: Ödeme Talebi kapsamı (satınalmacısı olduğu şirketin tedarikçileri; Data/AlimOnayOrnek.cs Satinalmacilar) ve birim yöneticisi (Y onayı)
-            K("P1021", "Emre Taş", "Selvi", "Satın Alma", "Satın Alma Uzmanı", "CC31 - Satın Alma", "ets", "Talep Sahibi"),
+            K("P1021", "Emre Taş", "Selvi Kimya", "Satın Alma", "Satın Alma Uzmanı", "CC31 - Satın Alma", "ets", "Talep Sahibi"),
             K("P1022", "Burcu Aydın", "Avrupa Paper", "Satın Alma", "Satın Alma Uzmanı", "CC31 - Satın Alma", "bay", "Talep Sahibi"),
             K("P1023", "Özge İsen", "Uras Holding", "Satın Alma", "Satın Alma Müdürü", "CC31 - Satın Alma", "ois", "Yönetici"),
             K("P1024", "Serkan Genç", "Uras Holding", "İdari İşler", "İdari İşler Uzmanı (Düzenli Ödemeler)", "CC05 - İdari İşler", "sgc", "Talep Sahibi") // planlı düzenli ödemeler listesi sorumlusu (Data/DuzenliOdemeOrnek.cs)

@@ -33,7 +33,7 @@ namespace WebApplication3.Data
         public static readonly string[] Turler = { "Dizüstü Bilgisayar", "Masaüstü Bilgisayar", "Monitör", "Cep Telefonu", "SIM Hattı", "Tablet", "Yazıcı", "Erişim Kartı", "Anahtar / Kasa", "Yazılım Lisansı", "Şirket Kredi Kartı", "Dijital İmza / Token", "Diğer" };
         public static readonly string[] Durumlar = { "Zimmetli", "Depoda", "Arızalı", "Serviste", "Hurda", "Kayıp" };
         public static readonly string[] Lokasyonlar = { "BT Depo", "Merkez", "Velimeşe Fabrika", "Çerkezköy", "Çorlu", "Gebze", "İstanbul Ofis", "Personelde" };
-        public static readonly string[] Sirketler = { "Uras Kimya", "Alv Kimya", "Selvi", "Uras Holding", "Avrupa Paper", "URS Makina", "Alv Filo", "DRN", "Uras Baskı Teknolojileri" };
+        public static readonly string[] Sirketler = { "Uras Kimya", "Alv Kimya", "Selvi Kimya", "Uras Holding", "Avrupa Paper", "URS Makina", "Alv Filo", "DRN", "Uras Baskı Teknolojileri" };
         private static readonly List<ZmVarlik> _varliklar = new List<ZmVarlik>();
         private static int _sonId, _sonDosya; private static bool _tohumlandi;
 
@@ -67,7 +67,7 @@ namespace WebApplication3.Data
                 }
                 // depo ve arızalı varlıklar
                 V("Dizüstü Bilgisayar", "Lenovo", "ThinkPad E15", "i5 · 8 GB · 256 GB", "Uras Kimya", 31000, 700, 36, "", 0); V("Dizüstü Bilgisayar", "Dell", "Latitude 3540", "i5 · 16 GB · 512 GB", "Uras Holding", 38000, 90, 36, "", 0); V("Cep Telefonu", "Samsung", "Galaxy A54", "128 GB", "Uras Kimya", 16000, 400, 24, "", 0); V("Monitör", "Samsung", "27\" Curved", "FHD", "Alv Kimya", 7500, 500, 36, "", 0);
-                var ar = V("Dizüstü Bilgisayar", "HP", "EliteBook 840 G8", "i7 · 16 GB · 512 GB", "Selvi", 45000, 800, 36, "", 0); ar.Durum = "Arızalı"; ar.Not = "Ekran kırık; onarım teklifi bekleniyor"; ar.Hareketler.Add(new ZmHareket { Zaman = bugun.AddDays(-12).AddHours(9), Kullanici = "Ali Veli", Islem = "İade", Aciklama = "Emre Taş iade etti · ekran hasarlı · arızalı" });
+                var ar = V("Dizüstü Bilgisayar", "HP", "EliteBook 840 G8", "i7 · 16 GB · 512 GB", "Selvi Kimya", 45000, 800, 36, "", 0); ar.Durum = "Arızalı"; ar.Not = "Ekran kırık; onarım teklifi bekleniyor"; ar.Hareketler.Add(new ZmHareket { Zaman = bugun.AddDays(-12).AddHours(9), Kullanici = "Ali Veli", Islem = "İade", Aciklama = "Emre Taş iade etti · ekran hasarlı · arızalı" });
                 var sv = V("Yazıcı", "HP", "LaserJet Pro M428", "Çok fonksiyonlu", "Uras Kimya", 14500, 600, 24, "", 0); sv.Durum = "Serviste"; sv.Lokasyon = "Yetkili servis"; sv.Not = "Drum değişimi";
                 var ky = V("Cep Telefonu", "Apple", "iPhone 13", "128 GB", "Uras Kimya", 22000, 900, 24, "", 0); ky.Durum = "Kayıp"; ky.Not = "Selin Kara ayrılışında teslim edilmedi; tutanak tutuldu"; ky.Hareketler.Add(new ZmHareket { Zaman = bugun.AddDays(-45).AddHours(9), Kullanici = "Ali Veli", Islem = "Kayıp Bildirimi", Aciklama = "işten ayrılış · teslim alınamadı" });
             }

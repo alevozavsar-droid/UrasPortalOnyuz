@@ -74,11 +74,11 @@ namespace WebApplication3.Data
         public static readonly object Kilit = new object();
 
         // ---------- Şirketler (teklif veren grup şirketleri; rapordaki sıra) ----------
-        public static readonly string[] Sirketler = { "Uras Kimya", "Selvi", "Avrupa Paper", "Alv Kimya", "Daf Kimya", "URS Makine" };
+        public static readonly string[] Sirketler = { "Uras Kimya", "Selvi Kimya", "Avrupa Paper", "Alv Kimya", "Daf Kimya", "URS Makine" };
         /// <summary>Faaliyet ana grubu → o ürün ailesinde teklif veren şirketler (ilk şirket ana satıcı).</summary>
         public static readonly Dictionary<string, string[]> GrupSirketleri = new Dictionary<string, string[]>
         {
-            ["Boya Grubu"] = new[] { "Uras Kimya", "Alv Kimya" }, ["Kağıt Grubu"] = new[] { "Avrupa Paper", "Selvi" }, ["Binder Grubu"] = new[] { "Alv Kimya", "Daf Kimya" },
+            ["Boya Grubu"] = new[] { "Uras Kimya", "Alv Kimya" }, ["Kağıt Grubu"] = new[] { "Avrupa Paper", "Selvi Kimya" }, ["Binder Grubu"] = new[] { "Alv Kimya", "Daf Kimya" },
             ["Yardımcı Kimyasallar"] = new[] { "Daf Kimya", "Uras Kimya" }, ["Baskı Makineleri"] = new[] { "URS Makine" }
         };
         /// <summary>Ana grup → birim, birim fiyat aralığı (TL) ve kalem miktar aralığı.</summary>

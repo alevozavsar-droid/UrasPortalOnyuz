@@ -1,0 +1,89 @@
+@model WebApplication3.Data.MzYanitSayfa
+@{
+    // 8 Ara 2026 — Mizan › Mutabakat yanıt sayfası (kullanıcı: "gönderilen mutabakat bildirimlerinde Mutabıkız ve Mutabık Değiliz şeklinde seçilebilir ikonlar bulunmalı; verilen yanıtlar otomatik olarak ilgili cari ve aya işlenmeli").
+    // Portal girişi istemez; yalnız mesajdaki anahtarla açılır (MizanIslemController.MutabakatYanit). Bağlantı seçimi hazır getirir, yanıt "Yanıtı Gönder" ile kaydolur.
+    Layout = null;
+    var tr = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
+    string P(decimal v) => Math.Abs(v).ToString("N2", tr);
+    string Yon(decimal v) => v > 0 ? "BORÇ" : v < 0 ? "ALACAK" : "SIFIR";
+    bool form = !Model.Yanitli || Model.Degistir; bool mutabik = Model.Durum == "Mutabık";
+    string secim = Model.Secim != "" ? Model.Secim : Model.Yanitli ? (mutabik ? "m" : "d") : "";
+    string karsi = Model.KarsiBakiye.HasValue ? Math.Abs(Model.KarsiBakiye.Value).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) : "";
+    bool karsiAlacak = Model.KarsiBakiye.HasValue ? Model.KarsiBakiye.Value < 0 : Model.Bakiye < 0;
+}
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Cari Hesap Mutabakatı · @Model.Sirket</title>
+    <style>
+        * { box-sizing: border-box; } body { margin: 0; background: #f1f5f9; color: #0f172a; font: 15px/1.5 -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+        main { max-width: 620px; margin: 28px auto; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; }
+        header { padding: 14px 22px; background: #334155; color: #fff; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; } header b { font-size: 16px; } header span { opacity: .85; }
+        .ic { padding: 18px 22px 22px; } h1 { font-size: 17px; margin: 0 0 4px; } .alt { color: #64748b; font-size: 13px; }
+        .bakiye { margin: 14px 0 18px; padding: 12px 16px; border: 1px solid #e2e8f0; border-radius: 10px; background: #f8fafc; } .bakiye b { display: block; font-size: 24px; white-space: nowrap; } .bakiye span { color: #64748b; font-size: 13px; }
+        .secim { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .secim input { position: absolute; opacity: 0; }
+        .secim label { position: relative; display: block; text-align: center; padding: 16px 10px; border: 2px solid #e2e8f0; border-radius: 12px; cursor: pointer; }
+        .secim i { display: block; width: 46px; height: 46px; line-height: 46px; margin: 0 auto 8px; border-radius: 50%; font-style: normal; font-size: 26px; font-weight: 700; background: #f1f5f9; color: #94a3b8; }
+        .secim b { display: block; font-size: 16px; } .secim small { color: #64748b; }
+        .secim .m:has(input:checked) { border-color: #16a34a; background: #f0fdf4; } .secim .m:has(input:checked) i { background: #16a34a; color: #fff; }
+        .secim .d:has(input:checked) { border-color: #dc2626; background: #fef2f2; } .secim .d:has(input:checked) i { background: #dc2626; color: #fff; }
+        .secim label:has(input:focus-visible) { outline: 3px solid #93c5fd; }
+        .alan { margin-top: 14px; } .alan > span { display: block; font-size: 12px; font-weight: 700; text-transform: uppercase; color: #64748b; margin-bottom: 4px; }
+        input[type=text], input[type=number], select, textarea { width: 100%; padding: 9px 11px; border: 1px solid #cbd5e1; border-radius: 8px; font: inherit; background: #fff; } textarea { min-height: 84px; resize: vertical; }
+        .iki { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .fark { display: none; } form:has(#sd:checked) .fark { display: block; }
+        button { margin-top: 18px; width: 100%; padding: 12px; border: 0; border-radius: 10px; background: #334155; color: #fff; font: inherit; font-weight: 700; cursor: pointer; } button:hover { background: #1e293b; }
+        .sonuc { padding: 14px 16px; border-radius: 10px; font-weight: 700; } .sonuc.m { background: #dcfce7; color: #15803d; } .sonuc.d { background: #fee2e2; color: #b91c1c; } .sonuc small { display: block; font-weight: 400; color: #334155; margin-top: 4px; }
+        .hata { margin-bottom: 12px; padding: 10px 14px; border-radius: 8px; background: #fee2e2; color: #b91c1c; font-weight: 600; } .tamam { margin-bottom: 12px; padding: 10px 14px; border-radius: 8px; background: #e0ecff; color: #1d4ed8; font-weight: 600; }
+        dl { margin: 14px 0 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; } dt { color: #64748b; } dd { margin: 0; font-weight: 600; white-space: pre-wrap; }
+        a.degistir { display: inline-block; margin-top: 16px; color: #334155; font-weight: 600; }
+        @@media (max-width: 480px) { main { margin: 0; border-radius: 0; border: 0; } .secim, .iki { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+    <main>
+        <header><b>@Model.Sirket</b><span>Cari Hesap Mutabakatı</span></header>
+        <div class="ic">
+            <h1>@Model.Hesap</h1>
+            <div class="alt">@(string.IsNullOrEmpty(Model.Kime) ? "" : "Sayın " + Model.Kime + ", ")kayıtlarımıza göre hesabınızın bakiyesi aşağıdadır.</div>
+            <div class="bakiye"><span>@Model.Tarih Tarihi İtibarıyla · @Model.BakiyeTuru</span><b>@P(Model.Bakiye)&nbsp;₺ @Yon(Model.Bakiye)</b></div>
+            @if (Model.Tamam && !form) { <div class="tamam">Yanıtınız kaydedildi. Teşekkür ederiz.</div> }
+            @if (!string.IsNullOrEmpty(Model.Hata)) { <div class="hata">@Model.Hata</div> }
+            @if (form)
+            {
+                <form method="post" action="/MizanIslem/MutabakatYanit">
+                    <input type="hidden" name="k" value="@Model.Jeton" />
+                    <div class="secim">
+                        <label class="m"><input type="radio" name="sonuc" id="sm" value="m" @(secim == "m" ? "checked" : "") required /><i>✓</i><b>Mutabıkız</b><small>Bakiye Kayıtlarımızla Uyumlu</small></label>
+                        <label class="d"><input type="radio" name="sonuc" id="sd" value="d" @(secim == "d" ? "checked" : "") required /><i>✕</i><b>Mutabık Değiliz</b><small>Kayıtlarımızda Fark Var</small></label>
+                    </div>
+                    <div class="fark">
+                        <div class="iki">
+                            <label class="alan"><span>Kayıtlarımızdaki Bakiye (₺)</span><input type="number" name="karsi" step="0.01" min="0" inputmode="decimal" value="@karsi" placeholder="0,00" /></label>
+                            <label class="alan"><span>Bakiye Yönü</span><select name="yon"><option value="B" selected="@(!karsiAlacak)">Borçluyuz · Borç Bakiye</option><option value="A" selected="@karsiAlacak">Alacaklıyız · Alacak Bakiye</option></select></label>
+                        </div>
+                    </div>
+                    <label class="alan"><span>Açıklama</span><textarea name="aciklama" maxlength="1000" placeholder="Varsa notunuz, fark nedeni, eksik fatura / ödeme bilgisi">@Model.YanitAciklama</textarea></label>
+                    <label class="alan"><span>Ad Soyad</span><input type="text" name="kisi" maxlength="120" value="@(string.IsNullOrEmpty(Model.YanitKisi) ? Model.Kime : Model.YanitKisi)" /></label>
+                    <button type="submit">Yanıtı Gönder</button>
+                </form>
+            }
+            else
+            {
+                <div class="sonuc @(mutabik ? "m" : "d")">@(mutabik ? "✓ Mutabıkız" : "✕ Mutabık Değiliz")<small>Yanıt @Model.YanitZamani@(string.IsNullOrEmpty(Model.YanitKisi) ? "" : " · " + Model.YanitKisi)</small></div>
+                <dl>
+                    @if (Model.KarsiBakiye.HasValue)
+                    {
+                        <dt>Kayıtlarınızdaki Bakiye</dt><dd>@P(Model.KarsiBakiye.Value) ₺ @Yon(Model.KarsiBakiye.Value)</dd>
+                        <dt>Fark</dt><dd>@((Model.Bakiye - Model.KarsiBakiye.Value).ToString("N2", tr)) ₺</dd>
+                    }
+                    @if (!string.IsNullOrEmpty(Model.YanitAciklama)) { <dt>Açıklama</dt><dd>@Model.YanitAciklama</dd> }
+                </dl>
+                <a class="degistir" href="/MizanIslem/MutabakatYanit?k=@Model.Jeton&d=1">Yanıtı Değiştir</a>
+            }
+        </div>
+    </main>
+</body>
+</html>

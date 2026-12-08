@@ -360,16 +360,29 @@ namespace WebApplication3.Data
             return dbler.SelectMany(db => NakitAkisOrnek.Odemeler(db).Where(m => m.U_OdemeYontemi == "Havale / EFT" && m.U_Durum != "Bekliyor" && (m.U_PlanlananTarih ?? m.U_OdenmeTarihi) >= bas && (m.U_PlanlananTarih ?? m.U_OdenmeTarihi) <= bit).Select(m =>
             {
                 bagli.TryGetValue(db + "|" + m.DocEntry, out var h);
-                return (object)new { docEntry = m.DocEntry, dbName = db, sirket = CekAkibetOrnek.SirketAdi(db), kurum = m.U_Kurum, belge = $"{m.U_BagliBelgeTipi} {m.U_FaturaSiparisNo}".Trim(), planlanan = m.U_PlanlananTarih?.ToString("yyyy-MM-dd"), odenme = m.U_OdenmeTarihi?.ToString("yyyy-MM-dd"), durum = m.U_Durum, tutar = m.U_Tutar ?? 0, pb = m.U_ParaBirimi, kur = m.U_Kur ?? 1, tutarTL = m.U_TutarTL ?? 0, yevmiyeNo = m.U_YevmiyeNo, dekontNo = m.U_DekontNo, bankaHesabi = m.U_BankaHesabi, iban = m.U_AliciIban, talimatNo = m.U_TalimatNo, link = $"/Rapor79?sirket={db}&sekme=havale",
+                return (object)new { docEntry = m.DocEntry, islemTipi = m.U_IslemTipi ?? "", dbName = db, sirket = CekAkibetOrnek.SirketAdi(db), kurum = m.U_Kurum, belge = $"{m.U_BagliBelgeTipi} {m.U_FaturaSiparisNo}".Trim(), planlanan = m.U_PlanlananTarih?.ToString("yyyy-MM-dd"), odenme = m.U_OdenmeTarihi?.ToString("yyyy-MM-dd"), durum = m.U_Durum, tutar = m.U_Tutar ?? 0, pb = m.U_ParaBirimi, kur = m.U_Kur ?? 1, tutarTL = m.U_TutarTL ?? 0, yevmiyeNo = m.U_YevmiyeNo, dekontNo = m.U_DekontNo, bankaHesabi = m.U_BankaHesabi, iban = m.U_AliciIban, talimatNo = m.U_TalimatNo, link = $"/Rapor79?sirket={db}&sekme=havale",
                     fnk = h == null ? null : new { id = h.Id, no = h.No, tarih = h.Tarih.ToString("yyyy-MM-dd"), banka = h.Banka, tutar = h.Tutar, durum = h.Durum, eslesme = h.Eslesme, fark = Math.Round((m.U_TutarTL ?? 0) - h.Tutar, 2) } };
             })).OrderByDescending(x => ((dynamic)x).planlanan ?? "").ToList();
+        }
+        // İşlem tipi (R / X) — 7 Ara 2026, kullanıcı: "işlem tipi çok önemli, tüm sekmelerde R mi X mi işlem tipi olsun".
+        // Banka hareketi: eşleştiği Nakit Akış Planlama satırının işlem tipi; eşleşme yoksa R (banka hareketi resmî kayıt — benim varsayımım).
+        public static string IslemTipi(BankaHareketi h) { var m = h?.NakitAkisDocEntry != null ? NakitAkisOrnek.Bul(h.NakitAkisDb, h.NakitAkisDocEntry.Value) : null; return string.IsNullOrEmpty(m?.U_IslemTipi) ? "R" : m.U_IslemTipi; }
+        /// <summary>Günlük satırının işlem tipi: banka hareketi no → hareket; "Nakit Akış #n" → ödeme satırı; çek / senet no → Çek Akıbeti kaydı; düzenli ödeme → akışın işlem tipi; gün sonu satırları iki tipi de kapsar (boş).</summary>
+        public static string GunlukTip(FinekraGunluk g)
+        {
+            string no = g?.No ?? ""; if (no == "" || no.StartsWith("Gün Sonu")) return "";
+            BankaHareketi h; lock (Kilit) h = _hareketler.FirstOrDefault(x => x.No == no); if (h != null) return IslemTipi(h);
+            var na = System.Text.RegularExpressions.Regex.Match(no, @"^Nakit Akış #(\d+)$");
+            if (na.Success) return NakitAkisOrnek.Bul(CekAkibetOrnek.DbName(g.Sirket), int.Parse(na.Groups[1].Value))?.U_IslemTipi ?? "";
+            var k = CekAkibetOrnek.Kayitlar.FirstOrDefault(x => x.No == no && x.Sirket == g.Sirket) ?? CekAkibetOrnek.Kayitlar.FirstOrDefault(x => x.No == no); if (k != null) return k.IslemTipi;
+            return DuzenliOdemeOrnek.Listele(null).Any(d => d.No == no) ? DuzenliOdemeOrnek.AkisIslemTipi : "";
         }
         public static object Json(BankaHareketi h)
         {
             if (h == null) return null; NakitAkisViewModel m = h.NakitAkisDocEntry != null ? NakitAkisOrnek.Bul(h.NakitAkisDb, h.NakitAkisDocEntry.Value) : null;
             return new
             {
-                id = h.Id, no = h.No, dbName = h.DbName, sirket = h.Sirket, banka = h.Banka, hesapKodu = h.HesapKodu, iban = h.Iban, tarih = h.Tarih.ToString("yyyy-MM-dd HH:mm"), gun = h.Tarih.ToString("yyyy-MM-dd"), yon = h.Yon, giris = h.Giris, tutar = h.Tutar, pb = h.PB, dovizTutar = h.DovizTutar, kur = h.Kur, kurOzet = h.PB == "TRY" ? "" : KurOrnek.Ozet(h.PB, h.KurTarihi, h.KurKaynagi, h.Kur), sap = !string.IsNullOrEmpty(h.YevmiyeNo), islemTuru = h.IslemTuru, karsiAd = h.KarsiAd, karsiIban = h.KarsiIban, aciklama = h.Aciklama, referans = h.Referans,
+                id = h.Id, no = h.No, islemTipi = string.IsNullOrEmpty(m?.U_IslemTipi) ? "R" : m.U_IslemTipi, islemTipiEslesme = !string.IsNullOrEmpty(m?.U_IslemTipi), dbName = h.DbName, sirket = h.Sirket, banka = h.Banka, hesapKodu = h.HesapKodu, iban = h.Iban, tarih = h.Tarih.ToString("yyyy-MM-dd HH:mm"), gun = h.Tarih.ToString("yyyy-MM-dd"), yon = h.Yon, giris = h.Giris, tutar = h.Tutar, pb = h.PB, dovizTutar = h.DovizTutar, kur = h.Kur, kurOzet = h.PB == "TRY" ? "" : KurOrnek.Ozet(h.PB, h.KurTarihi, h.KurKaynagi, h.Kur), sap = !string.IsNullOrEmpty(h.YevmiyeNo), islemTuru = h.IslemTuru, karsiAd = h.KarsiAd, karsiIban = h.KarsiIban, aciklama = h.Aciklama, referans = h.Referans,
                 durum = h.Durum, onaylayan = h.Onaylayan, onayTarihi = h.OnayTarihi?.ToString("yyyy-MM-dd HH:mm"), onayNotu = h.OnayNotu, cariKod = h.CariKod, cariAd = h.CariAd, karsiHesap = h.KarsiHesap, karsiHesapAdi = string.IsNullOrEmpty(h.KarsiHesap) ? "" : HesapAdi(h.KarsiHesap), yevmiyeNo = h.YevmiyeNo, belgeTipi = h.BelgeTipi, belgeNo = h.BelgeNo, talimatNo = string.IsNullOrEmpty(h.TalimatNo) ? (m?.U_TalimatNo ?? "") : h.TalimatNo,
                 eslesme = h.Eslesme, eslesmeNotu = h.EslesmeNotu, akisZamani = h.AkisZamani.ToString("yyyy-MM-dd HH:mm"), kaynak = h.Kaynak, oneri = h.Durum == "Onaylandı" ? null : Oneri(h),
                 nakitAkis = m == null ? (h.NakitAkisDocEntry == null ? null : new { docEntry = h.NakitAkisDocEntry.Value, dbName = h.NakitAkisDb, bulundu = false, kurum = "", durum = "", tutarTL = 0m, planlanan = (string)null, odenme = (string)null, yevmiyeNo = "", fark = 0m, link = "" })

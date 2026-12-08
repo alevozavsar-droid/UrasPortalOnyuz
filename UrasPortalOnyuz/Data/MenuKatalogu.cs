@@ -70,7 +70,7 @@ namespace WebApplication3.Data
             ("Rapor148", "Index", "fas fa-warehouse text-primary", "Depo Bazlı Stok Raporu", null),
             ("Rapor150", "Index", "fas fa-clipboard-check text-success", "Aylık Satış Onay Raporu", null),
             ("Rapor151", "Index", "fas fa-door-open text-primary", "Danışma Giriş-Çıkış Defteri", null),
-            ("Rapor152", "Index", "fas fa-people-arrows text-danger", "Grup İçi Satış (Uras > Selvi > Müşteri)", null),
+            ("Rapor152", "Index", "fas fa-people-arrows text-danger", "Grup İçi Satış (Uras > Selvi Kimya > Müşteri)", null),
             ("Rapor7C", "Index", "fas fa-chart-line", "Ürün Hammadde Ekstresi", null),
             ("Rapor77", "Index", "fas fa-chart-line", "Ürün Hammadde (Ambalaj)", null),
             ("Rapor79", "Index", "fas fa-chart-line", "Nakit Akış Planlama", null),
@@ -189,7 +189,10 @@ namespace WebApplication3.Data
             ("IhracatFinans", "Index", "fas fa-file-shield", "İhracat Finansal Takibi", null),   // 11 Kas 2026: İhracat Tahsilat Raporu (Rapor68) + İBKB Beyanname Takibi (Rapor168) birleşik gerçek kayıtlı ekran; 19 Kas 2026: Tahsilat gövdesi (yurtdışı) + ihracat sekmeleri tek rapor
             ("UrasPortekiz", "Index", "fas fa-earth-europe", "Uras Portekiz Raporu", null),   // 20 Kas 2026: Uras Portekiz Excel raporunun Türkçe karşılığı — satışlar, kasa, banka hesapları, ödeme öngörüsü (Data/UrasPortekizOrnek.cs)
             ("YurtDisiCrm", "Index", "fas fa-earth-americas", "Yurt Dışı Satış CRM Yönetim Merkezi", null),
-            ("VergiRaporu", "Index", "fas fa-landmark", "Vergi ve SGK Raporu", null),   // 1 Ara 2026: vergi / SGK tahakkuk, hesaplama, ödeme ve vade takibi (Data/VergiRaporKayit.cs); kullanıcının Excel şablonunun portal karşılığı
+            ("FaturaGiris", "Index", "fas fa-file-circle-plus", "Otomatik Fatura Girişi", null),   // 7 Ara 2026: standart alanlı fatura girişi (Data/FaturaGirisKayit.cs)
+            ("GorevMerkezi", "Index", "fas fa-list-check", "Görev, Bildirim ve Talep Yönetim Merkezi", null),   // 8 Ara 2026: bütün modüllerin düzeltme · inceleme · rapor · bilgi talepleri, görev ve bildirimleri (Data/GorevMerkezi.cs)
+            ("GorevMerkezi", "Performans", "fas fa-chart-simple", "Personel Performans Analizi", null),   // 8 Ara 2026: görev kayıtlarından personel ölçümü (yalnız yönetici; /GorevMerkezi?sekme=performans)
+            ("VergiRaporu", "Index", "fas fa-landmark", "Vergi ve SGK Raporu", null),  // 1 Ara 2026: vergi / SGK tahakkuk, hesaplama, ödeme ve vade takibi (Data/VergiRaporKayit.cs); kullanıcının Excel şablonunun portal karşılığı
             ("IhracatFinans", "Eski", "fas fa-clock-rotate-left", "İhracat Finansal Takibi (Eski)", null),  // 20 Kas 2026: yeniden açıldı — İhracat Satışları, Banka Tahsilatları, Tamamlanan, Cari Bakiyeler (Mizan), Vade Takibi
             ("Rapor169", "Index", "fas fa-table-list", "Taslak Faturalar", null),
             ("Rapor170", "Index", "fas fa-table-list", "Gider / Gelir Analizi", null),
@@ -319,6 +322,7 @@ namespace WebApplication3.Data
                     return "Stok";
 
                 case "Mesaj":
+                case "GorevMerkezi":
                     return "Diğer Ekranlar";
 
                 case "Rapor2":
@@ -386,6 +390,7 @@ namespace WebApplication3.Data
                 case "Rapor91":
                 case "Rapor93":
                 case "VergiRaporu":
+                case "FaturaGiris":
                     return "Muhasebe";
 
                 case "SatisRaporu":

@@ -1516,6 +1516,25 @@
                     <i class="fas fa-comment-dots fs-5"></i>
                     <span id="mesajSayaci" class="position-absolute translate-middle badge rounded-pill bg-primary" style="top: 6px; left: 78%; font-size: 9px; display: none;">0</span>
                 </a>
+                @* 8 Ara 2026 — Görev, Bildirim ve Talep Yönetim Merkezi (/GorevMerkezi): rozet = işlem benden beklenen açık görev + onayımı bekleyen görev;
+                   "Açık Ekran İçin Talep Aç" etkin portal sekmesini talebin ilgili raporu olarak doldurur (her modülden talep açma yolu). *@
+                <div class="dropdown">
+                    <button class="icon-btn position-relative" id="gorevZili" title="Görev, Bildirim ve Talep Merkezi" type="button"
+                            data-bs-toggle="dropdown" aria-expanded="false">
+                        <i class="fas fa-list-check fs-5"></i>
+                        <span id="gorevSayaci"
+                              class="position-absolute translate-middle badge rounded-pill bg-danger"
+                              style="top: 6px; left: 78%; font-size: 9px; display: none;">0</span>
+                    </button>
+                    <div class="dropdown-menu dropdown-menu-end shadow border-0 p-0" id="gorevListesi"
+                         style="width: 310px; border-radius: 14px; font-size: 12.5px; overflow: hidden;" aria-labelledby="gorevZili">
+                        <div class="px-3 py-2 border-bottom fw-bold"><i class="fas fa-list-check me-2 text-primary"></i>Görev, Bildirim ve Talep Merkezi</div>
+                        <button type="button" class="dropdown-item d-flex justify-content-between align-items-center px-3 py-2 border-bottom" data-gm="bende" style="font-size: 12.5px;"><span>Bana Atanan Açık Görevler</span><b id="gorevOzBende">0</b></button>
+                        <button type="button" class="dropdown-item d-flex justify-content-between align-items-center px-3 py-2 border-bottom" data-gm="onay" style="font-size: 12.5px;"><span>Onayımı Bekleyenler</span><b id="gorevOzOnay">0</b></button>
+                        <button type="button" class="dropdown-item px-3 py-2 border-bottom" data-gm="tumu" style="font-size: 12.5px;">Tüm Görevler</button>
+                        <button type="button" class="dropdown-item px-3 py-2" data-gm="yeni" style="font-size: 12.5px;"><i class="fas fa-plus me-2"></i>Açık Ekran İçin Talep Aç</button>
+                    </div>
+                </div>
                 <div class="dropdown">
                     <button class="icon-btn position-relative" id="bildirimZili" title="Bildirimler"
                             data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
@@ -2079,12 +2098,20 @@
                             (b.mesaj ? '<div class="text-muted" style="font-size:11.5px;">' + kacir(b.mesaj) + '</div>' : '') +
                             '<div class="text-muted" style="font-size:10.5px;">' + kacir(b.tarih) + '</div>';
                         const zemin = b.yeni ? 'background:rgba(59,130,246,.06);' : '';
+                        if (!b.link && b.gorevMerkezi) b.link = b.url;   // 8 Ara 2026: Görev Merkezi bildirimleri tıklanınca ilgili sekmesiyle açılır
                         return b.link
-                            ? '<a href="' + kacir(b.link) + '" class="d-block text-decoration-none text-reset px-3 py-2 border-bottom" style="' + zemin + '">' + govde + '</a>'
+                            ? '<a href="' + kacir(b.link) + '"' + (b.gorevMerkezi ? ' data-gm-bildirim="1"' : '') + ' class="d-block text-decoration-none text-reset px-3 py-2 border-bottom" style="' + zemin + '">' + govde + '</a>'
                             : '<div class="px-3 py-2 border-bottom" style="' + zemin + '">' + govde + '</div>';
                     }).join('');
                 } catch (e) { /* bildirim sessizce atlanir */ }
             }
+
+            // Görev Merkezi bildirimi: kabukta portal sekmesinde açılır (kabuk yoksa bağlantı olağan çalışır).
+            liste.addEventListener('click', function (e) {
+                const a = e.target.closest('a[data-gm-bildirim]'); if (!a) return;
+                let ust = null; try { ust = window.top; } catch (x) { }
+                if (ust && ust.portalSekmeYonlendir) { e.preventDefault(); ust.portalSekmeYonlendir('Görev Merkezi', a.getAttribute('href'), '/GorevMerkezi'); }
+            });
 
             // Zil açıldığında okundu sayılır.
             zil.addEventListener('click', function () {
@@ -2098,6 +2125,51 @@
 
             bildirimleriYukle();
             setInterval(bildirimleriYukle, 120000);
+        })();
+
+        // ---- Üst bardaki Görev, Bildirim ve Talep Merkezi düğmesi (8 Ara 2026) -------------
+        (function () {
+            // Sekme (iframe) içindeki sayfalarda üst çubuk görünmez; rozeti kabuk hesaplar.
+            try { if (window.self !== window.top) return; } catch (e) { return; }
+            var zil = document.getElementById('gorevZili'), sayac = document.getElementById('gorevSayaci'), liste = document.getElementById('gorevListesi');
+            if (!zil || !liste) return;
+
+            function yukle() {
+                fetch('/GorevMerkezi/Ozet', { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+                    .then(function (r) { return r.ok ? r.json() : null; })
+                    .then(function (v) {
+                        if (!v || !v.success) return;
+                        var n = v.bende + v.onay;
+                        sayac.textContent = n > 99 ? '99+' : n; sayac.style.display = n > 0 ? '' : 'none';
+                        document.getElementById('gorevOzBende').textContent = v.bende + (v.geciken ? ' · ' + v.geciken + ' Gecikti' : '');
+                        document.getElementById('gorevOzBende').style.color = v.geciken ? '#b91c1c' : '';
+                        document.getElementById('gorevOzOnay').textContent = v.onay;
+                        zil.title = 'Görev, Bildirim ve Talep Merkezi' + (n ? ' · ' + v.bende + ' Görev Sizde, ' + v.onay + ' Görev Onayınızda' : '');
+                    }).catch(function () { });
+            }
+            window.gorevRozetYenile = yukle;   // Görev Merkezi ekranı işlem sonrası çağırır
+
+            function ac(url) {
+                if (window.portalSekmeYonlendir) window.portalSekmeYonlendir('Görev Merkezi', url, '/GorevMerkezi');
+                else window.location.href = url;
+            }
+            // Her modülden talep açma: gorevTalepAc({ modul, url, sirket, baslik, tur }) — Görev Merkezi'nde hazır doldurulmuş "Yeni Talep" penceresi açılır.
+            window.gorevTalepAc = function (o) {
+                o = o || {}; var q = ['yeni=1'];
+                ['modul', 'url', 'sirket', 'baslik', 'tur'].forEach(function (k) { if (o[k]) q.push(k + '=' + encodeURIComponent(o[k])); });
+                ac('/GorevMerkezi?' + q.join('&'));
+            };
+            liste.addEventListener('click', function (e) {
+                var b = e.target.closest('[data-gm]'); if (!b) return;
+                var is = b.getAttribute('data-gm');
+                if (is !== 'yeni') { ac('/GorevMerkezi' + (is === 'bende' ? '' : '?sekme=' + is)); return; }
+                var t = window.portalAktifSekme ? window.portalAktifSekme() : { ad: (document.title || '').split(' - ')[0].trim(), url: location.pathname + location.search };
+                if (t && /^\/GorevMerkezi/i.test(t.url || '')) t = null;   // merkezin kendisi ilgili rapor olmaz
+                window.gorevTalepAc(t ? { modul: t.ad, url: t.url } : {});
+            });
+
+            yukle();
+            setInterval(yukle, 120000);
         })();
 
         // =================================================================
@@ -3873,6 +3945,23 @@
         }
 
         window.portalSekmeAc = function (ad, url) { ac(ad, url, false, true); };
+        // 8 Ara 2026 — Görev, Bildirim ve Talep Merkezi (üst çubuk düğmesi): etkin sekmenin adı ve adresi ("Açık Ekran İçin Talep Aç" talebin ilgili raporunu buradan alır)
+        window.portalAktifSekme = function () { var t = sekmeler.filter(function (x) { return x.id === aktifId; })[0]; return t ? { ad: t.ad, url: t.url } : null; };
+        // Aynı ekran (adresin yol kısmı aynı) zaten açıksa yeni sekme açılmaz; o sekme yeni adrese götürülür ve öne alınır.
+        // kalici: sekmenin saklanan adresi (verilmezse url) — tek seferlik parametreler (ör. ?yeni=1) kabuk yeniden yüklenince tekrar çalışmasın diye ayrı tutulur.
+        window.portalSekmeYonlendir = function (ad, url, kalici) {
+            kalici = kalici || url;
+            var yol = String(url).split('?')[0].toLowerCase();
+            var mevcut = sekmeler.filter(function (t) { return String(t.url).split('?')[0].toLowerCase() === yol; })[0];
+            if (!mevcut) {
+                ac(ad, kalici, false, true);
+                if (url === kalici) return;
+                mevcut = sekmeler.filter(function (t) { return t.url === kalici; })[0]; if (!mevcut) return;
+            }
+            var f = document.getElementById('cerceve_' + mevcut.id);
+            mevcut.url = kalici; mevcut.kucuk = false; aktifId = mevcut.id; if (f) f.src = sekmeUrl(url);
+            ciz(); kaydet();
+        };
 
         // Sirket degisiminde kabugu yeniden yuklemeden acik sekmeleri tazeler.
         // true donerse cagiran taraf tam sayfa yenileme YAPMAZ.

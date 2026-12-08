@@ -27,7 +27,7 @@ namespace WebApplication3.Data
         public static readonly List<AppDatabase> Sirketler = new List<AppDatabase>
         {
             new AppDatabase { Id = 1, DbKey = "DefaultConnection",   Display = "Uras Kimya" },
-            new AppDatabase { Id = 2, DbKey = "DefaultConnection5",  Display = "Selvi" },
+            new AppDatabase { Id = 2, DbKey = "DefaultConnection5",  Display = "Selvi Kimya" },
             new AppDatabase { Id = 3, DbKey = "DefaultConnection2",  Display = "Avrupa Paper" },
             new AppDatabase { Id = 4, DbKey = "DefaultConnection3",  Display = "Alv Kimya" },
             new AppDatabase { Id = 5, DbKey = "DefaultConnection4",  Display = "Daf Kimya" },
@@ -167,10 +167,13 @@ namespace WebApplication3.Data
         private static HesapViewModel H(string kod, string ad, int seviye, string ust, string postable = "N") => new HesapViewModel { HesapKodu = kod, HesapAdi = ad, Level = seviye, Levels = seviye, ParentKodu = ust, Postable = postable };
 
         /// <summary>Müşteri carilerinin muhasebe alt hesapları (120.01.xxx): borç / alacak = muhasebe hesap ekstresi satırları (EkstreKarsilastirmaOrnek.HesapSatirlari, bütün hareketler). Aynı hesap koduna düşen cariler toplanır.</summary>
-        public static List<HesapOzeti> MusteriMizani()
+        public static List<HesapOzeti> MusteriMizani() => CariMizani("Müşteri");
+        /// <summary>Tedarikçi carilerinin muhasebe alt hesapları (320.01.xxx) — 7 Ara 2026: Finansal Mizan Raporu › Mutabakat · Bağlı Cariler ve muavin bu satırlara bakar (müşteri alt hesaplarıyla aynı kaynak ve hesap).</summary>
+        public static List<HesapOzeti> TedarikciMizani() => CariMizani("Tedarikçi");
+        static List<HesapOzeti> CariMizani(string tip)
         {
             var l = new Dictionary<string, HesapOzeti>();
-            List<MtCari> cariler; lock (MutabakatOrnek.Kilit) cariler = MutabakatOrnek.Cariler.Where(c => c.Kart != null && c.Kart.KartTipi == "Müşteri").ToList();
+            List<MtCari> cariler; lock (MutabakatOrnek.Kilit) cariler = MutabakatOrnek.Cariler.Where(c => c.Kart != null && c.Kart.KartTipi == tip).ToList();
             foreach (var c in cariler)
             {
                 if (EkstreKarsilastirmaOrnek.HesapTanimsiz(c.CariKodu)) continue; string kod = EkstreKarsilastirmaOrnek.HesapKodu(c.Kart); var (b, a) = MusteriHesapToplami(c);
@@ -192,13 +195,23 @@ namespace WebApplication3.Data
             var m = new AktarimRaporuViewModel { HesapHareketleri = new List<HesapOzeti>(), DovizliHesapHareketleri = new List<HesapOzetiDovizli>() };
             // 19 Kas 2026: 120 ALICILAR müşteri alt hesaplarıyla (120.01.xxx = Cari Ekstre / Hesap Ekstresi Mutabakatı'ndaki muhasebe hesabı; borç / alacak = o hesabın fiş satırları) — Tahsilat raporu › Muhasebe Uyumu buna bakar
             var musteri = MusteriMizani(); decimal m120B = musteri.Sum(x => x.ToplamBorc), m120A = musteri.Sum(x => x.ToplamAlacak);
+            var tedarikci = TedarikciMizani(); decimal t320B = tedarikci.Sum(x => x.ToplamBorc), t320A = tedarikci.Sum(x => x.ToplamAlacak);   // 7 Ara 2026: 320 SATICILAR da tedarikçi alt hesaplarıyla
             foreach (var h in HesapPlani)
             {
                 decimal borc = Math.Round((decimal)rnd.Next(50, 900) * 1000 + rnd.Next(0, 99), 2), alacak = Math.Round((decimal)rnd.Next(50, 900) * 1000 + rnd.Next(0, 99), 2);
                 if (h.HesapKodu.StartsWith("6")) borc = Math.Round(alacak * 0.1m, 2); if (h.HesapKodu.StartsWith("7")) alacak = Math.Round(borc * 0.05m, 2);
                 if (h.HesapKodu == "120.01.001") { m.HesapHareketleri.AddRange(musteri); continue; }
                 if (h.HesapKodu == "120" || h.HesapKodu == "120.01") { borc = m120B; alacak = m120A; }
+                if (h.HesapKodu == "320.01.001" && tedarikci.Count > 0) { m.HesapHareketleri.AddRange(tedarikci); continue; }
+                if ((h.HesapKodu == "320" || h.HesapKodu == "320.01") && tedarikci.Count > 0) { borc = t320B; alacak = t320A; }
                 m.HesapHareketleri.Add(new HesapOzeti { HesapKodu = h.HesapKodu, HesapAdi = h.HesapAdi, ToplamBorc = borc, ToplamAlacak = alacak, ToplamBakiye = borc - alacak, DistinctBy = h.Level });
+            }
+            // 7 Ara 2026: üst hesaplar alt hesapların toplamıdır (muavin, ay sonu onayı ve mutabakat kebir tutarına bakar)
+            var yaprak = m.HesapHareketleri.Where(x => x.DistinctBy >= 4).ToList();
+            foreach (var ust in m.HesapHareketleri.Where(x => x.DistinctBy < 4))
+            {
+                var alt = yaprak.Where(y => y.HesapKodu.StartsWith(ust.HesapKodu.Length == 1 ? ust.HesapKodu : ust.HesapKodu + ".")).ToList(); if (alt.Count == 0) continue;
+                ust.ToplamBorc = alt.Sum(y => y.ToplamBorc); ust.ToplamAlacak = alt.Sum(y => y.ToplamAlacak); ust.ToplamBakiye = ust.ToplamBorc - ust.ToplamAlacak;
             }
             foreach (var pb in new[] { "USD", "EUR" })
                 m.DovizliHesapHareketleri.Add(new HesapOzetiDovizli { HesapKodu = "102.02.00" + (pb == "USD" ? "1" : "2"), HesapAdi = $"Garanti BBVA {pb} Hesabı", DovizCinsi = pb, TLBorc = 2450000, TLAlacak = 1830000, TLBakiye = 620000, DovizBorc = pb == "USD" ? 61250 : 56300, DovizAlacak = pb == "USD" ? 45750 : 42100, DovizBakiye = pb == "USD" ? 15500 : 14200, DistinctBy = "4" });
@@ -212,7 +225,7 @@ namespace WebApplication3.Data
         {
             new Mesaj { Id = 1, Gonderen = "fns2", Alici = "it02", Metin = "Kasa nakit akış raporunda dünkü tahsilatlar görünmüyor, bakabilir misin?", Tarih = DateTime.Today.AddDays(-1).AddHours(14), Okundu = DateTime.Today.AddDays(-1).AddHours(15) },
             new Mesaj { Id = 2, Gonderen = "it02", Alici = "fns2", Metin = "Baktım, aktarım tipi filtresi X seçiliydi. Hepsi seçince geliyor 👍", Tarih = DateTime.Today.AddDays(-1).AddHours(15), Okundu = DateTime.Today.AddDays(-1).AddHours(15) },
-            new Mesaj { Id = 3, Gonderen = "muh36", Alici = "it02", Metin = "Selvi için Ağustos irsaliyelerinin karşılaştırmasını atabilir misin?", Tarih = DateTime.Today.AddHours(9), Okundu = null },
+            new Mesaj { Id = 3, Gonderen = "muh36", Alici = "it02", Metin = "Selvi Kimya için Ağustos irsaliyelerinin karşılaştırmasını atabilir misin?", Tarih = DateTime.Today.AddHours(9), Okundu = null },
             new Mesaj { Id = 4, Gonderen = "sat5", Alici = "it02", Metin = "AKSA'nın ekstresini WhatsApp'tan aldım, teşekkürler 🙏", Tarih = DateTime.Today.AddHours(10), Okundu = null },
         };
         public static int SonMesajId() => Mesajlar.Count == 0 ? 0 : Mesajlar.Max(m => m.Id);

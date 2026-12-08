@@ -1,0 +1,38 @@
+@{
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    string sekme = (string)ViewBag.Sekme ?? "qnb";
+    var sekmeler = new[] { ("qnb", "QNB Faturaları", "fa-cloud-arrow-down"), ("giris", "Elle Fatura Girişi", "fa-file-circle-plus"), ("faturalar", "Girilen Faturalar", "fa-file-invoice"), ("takip", "Şirketler Arası Takip", "fa-right-left"), ("marj", "Kâr Marjı Tanımları", "fa-percent"), ("ayar", "Finans Tanımları", "fa-sliders"),
+        ("kartlar", "Standart Ürün Kartları", "fa-tags"), ("sozluk", "Standart Sözlük", "fa-book") };
+    // ŞİRKETLER ARASI FATURALANDIRMA (7 Ara 2026, kullanıcının "Selvi Kimya – Uras Kimya Otomatik Faturalandırma Süreci" metni): kalemde Şirketler Arası = Evet → alt satırda on alan;
+    // kayıt + onay sonrası satış / yansıtma faturası, karşı şirket alış kaydı, fişler, cari ve stok hareketleri PORTAL KAYDI olarak üretilir (SAP / e-Fatura bağlantısı yok) — Data/FaturaGirisSirketlerArasi.cs
+}
+@*
+    OTOMATİK FATURA GİRİŞİ (/FaturaGiris, 7 Ara 2026) — kullanıcı: "fatura girişi yaparken bir standart olmalı: marka, model, kırılım, ölçü birimi".
+    Kalem metni yazılınca alanlara ayrılır; standart ürün adı ve kodu alanlardan üretilir. Kurallar: Data/FaturaGirisKayit.cs, ekran: wwwroot/js/fatura-giris.js.
+    Tasarım: sade tema (grafit vurgu), sekme şeridi tek satır, hücreler ortada, tutar + para birimi bölünmez, her tabloda alt toplam;
+    kaydırma kabı <section> (kabuğun div:has(table) yükseklik kuralı ezmesin), tablolar data-dinamik="kapali".
+*@
+<link rel="stylesheet" href="/css/nakit-avans.css?v=1" />
+<link rel="stylesheet" href="/css/fatura-giris.css?v=11" />
+
+<div class="container-fluid py-2 na fgk" id="fg" lang="tr" data-sekme="@sekme" data-dinamik="kapali">
+    <div class="fg-ust">
+        <h4><span class="fg-ikon"><i class="fas fa-file-circle-plus"></i></span>Otomatik Fatura Girişi</h4>
+        <span class="fg-kural" title="Standart ürün adı bu sırayla üretilir; elle yazılmaz">Marka<i>+</i>Model / Çeşit<i>+</i>Ürün<i>+</i>Ölçü<i>+</i>Ölçü Birimi</span>
+        <span class="fg-sag"><input type="search" id="fgAra" placeholder="Ara" autocomplete="off" /></span>
+    </div>
+    <div id="fgSonuc" class="alert py-2 px-3 mb-2" style="display:none"></div>
+
+    <div class="fg-sekme" id="fgSekmeler" data-dinamik="kapali">
+        @foreach (var s in sekmeler) { <button type="button" data-p="@s.Item1"><i class="fas @s.Item3"></i>@s.Item2</button> }
+    </div>
+    <div class="na-kpi" id="fgKpi" data-dinamik="kapali"></div>
+
+    @foreach (var s in sekmeler)
+    {
+        @* qnb: QNB - SAP Alış Faturası Mutabakat Raporu (7 Ara 2026, kullanıcı: "birleştir, Otomatik Fatura Girişi adı altında"); /Rapor87/Index buraya yönlenir *@
+        <div class="fg-panel" data-p="@s.Item1">@if (s.Item1 == "qnb") { <iframe class="fg-qnb" id="fgQnb" title="QNB Faturaları"></iframe> } else { <div id="@("fgP-" + s.Item1)"></div> }</div>
+    }
+</div>
+
+<script src="/js/fatura-giris.js?v=9"></script>
