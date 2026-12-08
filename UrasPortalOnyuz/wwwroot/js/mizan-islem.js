@@ -37,7 +37,7 @@
     // 8 Ara 2026 (kullanıcı: "Muavin Detayı önüne kutucuklar koy, seçtiklerimi toplasın, hem adet hem tutarsal olarak alta yaz"; "o yevmiyeyi oluşturan ilgili kişinin ismi soyismi yazsın"):
     //   satır başında seçim kutusu (MF.sec: satır sıra noları) — seçilenlerin adedi, borç / alacak toplamı ve net tutarı tablonun altında "Seçili" satırında; Oluşturan sütunu yevmiyeyi oluşturan kişidir.
     //   Mizan işlem tipi süzgeciyle açıldıysa (ör. R + Y) muavin de aynı işlem tipleriyle süzülü açılır (MZ_TIP); çipler tıklanarak değiştirilir.
-    let M = null, MB = null; const MF = { ara: '', tip: [], bulgu: false, kol: 'tarih', yon: 1, sec: new Set() };
+    let M = null, MB = null; const MF = { ara: '', tip: [], kaynak: [], bulgu: false, kol: 'tarih', yon: 1, sec: new Set() };   // kaynak: kayıt kaynağı süzgeci ('Modul' · 'Manuel'), boş = hepsi
     const MZ_TIP = (() => { const l = $$('#filterForm input[name="aktarimTipi"]:checked').map(i => i.value === 'BOS' ? 'Boş' : i.value); return l.length === 4 ? [] : l; })();
     // 8 Ara 2026 (kullanıcı: "Muavin Detayı Borç Alacak ve net bakiye sütunu olmalı"): Net Bakiye = görünen satırların TARİH SIRASIYLA yürüyen bakiyesi (borç − alacak); son satır alttaki toplam net bakiyeye eşittir.
     //   (kullanıcı: "akıllı kontrole tıkladım, temizle veya geri gelemiyorum"): kontrol sonrası Tüm Satırlar / Yalnız Bulgular ikilisi ve Temizle (arama + süzgeç + kontrol sonucu kalkar, açılış hâline döner).
@@ -45,7 +45,7 @@
     const mvNet = v => Math.abs(v) < 0.005 ? '0,00&nbsp;₺' : `<span class="${v > 0 ? 'mzi-nb b' : 'mzi-nb a'}">${para(Math.abs(v))}&nbsp;₺ <i>${v > 0 ? 'B' : 'A'}</i></span>`;
     const mvKolonlar = () => {
         const k = [['sec', ''], ['tarih', 'Tarih'], ['yevNo', 'Yev. No']]; if (M.altHesap > 1) k.push(['hesapKodu', 'Hesap']);
-        k.push(['tur', 'Tür'], ['ref', 'Ref'], ['aciklama', 'Açıklama'], ['cekNo', 'Çek No'], ['vade', 'Vade'], ['kimden', 'Kimden / Banka'], ['kullanici', 'Oluşturan'], ['islemTipi', 'İşlem Tipi'], ['iptal', 'Yev. İptal'], ['borc', 'Borç (₺)'], ['alacak', 'Alacak (₺)'], ['net', 'Net Bakiye (₺)']);
+        k.push(['tur', 'Tür'], ['kaynak', 'Kayıt Kaynağı'], ['ref', 'Ref'], ['aciklama', 'Açıklama'], ['cekNo', 'Çek No'], ['vade', 'Vade'], ['kimden', 'Kimden / Banka'], ['kullanici', 'Oluşturan'], ['islemTipi', 'İşlem Tipi'], ['iptal', 'Yev. İptal'], ['borc', 'Borç (₺)'], ['alacak', 'Alacak (₺)'], ['net', 'Net Bakiye (₺)']);
         if (M.dovizli) k.push(['dvz', 'Döviz Tutarı']); if (MB && !MF.bulguIc) k.push(['bulgu', 'Bulgu']); return k;   // bulguIc: tablo sığmıyorsa bulgu rozeti ayrı sütun yerine Açıklama hücresinin altında
     };
     const mvAnahtar = x => x.hesapKodu + '|' + x.yevNo;
@@ -57,6 +57,7 @@
             case 'yevNo': return `<td class="serbest nw"><a href="#" class="mzi-link mzi-fis-ac" data-h="${esc(x.hesapKodu)}" data-y="${esc(x.yevNo)}" title="Yevmiye fişini aç">${esc(x.yevNo)}</a></td>`;
             case 'hesapKodu': return `<td class="sol">${esc(x.hesapKodu)}<small>${esc(x.hesapAdi)}</small></td>`;
             case 'tur': return `<td>${esc(x.tur)}</td>`;
+            case 'kaynak': return `<td>${x.manuel ? chip('Manuel Yevmiye', 'sari', 'Modül izi taşımayan, elle girilmiş yevmiye kaydı') : esc(x.kaynak || '—')}</td>`;
             case 'ref': return `<td>${esc(x.ref || '—')}</td>`;
             case 'aciklama': { const b = MB && MF.bulguIc ? MB.get(mvAnahtar(x)) || [] : []; return `<td class="sol wrap">${esc(x.aciklama || '—')}${b.length ? `<small class="mzi-mv-bulgu">${b.map(f => chip(f.tur, f.tur === 'Mükerrer' ? 'kirmizi' : 'sari', f.kural)).join(' ')} ${esc(b.map(f => f.kural).join(' · '))}</small>` : ''}</td>`; }
             case 'cekNo': return `<td>${esc(x.cekNo || '—')}</td>`;
@@ -76,9 +77,10 @@
         const kel = kucuk(MF.ara).split(/\s+/).filter(Boolean);
         const l = M.satirlar.filter(x => {
             if (MF.tip.length && !MF.tip.includes(x.islemTipi || 'Boş')) return false;
+            if (MF.kaynak.length && !MF.kaynak.includes(x.manuel ? 'Manuel' : 'Modul')) return false;
             if (!bulgusuz && MF.bulgu && MB && !MB.has(mvAnahtar(x))) return false;
             if (!kel.length) return true;
-            const m = kucuk([tarih(x.tarih), x.yevNo, x.hesapKodu, x.hesapAdi, x.tur, x.ref, x.aciklama, x.cekNo, x.kimden, x.kullanici, x.islemTipi, para(x.borc), para(x.alacak), x.borc, x.alacak, x.pb, x.iptal ? 'iptal' : ''].join(' '));
+            const m = kucuk([tarih(x.tarih), x.yevNo, x.hesapKodu, x.hesapAdi, x.tur, x.kaynak, x.ref, x.aciklama, x.cekNo, x.kimden, x.kullanici, x.islemTipi, para(x.borc), para(x.alacak), x.borc, x.alacak, x.pb, x.iptal ? 'iptal' : ''].join(' '));
             return kel.every(k => m.includes(k));
         });
         let yb = 0; l.slice().sort((a, b) => String(a.tarih).localeCompare(String(b.tarih)) || a._i - b._i).forEach(x => { yb = Math.round((yb + x.borc - x.alacak) * 100) / 100; x.net = yb; });
@@ -96,20 +98,21 @@
             + `<tr><td colspan="${bi}" class="para">Toplam · ${l.length} Satır${l.length !== M.satirlar.length ? ' · ' + M.satirlar.length + ' Satırdan Süzüldü' : ''}</td><td class="para">${tl(tb)}</td><td class="para">${tl(ta)}</td><td class="para" title="${yon(net)}">${mvNet(net)}</td>${bos}</tr>`;
         const tum = $('#mziMvTum'); if (tum) tum.indeterminate = secili.length > 0 && secili.length < l.length;
         $$('#mziMvTip button').forEach(b => b.classList.toggle('secili', MF.tip.includes(b.dataset.t)));
+        const mn = M.satirlar.filter(x => x.manuel).length; $$('#mziMvKaynak button').forEach(b => { b.classList.toggle('secili', MF.kaynak.includes(b.dataset.k)); b.textContent = b.dataset.k === 'Manuel' ? `Manuel Kayıt (${mn})` : `Modül Kaydı (${M.satirlar.length - mn})`; });
         const gor = $('#mziMvGor'); gor.hidden = !MB; $$('button', gor).forEach(b => { const bu = b.dataset.b === '1'; b.classList.toggle('secili', bu === MF.bulgu); if (bu) { b.textContent = `Yalnız Bulgular (${nb})`; b.disabled = !nb && !MF.bulgu; } });
         const ac0 = M.acilisTip || [], tipAyni = MF.tip.length === ac0.length && MF.tip.every(t => ac0.includes(t));
-        $('#mziMvTemizle').hidden = !(MB || MF.ara || MF.bulgu || !tipAyni || MF.kol !== 'tarih' || MF.yon !== 1);
+        $('#mziMvTemizle').hidden = !(MB || MF.ara || MF.bulgu || MF.kaynak.length || !tipAyni || MF.kol !== 'tarih' || MF.yon !== 1);
         // Bulgu sütunu eklenince tablo yatay taşıyorsa (dövizli / çok alt hesaplı muavin, dar ekran) bulgu Açıklama hücresinin altına alınır — yatay kaydırma çıkmaz, bilgi eksilmez
         const kap = $('.mzi-mv-kaydir'); if (MB && !MF.bulguIc && kap.scrollWidth > kap.clientWidth + 1) { MF.bulguIc = true; muavinCiz(); }
         if (!$('#mziMvGf').hidden) mvGfOzet();
     }
     // Temizle: arama, işlem tipi, sıralama, Yalnız Bulgular ve kontrol sonucu kalkar; muavin ilk açıldığı hâle döner (seçim kutuları durur)
     function mvTemizle() {
-        if (!M) return; MB = null; MF.bulguIc = false; MF.ara = ''; MF.bulgu = false; MF.tip = (M.acilisTip || []).slice(); MF.kol = 'tarih'; MF.yon = 1; $('#mziMvAra').value = ''; $('#mziMvSonuc').innerHTML = ''; muavinCiz();
+        if (!M) return; MB = null; MF.bulguIc = false; MF.ara = ''; MF.bulgu = false; MF.kaynak = []; MF.tip = (M.acilisTip || []).slice(); MF.kol = 'tarih'; MF.yon = 1; $('#mziMvAra').value = ''; $('#mziMvSonuc').innerHTML = ''; muavinCiz();
     }
     // on: görevden açılış ({ tip, ara, sec }) — muavin gönderildiği görünümle açılır (işlem tipi çipleri, arama, seçili satırlar); Temizle bu görünüme döner
     async function muavinAc(kod, goster, on) {
-        const el = $('#muavinModal'); M = null; MB = null; MF.bulguIc = false; MF.ara = ''; MF.tip = goster ? [] : MZ_TIP.slice(); MF.bulgu = false; MF.kol = 'tarih'; MF.yon = 1; MF.sec.clear(); $('#mziMvGf').hidden = true;
+        const el = $('#muavinModal'); M = null; MB = null; MF.bulguIc = false; MF.ara = ''; MF.kaynak = []; MF.tip = goster ? [] : MZ_TIP.slice(); MF.bulgu = false; MF.kol = 'tarih'; MF.yon = 1; MF.sec.clear(); $('#mziMvGf').hidden = true;
         $('#mziMvPill').textContent = kod; $('#mziMvOzet').innerHTML = ''; $('#mziMvSonuc').innerHTML = ''; $('#mziMvAra').value = ''; $('#mziMvGor').hidden = true; $('#mziMvTemizle').hidden = true; $('#mziMvBas').innerHTML = ''; $('#mziMvAlt').innerHTML = ''; $('#mziMvGovde').innerHTML = '<tr><td class="mzi-bos">Yükleniyor…</td></tr>';
         if (goster) ac(el);
         const d = await getJ('Muavin', { hesapKodu: kod }).catch(() => null);
@@ -128,10 +131,11 @@
         const d = await getJ('Kontrol', { hesapKodu: M.hesapKodu }).catch(() => null); if (!d || !d.success) { $('#mziMvSonuc').textContent = 'Kontrol çalıştırılamadı.'; return; }
         MB = new Map(); d.bulgular.forEach(f => f.satirlar.forEach(s => { const a = f.hesapKodu + '|' + s.yevNo; if (!MB.has(a)) MB.set(a, []); MB.get(a).push(f); }));
         const ters = d.bulgular.filter(f => f.tur === 'Ters Bakiye');
-        $('#mziMvSonuc').innerHTML = `${chip('Mükerrer ' + d.mukerrer, d.mukerrer ? 'kirmizi' : 'yesil')} ${chip('Belirsiz ' + d.belirsiz, d.belirsiz ? 'sari' : 'yesil')} ${chip('Ters Bakiye ' + d.tersBakiye, d.tersBakiye ? 'sari' : 'yesil', ters.map(f => f.hesapKodu + ' · ' + f.kural).join(' | '))} <span class="text-muted">${d.incelenen} Satır İncelendi · Kural Tabanlı</span>`;
+        $('#mziMvSonuc').innerHTML = `${chip('Mükerrer ' + d.mukerrer, d.mukerrer ? 'kirmizi' : 'yesil')} ${chip('Belirsiz ' + d.belirsiz, d.belirsiz ? 'sari' : 'yesil')} ${chip('Manuel Kayıt ' + (d.manuel || 0), d.manuel ? 'sari' : 'yesil', 'Modülden gelmesi gereken hesapta elle atılmış yevmiye')} ${chip('Ters Bakiye ' + d.tersBakiye, d.tersBakiye ? 'sari' : 'yesil', ters.map(f => f.hesapKodu + ' · ' + f.kural).join(' | '))} <span class="text-muted">${d.incelenen} Satır İncelendi · Kural Tabanlı</span>`;
         MF.bulgu = MB.size > 0; muavinCiz();
     }
     $('#mziMvAra').addEventListener('input', e => { MF.ara = e.target.value; clearTimeout(muavinCiz.t); muavinCiz.t = setTimeout(() => { if (M) muavinCiz(); }, 150); });
+    $('#mziMvKaynak').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !M) return; const t = b.dataset.k, i = MF.kaynak.indexOf(t); if (i >= 0) MF.kaynak.splice(i, 1); else MF.kaynak.push(t); muavinCiz(); });
     $('#mziMvTip').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !M) return; const t = b.dataset.t, i = MF.tip.indexOf(t); if (i >= 0) MF.tip.splice(i, 1); else MF.tip.push(t); muavinCiz(); });
     $('#mziMvBas').addEventListener('click', e => { const th = e.target.closest('th'); if (!th || !M || !th.dataset.k) return; const k = th.dataset.k; if (MF.kol === k) MF.yon = -MF.yon; else { MF.kol = k; MF.yon = 1; } muavinCiz(); });
     $('#mziMvBas').addEventListener('change', e => { if (e.target.id !== 'mziMvTum' || !M) return; const l = mvSuz(); if (e.target.checked) l.forEach(x => MF.sec.add(x._i)); else l.forEach(x => MF.sec.delete(x._i)); muavinCiz(); });
@@ -203,7 +207,7 @@
     function kontrolCiz() {
         const kel = kucuk(KF.ara).split(/\s+/).filter(Boolean);
         const l = K.bulgular.filter(f => (!KF.tur.length || KF.tur.includes(f.tur)) && (!kel.length || kel.every(k => kucuk([f.tur, f.kural, f.hesapKodu, f.hesapAdi, para(f.tutar), f.satirlar.map(s => [s.yevNo, s.ref, s.aciklama, s.kimden].join(' ')).join(' ')].join(' ')).includes(k))));
-        $('#mziKtTur').innerHTML = [['Mükerrer', K.mukerrer, 'kirmizi'], ['Belirsiz', K.belirsiz, 'sari'], ['Ters Bakiye', K.tersBakiye, 'sari']].map(([t, n, c]) => `<button type="button" class="mzi-chip ${n ? c : 'yesil'} ${KF.tur.includes(t) ? 'secili' : ''}" data-t="${t}">${t} ${n}</button>`).join(' ') + ` <span class="text-muted" style="font-size:.72rem">${K.incelenen} Satır İncelendi · Kural Tabanlı Kontrol</span>`;
+        $('#mziKtTur').innerHTML = [['Mükerrer', K.mukerrer, 'kirmizi'], ['Belirsiz', K.belirsiz, 'sari'], ['Manuel Kayıt', K.manuel || 0, 'sari'], ['Ters Bakiye', K.tersBakiye, 'sari']].map(([t, n, c]) => `<button type="button" class="mzi-chip ${n ? c : 'yesil'} ${KF.tur.includes(t) ? 'secili' : ''}" data-t="${t}">${t} ${n}</button>`).join(' ') + ` <span class="text-muted" style="font-size:.72rem">${K.incelenen} Satır İncelendi · Kural Tabanlı Kontrol</span>`;
         $('#mziKtGovde').innerHTML = l.length ? l.map(f => { const s = f.satirlar[0]; return `<tr><td>${chip(f.tur, f.tur === 'Mükerrer' ? 'kirmizi' : 'sari')}</td><td class="sol"><a href="#" class="mzi-link mzi-mv-ac" data-h="${esc(f.hesapKodu)}" title="Muavin detayını aç">${esc(f.hesapKodu)}</a><small>${esc(f.hesapAdi)}</small></td><td class="sol wrap">${esc(f.kural)}</td><td>${f.satirlar.map(x => `<a href="#" class="mzi-link mzi-fis-ac" data-h="${esc(f.hesapKodu)}" data-y="${esc(x.yevNo)}">${esc(x.yevNo)}</a>`).join('<br>') || '—'}</td><td>${s ? tarih(s.tarih) : '—'}</td><td class="sol wrap">${s ? esc(s.ref || '—') + `<small>${esc(s.aciklama || 'Açıklama Yok')}</small>` : '—'}</td><td class="para">${tl(f.tutar)}</td></tr>`; }).join('') : `<tr><td colspan="7" class="mzi-bos">${K.bulgular.length ? 'Süzgece Uyan Bulgu Yok' : 'Bulgu Yok · Kayıtlar Temiz'}</td></tr>`;
         $('#mziKtAlt').innerHTML = `<tr><td colspan="6" class="para">Toplam · ${l.length} Bulgu</td><td class="para">${tl(l.reduce((t, f) => t + f.tutar, 0))}</td></tr>`;
     }

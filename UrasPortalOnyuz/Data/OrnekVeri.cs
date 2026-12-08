@@ -34,6 +34,12 @@ namespace WebApplication3.Data
             new AppDatabase { Id = 6, DbKey = "DefaultConnection25", Display = "Uras Kimya A.Ş." },
             new AppDatabase { Id = 7, DbKey = "DefaultConnection30", Display = "Uras Power" },
             new AppDatabase { Id = 8, DbKey = "DefaultConnection10", Display = "Uras Holding" },
+            // 8 Ara 2026 (kullanıcı: "bu şirketlerin takibi yapılabilmeli, tüm raporlarda bu şirketler olmalı"): grup şirketleri tamamlandı. Yeni dört bağlantı anahtarı (6–9) temsilidir.
+            new AppDatabase { Id = 9, DbKey = "DefaultConnection1",  Display = "URS Makine" },
+            new AppDatabase { Id = 10, DbKey = "DefaultConnection6", Display = "Alv Filo" },
+            new AppDatabase { Id = 11, DbKey = "DefaultConnection7", Display = "DRN Global" },
+            new AppDatabase { Id = 12, DbKey = "DefaultConnection8", Display = "RGB Tekstil" },
+            new AppDatabase { Id = 13, DbKey = "DefaultConnection9", Display = "Uras Baskı" },
         };
         public static string SirketAdi(string dbKey) => Sirketler.FirstOrDefault(s => s.DbKey == dbKey)?.Display ?? Sirketler[0].Display;
 

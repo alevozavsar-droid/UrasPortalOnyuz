@@ -33,6 +33,8 @@ namespace WebApplication3.Data
     {
         public string YevNo, HesapKodu, HesapAdi, Tur, Ref, Aciklama, CekNo, Kimden, IslemTipi, Pb, KarsiKod, KarsiAd, CariKodu, Kullanici;
         public DateTime Tarih; public DateTime? Vade; public bool Iptal; public decimal Borc, Alacak, BorcD, AlacakD;
+        /// <summary>Kayıt kaynağı: fişi üreten modül; modül izi taşımayan fiş "Manuel Yevmiye" (MizanIslem.KaynakBul).</summary>
+        public string Kaynak => MizanIslem.KaynakBul(Tur);
     }
     /// <summary>Kontrol bulgusu.</summary>
     public class MzBulgu { public string Tur, Kural, HesapKodu, HesapAdi; public decimal Tutar; public List<MzSatir> Satirlar = new List<MzSatir>(); }
@@ -244,6 +246,24 @@ namespace WebApplication3.Data
                 default: return ("Yevmiye", "Mahsup Fişi", "", "900.01.001", "Mahsup Hesabı", "Yevmiye", "Mahsup Fişi", "", "900.01.001", "Mahsup Hesabı");
             }
         }
+        // ---- 8 Ara 2026 (kullanıcı: "mizan raporunda manuel atılmış kayıtları nasıl anlayacağım; ibraz veya tahsilat modülünden giriş / çıkış olmalı, düzeltme yevmiye kaydı atılmış — bunu filtreleyebilmeliyim")
+        // Kayıt kaynağı = fişi üreten modül. Modül izi taşımayan fiş (yevmiye · mahsup · düzeltme fişi) "Manuel Yevmiye"dir. SAP bağlı olmadığından fiş türünden türetilir;
+        // SAP'de karşılığı yevmiye başlığındaki işlem türüdür (elle girilen yevmiye kaydı ayrı türdür) — bağlanınca oradan okunur.
+        public const string ManuelKaynak = "Manuel Yevmiye";
+        public static string KaynakBul(string tur)
+        {
+            string t = (tur ?? "").Trim();
+            if (t.Contains("Fatura")) return "Fatura"; if (t == "Tahsilat" || t.Contains("Havale") || t.Contains("EFT") || t == "Nakit") return "Tahsilat Modülü"; if (t.Contains("Ödeme")) return "Ödeme Modülü";
+            if (t.Contains("Çek") || t.Contains("Senet")) return "Çek / Senet · İbraz"; if (t == "Kur Farkı") return "Kur Farkı (Otomatik)";
+            if (t == "Tahakkuk") return "Bordro Tahakkuku"; if (t == "Maliyet") return "Stok / Maliyet"; if (t == "Yansıtma") return "Gider Yansıtma";
+            return ManuelKaynak;
+        }
+        /// <summary>Hareketi modülden gelmesi gereken hesaplar (kasa · çek · banka · alıcı · satıcı) ve beklenen kaynak; öbür hesaplarda null (manuel yevmiye olağandır: KDV mahsubu, dönem sonu …).</summary>
+        static string ModulBeklenen(string kod)
+        {
+            string k3 = (kod ?? "").Length >= 3 ? kod.Substring(0, 3) : (kod ?? "");
+            return k3 == "100" || k3 == "102" ? "Tahsilat / Ödeme Modülü" : k3 == "101" || k3 == "103" ? "Çek İbraz / Tahsilat Modülü" : k3 == "120" || k3 == "121" ? "Tahsilat Modülü / Fatura" : k3 == "320" || k3 == "321" ? "Ödeme Modülü / Fatura" : null;
+        }
         static string Onek(string tur) => tur == "Tahsilat" ? "THS" : tur == "Ödeme" ? "ODM" : tur == "Alış Faturası" ? "AFT" : tur == "Satış Faturası" ? "SFT" : tur == "İade Faturası" ? "IAD" : tur == "Mahsup" ? "MHS" : tur == "Tahakkuk" ? "TAH" : tur == "Maliyet" ? "MLY" : tur == "Yansıtma" ? "YNS" : "YEV";
         static List<decimal> Bol(decimal toplam, int n, Random rnd)
         {
@@ -273,10 +293,10 @@ namespace WebApplication3.Data
             int b0 = l.Count; Taraf(bp, true, y.BD, y.B); int a0 = l.Count; Taraf(ap, false, y.AD, y.A);
             if (kusur == 0 && a0 - b0 > 2) { var x = l[b0]; var m = l[b0 + 1]; m.Tarih = x.Tarih; m.Kimden = x.Kimden; m.Ref = x.Ref; m.Aciklama = x.Aciklama; m.IslemTipi = x.IslemTipi; }   // aynı belge iki fişte
             if (kusur == 1 && l.Count > a0) { var x = l[a0]; x.Aciklama = ""; x.Ref = ""; x.IslemTipi = ""; }                                                                           // açıklama · belge no · işlem tipi yok
-            if (kusur == 2) { if (a0 - b0 > 2) l[b0 + 2].Iptal = true; if (l.Count > a0 + 1) l[a0 + 1].Aciklama = "Düzeltme"; }                                                       // iptal edilmiş fiş · belirsiz açıklama
+            if (kusur == 2) { if (a0 - b0 > 2) l[b0 + 2].Iptal = true; if (l.Count > a0 + 1) { var x = l[a0 + 1]; x.Aciklama = "Düzeltme"; x.Tur = "Düzeltme Fişi"; x.Ref = "YEV" + (x.Ref.Length > 3 ? x.Ref.Substring(3) : ""); } }                                                       // iptal edilmiş fiş · belirsiz açıklama
             return l;
         }
-        public static object SatirDto(MzSatir x) => new { yevNo = x.YevNo, tarih = x.Tarih.ToString("yyyy-MM-dd"), tur = x.Tur, @ref = x.Ref, aciklama = x.Aciklama, cekNo = x.CekNo ?? "", vade = x.Vade?.ToString("yyyy-MM-dd") ?? "", kimden = x.Kimden ?? "", islemTipi = x.IslemTipi ?? "", iptal = x.Iptal, borc = x.Borc, alacak = x.Alacak, hesapKodu = x.HesapKodu, hesapAdi = x.HesapAdi, pb = x.Pb, borcD = x.BorcD, alacakD = x.AlacakD, kullanici = x.Kullanici ?? "" };   // kullanici: yevmiyeyi oluşturan (8 Ara 2026, kullanıcı: "o yevmiyeyi oluşturan ilgili kişinin ismi soyismi yazsın")
+        public static object SatirDto(MzSatir x) => new { yevNo = x.YevNo, tarih = x.Tarih.ToString("yyyy-MM-dd"), tur = x.Tur, @ref = x.Ref, aciklama = x.Aciklama, cekNo = x.CekNo ?? "", vade = x.Vade?.ToString("yyyy-MM-dd") ?? "", kimden = x.Kimden ?? "", islemTipi = x.IslemTipi ?? "", iptal = x.Iptal, borc = x.Borc, alacak = x.Alacak, hesapKodu = x.HesapKodu, hesapAdi = x.HesapAdi, pb = x.Pb, borcD = x.BorcD, alacakD = x.AlacakD, kullanici = x.Kullanici ?? "", kaynak = x.Kaynak, manuel = x.Kaynak == ManuelKaynak };   // kullanici: yevmiyeyi oluşturan (8 Ara 2026, kullanıcı: "o yevmiyeyi oluşturan ilgili kişinin ismi soyismi yazsın")
         /// <summary>Mizanı işlem tipine göre süzer (8 Ara 2026, kullanıcı: "mizan otomatik açık gelsin; 0'lı bakiyeler gizli, işlem tipi R ve Y seçili"): her alt hesabın borç / alacağı seçilen işlem tiplerindeki fiş satırlarından
         /// yeniden toplanır, üst hesaplar alt hesapların toplamı olur. Seçim boşsa ya da dört tipin (R · X · Y · Boş) hepsi seçiliyse mizan olduğu gibi kalır. Cari olmayan hesaplarda fiş satırlarının işlem tipi türetilmiştir (SAP bağlı değil).</summary>
         public static void IslemTipiSuz(AktarimRaporuViewModel m, ICollection<string> tipler)
@@ -359,6 +379,8 @@ namespace WebApplication3.Data
                 if (kucuk.Contains("(muhasebe kuru)")) n.Add("Muhasebe Kuru Cari Kurundan Farklı");
                 if (n.Count > 0) l.Add(new MzBulgu { Tur = "Belirsiz", Kural = string.Join(" · ", n), HesapKodu = x.HesapKodu, HesapAdi = x.HesapAdi, Tutar = x.Borc + x.Alacak, Satirlar = new List<MzSatir> { x } });
             }
+            // modülden beslenmesi gereken hesapta modül izi taşımayan fiş: elle atılmış yevmiye (ör. tahsilat / ibraz yerine düzeltme fişi) — kontrol edilir
+            foreach (var x in rows.Where(x => x.Kaynak == ManuelKaynak)) { string bk = ModulBeklenen(x.HesapKodu); if (bk != null) l.Add(new MzBulgu { Tur = "Manuel Kayıt", Kural = "Modül Hesabında Manuel Yevmiye · Beklenen " + bk, HesapKodu = x.HesapKodu, HesapAdi = x.HesapAdi, Tutar = x.Borc + x.Alacak, Satirlar = new List<MzSatir> { x } }); }
             foreach (var y in Yapraklar(b).Where(y => y.Pb == "TL" && (tum || Altinda(y.Kod, hesapKodu.Trim()))))
             {
                 decimal net = y.B - y.A; if (net == 0) continue; char k = y.Kod[0]; string kural = null;
@@ -367,7 +389,7 @@ namespace WebApplication3.Data
                 else if (k == '6' && net > 0) kural = "Gelir Hesabı Borç Bakiye Veriyor"; else if (k == '7' && net < 0) kural = "Gider Hesabı Alacak Bakiye Veriyor";
                 if (kural != null) l.Add(new MzBulgu { Tur = "Ters Bakiye", Kural = kural, HesapKodu = y.Kod, HesapAdi = y.Ad, Tutar = Math.Abs(net) });
             }
-            return l.OrderBy(x => x.Tur == "Mükerrer" ? 0 : x.Tur == "Belirsiz" ? 1 : 2).ThenBy(x => x.HesapKodu).ToList();
+            return l.OrderBy(x => x.Tur == "Mükerrer" ? 0 : x.Tur == "Belirsiz" ? 1 : x.Tur == "Manuel Kayıt" ? 2 : 3).ThenBy(x => x.HesapKodu).ToList();
         }
         public static object BulguDto(MzBulgu x) => new { tur = x.Tur, kural = x.Kural, hesapKodu = x.HesapKodu, hesapAdi = x.HesapAdi, tutar = x.Tutar, satirlar = x.Satirlar.Select(s => new { yevNo = s.YevNo, tarih = s.Tarih.ToString("yyyy-MM-dd"), @ref = s.Ref, aciklama = s.Aciklama, kimden = s.Kimden ?? "", borc = s.Borc, alacak = s.Alacak }).ToList() };
 

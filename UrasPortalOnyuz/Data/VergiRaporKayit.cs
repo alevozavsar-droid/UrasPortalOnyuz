@@ -443,7 +443,7 @@ namespace WebApplication3.Data
         /// <summary>Yeni yapılandırma isteği; Taksitler doluysa plan belgedeki gibi (taksit tutarı + tecil faizi + vade) aynen kurulur, boşsa eşit taksit üretilir.</summary>
         public class YapIstek : Yapilandirma { public List<TaksitGiris> Taksitler { get; set; } }
         /// <summary>Raporun şirket listesi: portal şirketleri + portal listesinde olmayan grup şirketleri (ALV Filo: 1 Ara 2026, vergi tecil planları bu şirkete ait).</summary>
-        public static List<string> Sirketler => OrnekVeri.Sirketler.Select(s => s.Display).Concat(new[] { "ALV Filo", "Asia Kimya", "Avrasya", "URS Makine" }).Distinct().ToList();
+        public static List<string> Sirketler => OrnekVeri.Sirketler.Select(s => s.Display).Concat(new[] { "ALV Filo", "Asia Kimya", "Avrasya", "URS Makine" }).GroupBy(s => s, StringComparer.OrdinalIgnoreCase).Select(g => g.Last()).ToList();   // aynı şirketin iki yazımı (Alv Filo / ALV Filo) tek satır: bu raporun kayıtlarındaki yazım kalır
 
         // ---------- ÖRNEK VERİ (1 Ara 2026, kullanıcı: "Grup Şirketleri KDV Durumu sana gönderdiğim gibi dolu gelsin, tüm rapor rakamlar olsun, örnek") ----------
         //   Ornek = true işaretli kayıtlar üretir; gerçek kayıtlara (ör. ALV Filo tecil planları) dokunmaz, gerçek kaydı olan takvim satırını atlar. OrnekSil hepsini kaldırır.

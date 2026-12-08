@@ -42,6 +42,8 @@ namespace WebApplication3.Data
         public string Personel { get; set; } = ""; public List<string> Sirketler { get; set; } = new List<string>(); public string Pozisyon { get; set; } = ""; public string Yonetici { get; set; } = "";
         public string GorevTanimi { get; set; } = ""; public string Yetkiler { get; set; } = ""; public string Raporlar { get; set; } = ""; public string Kriterler { get; set; } = "";
         public string Vekil { get; set; } = ""; public string IzinBas { get; set; } = ""; public string IzinBit { get; set; } = "";
+        /// <summary>Şirket sorumluluğu: Sirketler = doğrudan sorumlu olduğu şirketler, DestekSirketler = destek verdiği şirketler (aynı şirket ikisinde birden olmaz).</summary>
+        public List<string> DestekSirketler { get; set; } = new List<string>(); public string PersonelKodu { get; set; } = ""; public string CatiDepartman { get; set; } = "";
     }
     public class GmSablon { public string Pozisyon { get; set; } = ""; public string GorevTanimi { get; set; } = ""; public string Yetkiler { get; set; } = ""; public string Raporlar { get; set; } = ""; public string Kriterler { get; set; } = ""; }
     public class GmKatilimci { public string Ad { get; set; } = ""; public string Yanit { get; set; } = "Bekliyor"; public string YanitNot { get; set; } = ""; public bool? Katildi { get; set; } }
@@ -60,9 +62,11 @@ namespace WebApplication3.Data
     public class GmEkIstek
     {
         public string Islem { get; set; } public int Id { get; set; } public GmSabit Sabit { get; set; } public GmTanim Tanim { get; set; } public GmSablon Sablon { get; set; } public GmToplanti Toplanti { get; set; }
-        public Dictionary<string, Dictionary<string, int>> Agirliklar { get; set; } public List<string> Tatiller { get; set; }
+        public Dictionary<string, Dictionary<string, int>> Agirliklar { get; set; } public List<string> Tatiller { get; set; } public List<string> KisiListesi { get; set; }
         public string Sirket { get; set; } public bool Aktif { get; set; } public string Sorumlu { get; set; } public string Onaylayan { get; set; } public string Yanit { get; set; } public string Not { get; set; }
         public GmKarar Karar { get; set; } public string Pozisyon { get; set; } public Dictionary<string, bool> Katilim { get; set; } public int GercekSureDk { get; set; } public string Notlar { get; set; }
+        /// <summary>tanimIsKaydet · tanimIsSil: birim görev tanımı satırı (Data/GorevMerkeziTanim.cs).</summary>
+        public GmIsTanim IsTanim { get; set; }
     }
 
     public static partial class GorevMerkezi
@@ -71,6 +75,8 @@ namespace WebApplication3.Data
         {
             public List<GmSabit> Sabitler { get; set; } = new List<GmSabit>(); public int SonSabitId { get; set; } public int SabitSurum { get; set; }
             public List<GmTanim> Tanimlar { get; set; } = new List<GmTanim>(); public List<GmSablon> Sablonlar { get; set; } = new List<GmSablon>();
+            /// <summary>Görev Merkezi'nde görünen kişiler (kullanıcının verdiği güncel kişi listesi, 8 Ara 2026). Boş = sınır yok. Adlar koda gömülmez; "tanimKisiListesi" işlemiyle yazılır.</summary>
+            public List<string> KisiListesi { get; set; } = new List<string>();
             public List<GmToplanti> Toplantilar { get; set; } = new List<GmToplanti>(); public int SonToplantiId { get; set; }
             public Dictionary<string, Dictionary<string, int>> Agirliklar { get; set; } = new Dictionary<string, Dictionary<string, int>>(); public List<string> Tatiller { get; set; } = new List<string>();
         }
@@ -335,9 +341,10 @@ namespace WebApplication3.Data
                 }
                 return new
                 {
-                    periyotlar = Periyotlar, sabitTipler = SabitTipler, tekrarlar = ToplantiTekrar_,
+                    periyotlar = Periyotlar, sabitTipler = SabitTipler, tekrarlar = ToplantiTekrar_, isTanim = IsTanimVeri(d, ad, birim, yon),
                     sabitler = d.Sabitler.Select(s => new { id = s.Id, grup = s.Grup, ad = s.Ad, departman = s.Departman, periyot = s.Periyot, periyotNot = s.PeriyotNot, tip = s.Tip, oncelik = s.Oncelik, ofset = s.Ofset, icGun = s.IcGun, icSaat = s.IcSaat, ay = s.Ay, yasalOfset = s.YasalOfset, yasalGun = s.YasalGun, zorunluBelgeler = s.ZorunluBelgeler, url = s.Url, kriter = s.Kriter, agirlik = s.Agirlik, hatirlatma = s.Hatirlatma, aktif = s.Aktif, kapsam = s.Kapsam.Select(k => new { sirket = k.Sirket, aktif = k.Aktif, sorumlu = k.Sorumlu, onaylayan = k.Onaylayan, baslangic = k.Baslangic }).ToList() }).ToList(),
-                    tanimlar = d.Tanimlar.Where(x => yon || Esit(x.Personel, ad) || Esit(x.Yonetici, ad)).Select(x => new { personel = x.Personel, sirketler = x.Sirketler, pozisyon = x.Pozisyon, yonetici = x.Yonetici, gorevTanimi = x.GorevTanimi, yetkiler = x.Yetkiler, raporlar = x.Raporlar, kriterler = x.Kriterler, vekil = x.Vekil, izinBas = x.IzinBas, izinBit = x.IzinBit }).ToList(),
+                    tanimlar = d.Tanimlar.Where(x => yon || Esit(x.Personel, ad) || Esit(x.Yonetici, ad)).Select(x => new { personel = x.Personel, sirketler = x.Sirketler, pozisyon = x.Pozisyon, yonetici = x.Yonetici, gorevTanimi = x.GorevTanimi, yetkiler = x.Yetkiler, raporlar = x.Raporlar, kriterler = x.Kriterler, vekil = x.Vekil, izinBas = x.IzinBas, izinBit = x.IzinBit, destek = x.DestekSirketler ?? new List<string>(), personelKodu = x.PersonelKodu ?? "", catiDepartman = x.CatiDepartman ?? "" }).ToList(),
+                    sorumluSirketler = SorumluSirketler(),
                     sablonlar = d.Sablonlar.Select(x => new { pozisyon = x.Pozisyon, gorevTanimi = x.GorevTanimi, yetkiler = x.Yetkiler, raporlar = x.Raporlar, kriterler = x.Kriterler }).ToList(),
                     toplantilar = d.Toplantilar.Where(t => yon || Esit(t.Olusturan, ad) || t.Katilimcilar.Any(k => Esit(k.Ad, ad))).OrderBy(t => t.Tarih).Select(t => ToplantiDto(t, ad, yon)).ToList(),
                     agirliklar = d.Agirliklar, tatiller = d.Tatiller.OrderBy(x => x.Length).ThenBy(x => x).ToList(), hatirlatmalar = hat, bagliPersonel = d.Tanimlar.Where(x => Esit(x.Yonetici, ad)).Select(x => x.Personel).ToList()
@@ -391,7 +398,13 @@ namespace WebApplication3.Data
                         if (s.Aktif) SabitUret(d, DateTime.Today); Kaydet();
                         return (true, $"{s.Ad} · {sirket}: {(k.Aktif ? "kapsamda" : "kapsam dışı")}{(sorumlu == "" ? "" : " · sorumlu " + sorumlu)}{(n > 0 ? $" · {n} açık görev güncellendi" : "")}.");
                     }
-                    case "tanimKaydet":
+                    case "tanimIsKaydet": case "tanimIsSil": return IsTanimIslem(d, i, islem);
+                    case "tanimKisiListesi":
+                    {
+                        var tum = Kisiler(); var yeni = (i.KisiListesi ?? new List<string>()).Select(a => tum.FirstOrDefault(k => Esit(k.Ad, (a ?? "").Trim())).Ad).Where(a => a != null).Distinct().ToList();
+                        d.KisiListesi = yeni; Kaydet(); return (true, yeni.Count == 0 ? "Kişi listesi sınırı kaldırıldı; herkes görünür." : $"Kişi listesi kaydedildi: {yeni.Count} kişi.");
+                    }
+                case "tanimKaydet":
                     {
                         var x = i.Tanim; if (x == null) return (false, "Tanım boş."); string kisi = Kisiler().FirstOrDefault(k => Esit(k.Ad, x.Personel)).Ad; if (kisi == null) return (false, "Personeli seçin."); x.Personel = kisi;
                         string K(string v) { if (string.IsNullOrWhiteSpace(v)) return ""; return Kisiler().FirstOrDefault(k => Esit(k.Ad, v)).Ad; }
@@ -399,7 +412,8 @@ namespace WebApplication3.Data
                         if (Esit(x.Yonetici, kisi) || Esit(x.Vekil, kisi)) return (false, "Kişi kendisinin yöneticisi ya da vekili olamaz.");
                         x.IzinBas = (x.IzinBas ?? "").Trim(); x.IzinBit = (x.IzinBit ?? "").Trim(); if ((x.IzinBas != "" && !TarihMi(x.IzinBas)) || (x.IzinBit != "" && !TarihMi(x.IzinBit))) return (false, "İzin tarihleri geçersiz.");
                         if (x.IzinBas != "" && x.Vekil == "") return (false, "İzin aralığı girildiyse vekil personeli seçin."); if (x.IzinBit != "" && string.CompareOrdinal(x.IzinBit, x.IzinBas) < 0) return (false, "İzin bitişi başlangıçtan önce olamaz.");
-                        x.Sirketler = (x.Sirketler ?? new List<string>()).Where(sirketler.Contains).Distinct().ToList(); x.Pozisyon = Kirp(x.Pozisyon, 80); x.GorevTanimi = Kirp(x.GorevTanimi, 2000); x.Yetkiler = Kirp(x.Yetkiler, 1000); x.Raporlar = Kirp(x.Raporlar, 1000); x.Kriterler = Kirp(x.Kriterler, 1000);
+                        var grup = SorumluSirketler(); x.Sirketler = SirketSec(x.Sirketler, grup); x.DestekSirketler = SirketSec(x.DestekSirketler, grup).Where(s => !x.Sirketler.Contains(s)).ToList(); x.PersonelKodu = Kirp(x.PersonelKodu, 20); x.CatiDepartman = Kirp(x.CatiDepartman, 60);
+                        x.Pozisyon = Kirp(x.Pozisyon, 80); x.GorevTanimi = Kirp(x.GorevTanimi, 2000); x.Yetkiler = Kirp(x.Yetkiler, 1000); x.Raporlar = Kirp(x.Raporlar, 1000); x.Kriterler = Kirp(x.Kriterler, 1000);
                         d.Tanimlar.RemoveAll(y => Esit(y.Personel, kisi)); d.Tanimlar.Add(x); Kaydet(); return (true, $"{kisi}: görev tanımı kaydedildi.");
                     }
                     case "sablonKaydet":

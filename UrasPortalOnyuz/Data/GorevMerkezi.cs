@@ -1,4 +1,4 @@
-// ============================================================
+﻿// ============================================================
 // GÖREV, BİLDİRİM VE TALEP YÖNETİM MERKEZİ — 8 Ara 2026
 // Kullanıcı (Fiziksel Sayım · Kalan Bakiye Onayı ekran görüntüsüyle): "Fark Var ve Düzeltme Gönder işlemlerini merkezi bir Görev, Bildirim ve Talep Yönetim Merkezi ile entegre edelim.
 //   Her kullanıcının kendisine atanan tüm görevleri, bildirimleri, düzeltme taleplerini ve rapor taleplerini tek ekran üzerinden dinamik olarak takip edebileceği bir yapı…
@@ -131,23 +131,27 @@ namespace WebApplication3.Data
         // ---------------- kişiler · birimler · yetki ----------------
         static string YetkiBirim(string y) => y == "MUH" ? "Muhasebe" : y == "FN" ? "Finans" : y == "ST" ? "Satış" : y == "A" ? "Yönetim" : y == "UR" ? "Üretim" : "";
         static List<(string Ad, string Kod, string Birim, string Eposta)> _kisiler; static DateTime _kisiZaman;
+        /// <summary>Kişinin Konsolide İK Paneli'ndeki kimliği (sicil = personel kodu, unvan, görev, çatı departman); Kisiler() ile birlikte yenilenir. Birden çok kaydı olan kişide ilk kayıt.</summary>
+        static Dictionary<string, (string Sicil, string Unvan, string Gorev, string Cati, string Fiili)> _kimlik = new Dictionary<string, (string Sicil, string Unvan, string Gorev, string Cati, string Fiili)>(StringComparer.OrdinalIgnoreCase);
+        static (string Sicil, string Unvan, string Gorev, string Cati, string Fiili) Kimlik(string ad) { Kisiler(); return _kimlik.TryGetValue(ad ?? "", out var k) ? k : ("", "", "", "", ""); }
         /// <summary>Atanabilecek kişiler: portal kullanıcıları + Konsolide İK Paneli'ndeki aktif personel (bölüm ve e-posta oradan). On dakikada bir yenilenir.</summary>
         static List<(string Ad, string Kod, string Birim, string Eposta)> Kisiler()
         {
             var eski = _kisiler; if (eski != null && (DateTime.Now - _kisiZaman).TotalMinutes < 10) return eski;
-            var l = new List<(string Ad, string Kod, string Birim, string Eposta)>();
+            var l = new List<(string Ad, string Kod, string Birim, string Eposta)>(); var km = new Dictionary<string, (string Sicil, string Unvan, string Gorev, string Cati, string Fiili)>(StringComparer.OrdinalIgnoreCase);
             foreach (var k in OrnekVeri.Kullanicilar) l.Add((k.Ad, k.Kod, YetkiBirim(k.Yetki), ""));
             try
             {
                 foreach (var p in IkPersonelMaster.Aktifler())
                 {
                     if (string.IsNullOrWhiteSpace(p.AdSoyad)) continue; string ad = p.AdSoyad.Trim(), b = (p.Bolum ?? "").Trim();
+                    string fy = (p.FiiliGorevYeri ?? "").Trim(); if (!km.TryGetValue(ad, out var ek)) km[ad] = ((p.SicilNo ?? "").Trim(), (p.Unvan ?? "").Trim(), (p.Gorev ?? "").Trim(), (p.CatiDepartman ?? "").Trim(), fy); else if (fy != "" && !ek.Fiili.Split('|').Contains(fy)) km[ad] = (ek.Sicil, ek.Unvan, ek.Gorev, ek.Cati, ek.Fiili == "" ? fy : ek.Fiili + "|" + fy);
                     int i = l.FindIndex(x => Esit(x.Ad, ad));
                     if (i >= 0) { var x = l[i]; l[i] = (x.Ad, x.Kod, b != "" ? b : x.Birim, p.Eposta ?? ""); } else l.Add((ad, "", b, p.Eposta ?? ""));
                 }
             }
             catch (Exception ex) { Console.WriteLine("[Görev Merkezi] personel listesi alınamadı: " + ex.Message); }
-            l = l.OrderBy(x => x.Ad, StringComparer.Create(Tr, false)).ToList(); _kisiler = l; _kisiZaman = DateTime.Now; return l;
+            l = l.OrderBy(x => x.Ad, StringComparer.Create(Tr, false)).ToList(); _kimlik = km; _kisiler = l; _kisiZaman = DateTime.Now; return l;
         }
         static bool Yonetici(string kod) => OrnekVeri.Kullanicilar.Any(k => string.Equals(k.Kod, kod, StringComparison.OrdinalIgnoreCase) && k.Yetki == "A");
         static string BirimBul(string ad) => Kisiler().FirstOrDefault(x => Esit(x.Ad, ad)).Birim ?? "";
@@ -503,7 +507,7 @@ namespace WebApplication3.Data
 
         public static object Veri(string kod)
         {
-            string ad = OrnekVeri.KullaniciAdi(kod ?? ""), birim = BirimBul(ad); bool yon = Yonetici(kod);
+            string ad = OrnekVeri.KullaniciAdi(kod ?? ""), birim = BirimBul(ad); bool yon = Yonetici(kod); List<string> izinli; lock (Kilit) { izinli = (Yukle().KisiListesi ?? new List<string>()).ToList(); }   // boş = sınır yok
             var l = Hepsi().Where(g => Gorunur(g, ad, birim, yon)).OrderByDescending(g => g.Tarih).Select(g => Dto(g, ad, birim, yon)).ToList();
             var moduller = OrnekVeri.Menuler.Where(m => !string.IsNullOrWhiteSpace(m.MenuTitle) && !string.IsNullOrWhiteSpace(m.ControllerName) && m.ControllerName != "GorevMerkezi").GroupBy(m => m.MenuTitle.Trim()).Select(x => x.First())
                 .Select(m => new { ad = m.MenuTitle.Trim(), url = "/" + m.ControllerName + (string.IsNullOrEmpty(m.ActionName) || m.ActionName == "Index" ? "" : "/" + m.ActionName) }).OrderBy(m => m.ad, StringComparer.Create(Tr, false)).ToList();
@@ -511,7 +515,7 @@ namespace WebApplication3.Data
             {
                 success = true, kullanici = ad, birim, yonetici = yon, gorevler = l, turler = Turler, elleTurler = ElleTurler, oncelikler = Oncelikler, durumlar = Durumlar, birimler = Birimler, sonuclar = Sonuclar, bekleNedenleri = BekleNedenleri, belgeUzantilari = BelgeUzantilari,
                 ek = EkVeri(ad, birim, yon),
-                kisiler = Kisiler().Select(k => new { ad = k.Ad, birim = k.Birim, eposta = k.Eposta, portal = k.Kod != "" }).ToList(),
+                kisiler = Kisiler().Where(k => izinli.Count == 0 || izinli.Any(a => Esit(a, k.Ad))).Select(k => { var km = Kimlik(k.Ad); return new { ad = k.Ad, birim = k.Birim, eposta = k.Eposta, portal = k.Kod != "", sicil = km.Sicil, unvan = km.Unvan, gorev = km.Gorev, cati = km.Cati, fiili = km.Fiili.Split('|', StringSplitOptions.RemoveEmptyEntries) }; }).ToList(),
                 sirketler = OrnekVeri.Sirketler.Select(s => s.Display).ToList(), moduller, bugun = DateTime.Today.ToString("yyyy-MM-dd"),
                 terminGun = new Dictionary<string, int> { ["Acil"] = 0, ["Yüksek"] = 1, ["Normal"] = 3, ["Düşük"] = 7 }
             };

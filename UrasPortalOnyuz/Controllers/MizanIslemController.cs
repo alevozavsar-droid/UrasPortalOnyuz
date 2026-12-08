@@ -40,7 +40,7 @@ namespace WebApplication3.Controllers
         public IActionResult Kontrol(string db, string hesapKodu)
         {
             var b = MizanIslem.Ac(); var l = MizanIslem.Kontrol(b, hesapKodu);
-            return Json(new { success = true, hesapKodu = hesapKodu ?? "", mukerrer = l.Count(x => x.Tur == "Mükerrer"), belirsiz = l.Count(x => x.Tur == "Belirsiz"), tersBakiye = l.Count(x => x.Tur == "Ters Bakiye"), incelenen = (string.IsNullOrWhiteSpace(hesapKodu) ? MizanIslem.Tum(b) : MizanIslem.Satirlar(b, hesapKodu)).Count, bulgular = l.Select(MizanIslem.BulguDto).ToList() });
+            return Json(new { success = true, hesapKodu = hesapKodu ?? "", mukerrer = l.Count(x => x.Tur == "Mükerrer"), belirsiz = l.Count(x => x.Tur == "Belirsiz"), tersBakiye = l.Count(x => x.Tur == "Ters Bakiye"), manuel = l.Count(x => x.Tur == "Manuel Kayıt"), incelenen = (string.IsNullOrWhiteSpace(hesapKodu) ? MizanIslem.Tum(b) : MizanIslem.Satirlar(b, hesapKodu)).Count, bulgular = l.Select(MizanIslem.BulguDto).ToList() });
         }
         [HttpGet]
         public IActionResult Veri(string db, string donem)

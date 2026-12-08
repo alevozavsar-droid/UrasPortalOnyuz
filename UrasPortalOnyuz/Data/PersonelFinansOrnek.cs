@@ -26,7 +26,7 @@ namespace WebApplication3.Data
         private static readonly CultureInfo Tr = new CultureInfo("tr-TR");
         private static readonly Dictionary<string, string> Esleme = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["ALV Kimya"] = "Alv Kimya", ["Alv Kimya"] = "Alv Kimya", ["Selvi Kimya"] = "Selvi Kimya", ["Selvi"] = "Selvi Kimya", ["Uras Kimya"] = "Uras Kimya", ["Uras Holding"] = "Uras Holding", ["Avrupa Paper"] = "Avrupa Paper", ["URS Makine"] = "URS Makine", ["URS Makina"] = "URS Makine", ["Daf Kimya"] = "Daf Kimya" };
         /// <summary>Personel Maliyet şirket adının Nakit Akış Planlama şirketi (CekAkibetOrnek.Sirketler); tanımlı değilse null (Alv Filo, Uras Power).</summary>
-        public static string KasaSirketi(string sirket) { if (string.IsNullOrWhiteSpace(sirket)) return null; var ad = Esleme.TryGetValue(sirket.Trim(), out var e) ? e : sirket.Trim(); return CekAkibetOrnek.Sirketler.Any(s => s.Ad == ad) ? ad : null; }
+        public static string KasaSirketi(string sirket) { if (string.IsNullOrWhiteSpace(sirket)) return null; var ad = Esleme.TryGetValue(sirket.Trim(), out var e) ? e : sirket.Trim(); return CekAkibetOrnek.Sirketler.Any(s => s.Ad == ad) && !CekAkibetOrnek.OrneksizSirketler.Contains(ad) ? ad : null; }   // 8 Ara 2026'da eklenen şirketler (Uras Power, Alv Filo …) için davranış DEĞİŞTİRİLMEDİ: personel ödemesi hâlâ gönderilmez (karar kullanıcıda)
         public static string Anahtar(string donem, string sirket, string kanal) => $"{donem}|{sirket}|{kanal}";
 
         /// <summary>Toplu gönderim: her şirket için R (banka, Havale / EFT) ve X (elden, Nakit) satırı yazar / günceller; tutarı 0 olan kanalın ödenmemiş satırını kaldırır. Hata metni döner (null = başarılı).</summary>

@@ -136,3 +136,29 @@
 .gm-trend > div, .gm-trend-ad span { flex: 0 0 38px; white-space: nowrap; } .gm-trend, .gm-trend-ad { width: 560px; }
 #gmSbTablo th, #gmSbTablo td, #gmTnTablo th, #gmTnTablo td, #gmTpTablo th, #gmTpTablo td { padding-left: 5px; padding-right: 5px; }
 .gm-yson { text-transform: none; letter-spacing: 0; }
+
+/* Görev Tanımları Ve Sorumlulukları (görev × kişi matrisi) */
+#gmItSuzgec { margin: 6px 0 2px; } #gmItDurum { margin-bottom: 6px; }
+.gm-it { table-layout: fixed; } .gm-it th { white-space: normal; } .gm-it td, .gm-it th { padding: 5px 4px; } .gm-it .mzi-chip, .gm-ki .mzi-chip { white-space: normal; text-align: center; line-height: 1.25; }
+.gm-it th:nth-child(1) { width: 3.5%; } .gm-it th:nth-child(2) { width: 10.5%; } .gm-it th:nth-child(n+4) { width: 5.6%; }
+.gm-it.cok th:nth-child(2) { width: 7%; } .gm-it.cok th:nth-child(3) { width: 10.5%; } .gm-it.cok th:nth-child(4) { width: auto; }
+.gm-it:not(.yon) th:nth-last-child(1) { width: 10%; } .gm-it:not(.yon) th:nth-last-child(2) { width: 9%; } .gm-it:not(.yon) th:nth-last-child(3) { width: 5%; }
+.gm-it.yon th:nth-last-child(1) { width: 6%; } .gm-it.yon th:nth-last-child(2) { width: 10%; } .gm-it.yon th:nth-last-child(3) { width: 9%; } .gm-it.yon th:nth-last-child(4) { width: 5%; }
+.gm-it-var { color: #15803d; font-weight: 800; font-size: .95rem; } .gm-it-yok { color: #cbd5e1; }
+.gm-it-not { display: block; margin-top: 8px; color: #64748b; font-size: .72rem; }
+.gm-ki { table-layout: fixed; } .gm-ki th:nth-child(1) { width: 5%; } .gm-ki th:nth-child(2) { width: 15%; } .gm-ki th:nth-child(4) { width: 12%; } .gm-ki th:nth-child(5) { width: 13%; } .gm-ki th:nth-child(6) { width: 17%; }
+
+/* Personel Ve Sirket Sorumluluklari (kisi x sirket matrisi) */
+#gmSsSuzgec { margin: 6px 0 2px; } #gmSsDurum { margin: 10px 0 6px; }
+.gm-ss th, .gm-ssm th { white-space: normal; } .gm-ss td, .gm-ss th { padding: 5px 5px; }
+.gm-ssm { table-layout: fixed; } .gm-ssm th:first-child { width: 14%; }
+.gm-ki.gm-ssg th:nth-child(6) { width: 15%; } .gm-ki.gm-ssg th:nth-child(7) { width: 11%; }
+.gm-form .gm-lbl.iki { grid-column: span 2; }.gm-ss th:nth-child(6) { min-width: 215px; } .gm-ss th:nth-child(n+8):nth-child(-n+10) { width: 1%; } .gm-ssm th:first-child { width: 13%; } .gm-ssm td, .gm-ssm th { padding-left: 3px; padding-right: 3px; }
+#gmTnTablo th { white-space: normal; } #gmTnTablo td.gm-tn-izin { white-space: normal; } #gmTnTablo td.gm-tn-izin .mzi-chip { white-space: normal; text-align: center; line-height: 1.25; }
+#gmTnTablo td.islem .mzi-dgm { white-space: normal; line-height: 1.15; max-width: 100%; } #gmTnTablo td, #gmTnTablo th { padding-left: 4px; padding-right: 4px; }
+/* Personel Görev Tanımları: süzgeç çubuğu */
+#gmPnSuzgec { margin: 6px 0 2px; flex-wrap: nowrap; } #gmPnSuzgec .sz-ara { flex: 0 1 190px; min-width: 120px; } #gmPnSuzgec .sz-cs { max-width: 178px; padding-left: 8px; gap: 4px; flex: 0 1 auto; } #gmPnSuzgec .sz-tum { padding: 0 8px; } #gmPnSuzgec .sz-cipler { min-width: 0; overflow: hidden; white-space: nowrap; }
+#gmTnTablo.gm-pn td { white-space: normal; } #gmTnTablo.gm-pn td, #gmTnTablo.gm-pn th { padding-left: 3px; padding-right: 3px; } #gmTnTablo.gm-pn td small { display: block; } #gmTnTablo.gm-pn td.gm-tn-izin { min-width: 84px; }
+/* Görev Durumu şeridi sade (kullanıcı, 8 Ara 2026: "fazla renkli"): düğmeler nötr; renk yalnız sayısı olan Gecikti / Reddedildi / Revize İstendi sayacında */
+#gmDurumlar .mzi-asama { background: #fff; border-color: #e2e8f0; color: #334155; } #gmDurumlar .mzi-asama:hover { background: #f8fafc; } #gmDurumlar .mzi-asama b { background: #f1f5f9; border-color: #e2e8f0; color: #0f172a; }
+#gmDurumlar .mzi-asama.sifir { color: #94a3b8; } #gmDurumlar .mzi-asama.sifir b { color: #94a3b8; background: #fff; } #gmDurumlar .mzi-asama.kirmizi:not(.sifir) b { color: #b91c1c; background: #fef2f2; border-color: #fecaca; }

@@ -151,7 +151,7 @@
     }
     function durumSeridi(l) {
         const say = d => l.filter(g => d === 'Gecikti' ? g.gecikti : g.durum === d).length;
-        const dgm = d => `<button type="button" class="mzi-asama ${durumRenk(d)}${DS.has(d) ? ' secili' : ''}" data-d="${d}" title="${durumAd(d)} Görevleri Süz"><b>${say(d)}</b>${durumAd(d)}</button>`;
+        const dgm = d => `<button type="button" class="mzi-asama ${durumRenk(d)}${say(d) ? '' : ' sifir'}${DS.has(d) ? ' secili' : ''}" data-d="${d}" title="${durumAd(d)} Görevleri Süz"><b>${say(d)}</b>${durumAd(d)}</button>`;
         $('#gmDurumlar').innerHTML = `<span class="gm-etiket">Görev Durumu</span>${DURUMLAR.map(dgm).join('')}<span class="ayrac"></span>${dgm('Gecikti')}${dgm('Reddedildi')}${dgm('İptal')}`
             + (OZEL ? `<span class="ayrac"></span><button type="button" class="mzi-asama secili" id="gmOzelKaldir" title="Bu Süzgeci Kaldır">${esc(OZEL.ad)} <i class="fas fa-xmark"></i></button>` : '')
             + (DS.size || OZEL || (sz && (sz.aktif() || F.ara)) ? '<button type="button" class="mzi-asama temizle" id="gmTemizle" title="Bütün Süzgeçleri Kaldır"><i class="fas fa-xmark"></i> Temizle</button>' : '');
@@ -301,9 +301,11 @@
 
     function atananSecenek(secili, bos) {
         const kisi = k => `<option value="${esc(k.ad)}"${k.ad === secili ? ' selected' : ''}>${esc(k.ad)}${k.birim ? ' · ' + esc(k.birim) : ''}</option>`;
-        return `<option value="">${bos || 'Kişi Ya Da Birim Seçin'}</option><optgroup label="Birimler">${V.birimler.map(b => `<option value="${esc(b)}"${b === secili ? ' selected' : ''}>${esc(b)} · Birim</option>`).join('')}</optgroup><optgroup label="Kişiler">${V.kisiler.map(kisi).join('')}</optgroup>`;
+        return `<option value="">${bos || 'Kişi Ya Da Birim Seçin'}</option><optgroup label="Birimler">${V.birimler.map(b => `<option value="${esc(b)}"${b === secili ? ' selected' : ''}>${esc(b)} · Birim</option>`).join('')}</optgroup><optgroup label="Kişiler">${kisiL(secili).map(kisi).join('')}</optgroup>`;
     }
-    const kisiSecenek = (secili, bos) => `<option value="">${bos || 'Kişi Seçin'}</option>` + V.kisiler.map(k => `<option value="${esc(k.ad)}"${k.ad === secili ? ' selected' : ''}>${esc(k.ad)}${k.birim ? ' · ' + esc(k.birim) : ''}</option>`).join('');
+    // kişi listesi güncel kişi listesiyle sınırlı; kayıtta seçili olan kişi listede yoksa seçenek olarak korunur (kayıt boşalmasın)
+    const kisiL = secili => secili && !V.kisiler.some(k => k.ad === secili) && !(V.birimler || []).includes(secili) ? [...V.kisiler, { ad: secili }] : V.kisiler;
+    const kisiSecenek = (secili, bos) => `<option value="">${bos || 'Kişi Seçin'}</option>` + kisiL(secili).map(k => `<option value="${esc(k.ad)}"${k.ad === secili ? ' selected' : ''}>${esc(k.ad)}${k.birim ? ' · ' + esc(k.birim) : ''}</option>`).join('');
     function dtCiz(sonuc, ok) {
         const g = DT, y = g.yetki, s = sabitBul(g), eskiNot = $('#gmDtNot') ? $('#gmDtNot').value : '';
         $('#gmDtBaslik').innerHTML = `${esc(g.no)} · ${esc(kisalt(g.baslik, 90))} <span class="mzi-pill">${esc(g.tur)}</span>${g.sinif === 'Sabit' && s ? `<span class="mzi-pill">${esc(s.grup)} · ${esc(s.periyot)}</span>` : ''}`;

@@ -334,7 +334,7 @@ namespace WebApplication3.Data
             {
                 if (_tohumlandi) return; _tohumlandi = true;
                 var bugun = DateTime.Today; var tedarikciler = CekOrnek.TedarikciAdlari;
-                foreach (var s in CekAkibetOrnek.Sirketler)
+                foreach (var s in CekAkibetOrnek.OrnekliSirketler)
                 {
                     var rnd = new Random(Seed("nakit|" + s.DbName)); decimal olcek = ButceOrnek.Olcek.TryGetValue(s.Ad, out var o) ? o : 0.3m;
                     var liste = new List<NakitAkisViewModel>();

@@ -773,6 +773,7 @@ namespace WebApplication3.Controllers
                 if (!string.IsNullOrEmpty(m.U_ParaBirimi) && m.U_ParaBirimi != "TRY") { h.ParaBirimi = m.U_ParaBirimi; h.DovizTutar = m.U_Tutar; h.Kur = m.U_Kur; h.Alacak = m.U_TutarTL ?? h.Alacak; }
                 yield return h; }
             // elden ödenmiş masraflar: kasadan çıkmış ama Nakit Akış Planlama'da satırı yok → sütunda "Yok" + "Nakit Akışa Ekle" (IslemNo 93000+: nakit akış ödemesi değil)
+            if (CekAkibetOrnek.OrneksizSirketler.Contains(s.Ad)) yield break; /* 8 Ara 2026'da eklenen şirketlerde örnek hareket üretilmez */
             var rndM = new Random(Seed("kasa-masraf|" + s.DbName)); decimal olcekM = ButceOrnek.Olcek.TryGetValue(s.Ad, out var om) ? om : 0.3m;
             for (int i = 0; i < 3 + (int)(4 * olcekM); i++)
             {
@@ -780,7 +781,7 @@ namespace WebApplication3.Controllers
                 var h = Temel(s, "KASA", 93000 + i + Math.Abs(Seed(s.DbName)) % 1000, t, "X"); h.KasaKodu = "100.01.001"; h.KasaAdi = "Merkez Kasa"; h.KarsiHesapKodu = KasaMasraflari[j].hesap; h.KarsiHesapAdi = KasaMasraflari[j].alici; h.Alacak = tutar; h.IslemYonu = "Çıkış"; h.Aciklama = $"{KasaMasraflari[j].aciklama} · elden ödendi · fiş {fis}"; h.OnaylayanKullaniciAdi = "Berk Berberoğlu"; h.Kaynak = "Kasa Fişi · Elden Ödeme"; h.KaynakDetay = $"SAP kasa tediye fişi {fis} · nakit akış satırı açılmadan ödendi"; h.Referans = $"Fiş {fis}"; h.IslemTuruAdi = "Elden Ödeme";
                 yield return h;
             }
-            var rnd = new Random(Seed("kasa|" + s.DbName)); var musteriler = CariKartOrnek.Kartlar.Where(k => k.KartTipi == "Müşteri" && k.Sirket == s.Ad).ToList(); if (musteriler.Count == 0) musteriler = CariKartOrnek.Kartlar.Where(k => k.KartTipi == "Müşteri").ToList();
+            if (CekAkibetOrnek.OrneksizSirketler.Contains(s.Ad)) yield break; /* 8 Ara 2026'da eklenen şirketlerde örnek hareket üretilmez */ var rnd = new Random(Seed("kasa|" + s.DbName)); var musteriler = CariKartOrnek.Kartlar.Where(k => k.KartTipi == "Müşteri" && k.Sirket == s.Ad).ToList(); if (musteriler.Count == 0) musteriler = CariKartOrnek.Kartlar.Where(k => k.KartTipi == "Müşteri").ToList();
             decimal olcek = ButceOrnek.Olcek.TryGetValue(s.Ad, out var o) ? o : 0.3m;
             for (int i = 0; i < 8 + (int)(10 * olcek); i++)
             {
@@ -799,7 +800,7 @@ namespace WebApplication3.Controllers
             { var h = Temel(s, "BANKA", m.DocEntry, m.U_OdenmeTarihi.Value, m.U_IslemTipi == "R" ? "R" : "X"); var banka = (m.U_BankaHesabi ?? "Ziraat Bankası").Split(" · ")[0]; h.KasaKodu = "102.01." + (Array.IndexOf(NakitAkisOrnek.BankaHesaplari, m.U_BankaHesabi) + 1).ToString("000"); h.KasaAdi = banka; h.KarsiHesapKodu = "320"; h.KarsiHesapAdi = m.U_Kurum; h.Alacak = m.U_OdenenTutar.HasValue && (m.U_OdenenTutarPB ?? "TRY") == "TRY" ? m.U_OdenenTutar.Value : m.U_TutarTL ?? 0; h.ParaBirimi = "TRY"; h.IslemYonu = "Çıkış"; h.Aciklama = $"{m.U_UrunHizmet} · {m.U_FaturaSiparisNo} · dekont {m.U_DekontNo} · alıcı IBAN {m.U_AliciIban}"; h.Kaynak = "Nakit Akış Planlama"; h.KaynakDetay = $"havale #{m.DocEntry} · ÖDENDİ · dekont {m.U_DekontNo}"; if (m.DekontListesi.Count == 0 && m.DocEntry % 7 == 0) { h.OnayDurumu = ""; h.OnaylayanKullaniciAdi = null; h.OnayTarihi = null; } yield return h; }
             foreach (var k in CekAkibetOrnek.Kayitlar.Where(k => k.Sirket == s.Ad && k.IslemTuru == "Bankadan Tahsil Edildi" && k.Vade >= bas && k.Vade <= bit))
             { var h = Temel(s, "BANKA", k.DocEntry * 10 + 3, k.Vade, k.DocEntry % 4 == 0 ? "R" : "X"); h.KasaKodu = k.IbrazYeri == "Halk Bankası" ? "102.01.002" : "102.01.001"; h.KasaAdi = k.IbrazYeri; h.KarsiHesapKodu = k.MusteriKod; h.KarsiHesapAdi = k.Musteri; h.Borc = k.Tutar; h.IslemYonu = "Giriş"; h.Aciklama = $"{k.Belge} tahsilatı {k.No} · tahsilat {k.TahsilatBelgeNo}"; h.CekNumarasi = k.No; h.CekVadeTarihi = k.Vade; h.Kaynak = "Çek Akıbeti · Bankadan Tahsil"; h.KaynakDetay = $"{k.No} · tahsilat {k.TahsilatBelgeNo}"; yield return h; }
-            var rnd = new Random(Seed("banka|" + s.DbName)); var musteriler = CariKartOrnek.Kartlar.Where(k => k.KartTipi == "Müşteri" && k.Sirket == s.Ad).ToList(); if (musteriler.Count == 0) musteriler = CariKartOrnek.Kartlar.Where(k => k.KartTipi == "Müşteri").ToList();
+            if (CekAkibetOrnek.OrneksizSirketler.Contains(s.Ad)) yield break; /* 8 Ara 2026'da eklenen şirketlerde örnek hareket üretilmez */ var rnd = new Random(Seed("banka|" + s.DbName)); var musteriler = CariKartOrnek.Kartlar.Where(k => k.KartTipi == "Müşteri" && k.Sirket == s.Ad).ToList(); if (musteriler.Count == 0) musteriler = CariKartOrnek.Kartlar.Where(k => k.KartTipi == "Müşteri").ToList();
             decimal olcek = ButceOrnek.Olcek.TryGetValue(s.Ad, out var o) ? o : 0.3m;
             for (int i = 0; i < 10 + (int)(14 * olcek); i++)
             {

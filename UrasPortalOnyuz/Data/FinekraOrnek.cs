@@ -63,7 +63,7 @@ namespace WebApplication3.Data
             {
                 if (_tohumlandi) return; _tohumlandi = true; var bugun = DateTime.Today; _sonAkis = DateTime.Now.AddMinutes(-17);
                 var hesaplar = NakitAkisOrnek.BankaHesaplari;
-                foreach (var s in CekAkibetOrnek.Sirketler)
+                foreach (var s in CekAkibetOrnek.OrnekliSirketler)
                 {
                     var rnd = new Random(Seed("finekra|" + s.DbName)); decimal olcek = ButceOrnek.Olcek.TryGetValue(s.Ad, out var o) ? o : 0.3m;
                     int HesapIdx(string bankaHesabi) => Math.Max(0, Array.IndexOf(hesaplar, bankaHesabi ?? ""));

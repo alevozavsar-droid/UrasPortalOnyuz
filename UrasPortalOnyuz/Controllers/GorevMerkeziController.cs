@@ -27,6 +27,14 @@ namespace WebApplication3.Controllers
             byte[] icerik; using (var ms = new System.IO.MemoryStream()) { dosya.CopyTo(ms); icerik = ms.ToArray(); }
             var r = GorevMerkezi.BelgeYukle(id, Kod, dosya.FileName, etiket, icerik); return Json(new { success = r.Ok, message = r.Mesaj });
         }
+        /// <summary>Birim görev tanımları ve sorumluluk matrisi: .xlsx dosyasından yükler (yalnız yönetici; departmanın satırları dosyadakilerle değiştirilir — Data/GorevMerkeziTanim.cs).</summary>
+        [HttpPost, RequestSizeLimit(12_000_000)]
+        public IActionResult TanimYukle(string departman, Microsoft.AspNetCore.Http.IFormFile dosya)
+        {
+            if (dosya == null || dosya.Length == 0) return Json(new { success = false, message = "Dosya seçin." }); if (dosya.Length > 10L * 1024 * 1024) return Json(new { success = false, message = "Dosya 10 MB sınırını aşıyor." });
+            byte[] icerik; using (var ms = new System.IO.MemoryStream()) { dosya.CopyTo(ms); icerik = ms.ToArray(); }
+            var r = GorevMerkezi.TanimYukle(departman, dosya.FileName, icerik, Kod); return Json(new { success = r.Ok, message = r.Mesaj });
+        }
         /// <summary>Yüklenen belge: PDF · görsel · metin tarayıcıda açılır (ön izleme), diğerleri iner. indir=1 her türde indirir.</summary>
         [HttpGet] public IActionResult Belge(string id, int b, int indir = 0)
         {

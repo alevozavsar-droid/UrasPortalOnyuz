@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -135,8 +135,13 @@ namespace WebApplication3.Data
         public static readonly (string Ad, string DbName, string DbKey)[] Sirketler =
         {
             ("Uras Kimya", "URASKIMYA", "DefaultConnection"), ("Selvi Kimya", "SELVI", "DefaultConnection5"), ("Avrupa Paper", "AVRUPA_PAPER", "DefaultConnection2"),
-            ("Alv Kimya", "ALV_KIMYA", "DefaultConnection3"), ("Daf Kimya", "DAF_KIMYA", "DefaultConnection4"), ("URS Makine", "URSMAKINE", "DefaultConnection1"), ("Uras Holding", "URAS_HOLDING", "DefaultConnection10")
+            ("Alv Kimya", "ALV_KIMYA", "DefaultConnection3"), ("Daf Kimya", "DAF_KIMYA", "DefaultConnection4"), ("URS Makine", "URSMAKINE", "DefaultConnection1"), ("Uras Holding", "URAS_HOLDING", "DefaultConnection10"),
+            ("Uras Power", "URAS_POWER", "DefaultConnection30"), ("Alv Filo", "ALV_FILO", "DefaultConnection6"), ("DRN Global", "DRN_GLOBAL", "DefaultConnection7"), ("RGB Tekstil", "RGB_TEKSTIL", "DefaultConnection8"), ("Uras Baskı", "URAS_BASKI", "DefaultConnection9")
         };
+        /// <summary>8 Ara 2026'da eklenen şirketler (kullanıcı: "Konsolide Finansal Takip Paneli bu şirketlerin takibi yapılabilmeli"): seçilebilir ve kayıt girilebilir, ama ÖRNEK hareket / bakiye ÜRETİLMEZ — boş başlar.</summary>
+        public static readonly HashSet<string> OrneksizSirketler = new HashSet<string> { "Uras Power", "Alv Filo", "DRN Global", "RGB Tekstil", "Uras Baskı" };
+        /// <summary>Örnek veri tohumlanan şirketler (tohumlama döngüleri bunu kullanır).</summary>
+        public static IEnumerable<(string Ad, string DbName, string DbKey)> OrnekliSirketler => Sirketler.Where(s => !OrneksizSirketler.Contains(s.Ad));
         public static string[] GrupSirketleri => Sirketler.Select(s => s.Ad).ToArray();
         /// <summary>Grup içi cari bakiyeler (A|B → A'nın B'ye borcu, TL; Data/TalepModulleri.cs ile aynı değerler + dolaşım örneği için zincir). Dolaşım adımı gerçekleşince güncellenir.</summary>
         public static readonly Dictionary<string, decimal> GrupBakiyeleri = new Dictionary<string, decimal>
