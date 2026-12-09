@@ -37,7 +37,7 @@
     // 8 Ara 2026 (kullanıcı: "Muavin Detayı önüne kutucuklar koy, seçtiklerimi toplasın, hem adet hem tutarsal olarak alta yaz"; "o yevmiyeyi oluşturan ilgili kişinin ismi soyismi yazsın"):
     //   satır başında seçim kutusu (MF.sec: satır sıra noları) — seçilenlerin adedi, borç / alacak toplamı ve net tutarı tablonun altında "Seçili" satırında; Oluşturan sütunu yevmiyeyi oluşturan kişidir.
     //   Mizan işlem tipi süzgeciyle açıldıysa (ör. R + Y) muavin de aynı işlem tipleriyle süzülü açılır (MZ_TIP); çipler tıklanarak değiştirilir.
-    let M = null, MB = null; const MF = { ara: '', tip: [], kaynak: [], bulgu: false, kol: 'tarih', yon: 1, sec: new Set() };   // kaynak: kayıt kaynağı süzgeci ('Modul' · 'Manuel'), boş = hepsi
+    let M = null, MB = null, MM = null; const MF = { ara: '', tip: [], kaynak: [], msonuc: [], bulgu: false, kol: 'tarih', yon: 1, sec: new Set() };   // kaynak: kayıt kaynağı süzgeci ('Modul' · 'Manuel'), boş = hepsi
     const MZ_TIP = (() => { const l = $$('#filterForm input[name="aktarimTipi"]:checked').map(i => i.value === 'BOS' ? 'Boş' : i.value); return l.length === 4 ? [] : l; })();
     // 8 Ara 2026 (kullanıcı: "Muavin Detayı Borç Alacak ve net bakiye sütunu olmalı"): Net Bakiye = görünen satırların TARİH SIRASIYLA yürüyen bakiyesi (borç − alacak); son satır alttaki toplam net bakiyeye eşittir.
     //   (kullanıcı: "akıllı kontrole tıkladım, temizle veya geri gelemiyorum"): kontrol sonrası Tüm Satırlar / Yalnız Bulgular ikilisi ve Temizle (arama + süzgeç + kontrol sonucu kalkar, açılış hâline döner).
@@ -45,10 +45,18 @@
     const mvNet = v => Math.abs(v) < 0.005 ? '0,00&nbsp;₺' : `<span class="${v > 0 ? 'mzi-nb b' : 'mzi-nb a'}">${para(Math.abs(v))}&nbsp;₺ <i>${v > 0 ? 'B' : 'A'}</i></span>`;
     const mvKolonlar = () => {
         const k = [['sec', ''], ['tarih', 'Tarih'], ['yevNo', 'Yev. No']]; if (M.altHesap > 1) k.push(['hesapKodu', 'Hesap']);
-        k.push(['tur', 'Tür'], ['kaynak', 'Kayıt Kaynağı'], ['ref', 'Ref'], ['aciklama', 'Açıklama'], ['cekNo', 'Çek No'], ['vade', 'Vade'], ['kimden', 'Kimden / Banka'], ['kullanici', 'Oluşturan'], ['islemTipi', 'İşlem Tipi'], ['iptal', 'Yev. İptal'], ['borc', 'Borç (₺)'], ['alacak', 'Alacak (₺)'], ['net', 'Net Bakiye (₺)']);
+        k.push(['tur', 'Tür'], ['kaynak', 'Kayıt Kaynağı']); if (MM && !MF.mkIc) k.push(['msebep', 'Manuel Sebebi'], ['mk', 'Manuel Kontrolü']); k.push(['ref', 'Ref'], ['aciklama', 'Açıklama'], ['cekNo', 'Çek No'], ['vade', 'Vade'], ['kimden', 'Kimden / Banka'], ['kullanici', 'Oluşturan'], ['islemTipi', 'İşlem Tipi'], ['iptal', 'Yev. İptal'], ['borc', 'Borç (₺)'], ['alacak', 'Alacak (₺)'], ['net', 'Net Bakiye (₺)']);
         if (M.dovizli) k.push(['dvz', 'Döviz Tutarı']); if (MB && !MF.bulguIc) k.push(['bulgu', 'Bulgu']); return k;   // bulguIc: tablo sığmıyorsa bulgu rozeti ayrı sütun yerine Açıklama hücresinin altında
     };
     const mvAnahtar = x => x.hesapKodu + '|' + x.yevNo;
+    // 8 Ara 2026 — MANUEL KAYIT KONTROLÜ (kullanıcı: "manuel yevmiyeleri filtrelediğimde Akıllı Kontrol gibi manuelin sebebini, doğru mu atılmış yanlış mı, analiz eden bir kontrol koyalım"):
+    //   Manuel Kayıt çipi seçilince "Manuel Kayıt Kontrolü" düğmesi çıkar → /MizanIslem/ManuelKontrol (kural tabanlı, Data/MizanIslem.cs ManuelAnaliz). MM: hesap|yevNo → { sebep, sonuc, gerekce, oneri, karsi, ilgili }.
+    //   İki sütun eklenir: Manuel Sebebi · Manuel Kontrolü (Doğru / Yanlış / İncelenmeli + gerekçe + öneri + ilgili fiş); tablo sığmazsa ikisi Açıklama hücresinin altına iner (MF.mkIc). Sonuç çipleri süzgeçtir (MF.msonuc).
+    const MK_SIRA = ['Yanlış', 'İncelenmeli', 'Doğru', ''], MK_RENK = { 'Yanlış': 'kirmizi', 'İncelenmeli': 'sari', 'Doğru': 'yesil' };
+    const mkHtml = (x, sebepli) => {
+        const m = MM && MM.get(mvAnahtar(x)); if (!m) return '';
+        return chip(m.sonuc, MK_RENK[m.sonuc], m.karsi ? 'Karşı Hesap: ' + m.karsi : '') + `<small>${sebepli ? '<b>Sebep · ' + esc(m.sebep) + '</b> · ' : ''}${esc(m.gerekce)}${m.ilgili ? ` · <a href="#" class="mzi-link mzi-fis-ac" data-h="${esc(x.hesapKodu)}" data-y="${esc(m.ilgili)}" title="İlgili yevmiye fişini aç">Fiş ${esc(m.ilgili)}</a>` : ''}</small>${m.oneri ? `<small class="mzi-mk-on">Öneri · ${esc(m.oneri)}</small>` : ''}`;
+    };
     const mvHucre = (x, k) => {
         switch (k) {
             case 'sec': return `<td class="serbest"><input type="checkbox" class="mzi-mv-sec" data-i="${x._i}" ${MF.sec.has(x._i) ? 'checked' : ''} title="Seçilenler altta toplanır"></td>`;
@@ -59,7 +67,9 @@
             case 'tur': return `<td>${esc(x.tur)}</td>`;
             case 'kaynak': return `<td>${x.manuel ? chip('Manuel Yevmiye', 'sari', 'Modül izi taşımayan, elle girilmiş yevmiye kaydı') : esc(x.kaynak || '—')}</td>`;
             case 'ref': return `<td>${esc(x.ref || '—')}</td>`;
-            case 'aciklama': { const b = MB && MF.bulguIc ? MB.get(mvAnahtar(x)) || [] : []; return `<td class="sol wrap">${esc(x.aciklama || '—')}${b.length ? `<small class="mzi-mv-bulgu">${b.map(f => chip(f.tur, f.tur === 'Mükerrer' ? 'kirmizi' : 'sari', f.kural)).join(' ')} ${esc(b.map(f => f.kural).join(' · '))}</small>` : ''}</td>`; }
+            case 'msebep': { const m = MM.get(mvAnahtar(x)); return `<td>${m ? esc(m.sebep) : '—'}</td>`; }
+            case 'mk': return `<td class="sol wrap serbest mzi-mk">${mkHtml(x) || '—'}</td>`;
+            case 'aciklama': { const b = MB && MF.bulguIc ? MB.get(mvAnahtar(x)) || [] : [], mk = MM && MF.mkIc ? mkHtml(x, true) : ''; return `<td class="sol wrap${mk ? ' serbest' : ''}">${esc(x.aciklama || '—')}${b.length ? `<small class="mzi-mv-bulgu">${b.map(f => chip(f.tur, f.tur === 'Mükerrer' ? 'kirmizi' : 'sari', f.kural)).join(' ')} ${esc(b.map(f => f.kural).join(' · '))}</small>` : ''}${mk ? `<div class="mzi-mk">${mk}</div>` : ''}</td>`; }
             case 'cekNo': return `<td>${esc(x.cekNo || '—')}</td>`;
             case 'vade': return `<td>${x.vade ? tarih(x.vade) : '—'}</td>`;
             case 'kimden': return `<td class="sol">${esc(x.kimden || '—')}</td>`;
@@ -78,13 +88,14 @@
         const l = M.satirlar.filter(x => {
             if (MF.tip.length && !MF.tip.includes(x.islemTipi || 'Boş')) return false;
             if (MF.kaynak.length && !MF.kaynak.includes(x.manuel ? 'Manuel' : 'Modul')) return false;
+            if (MM && MF.msonuc.length && !MF.msonuc.includes((MM.get(mvAnahtar(x)) || {}).sonuc)) return false;
             if (!bulgusuz && MF.bulgu && MB && !MB.has(mvAnahtar(x))) return false;
             if (!kel.length) return true;
             const m = kucuk([tarih(x.tarih), x.yevNo, x.hesapKodu, x.hesapAdi, x.tur, x.kaynak, x.ref, x.aciklama, x.cekNo, x.kimden, x.kullanici, x.islemTipi, para(x.borc), para(x.alacak), x.borc, x.alacak, x.pb, x.iptal ? 'iptal' : ''].join(' '));
             return kel.every(k => m.includes(k));
         });
         let yb = 0; l.slice().sort((a, b) => String(a.tarih).localeCompare(String(b.tarih)) || a._i - b._i).forEach(x => { yb = Math.round((yb + x.borc - x.alacak) * 100) / 100; x.net = yb; });
-        const k = MF.kol, y = MF.yon, sayi = SAYI.includes(k), dg = (x) => k === 'dvz' ? x.borcD + x.alacakD : x[k];
+        const k = MF.kol, y = MF.yon, sayi = SAYI.includes(k), mm = x => (MM && MM.get(mvAnahtar(x))) || {}, dg = (x) => k === 'dvz' ? x.borcD + x.alacakD : k === 'mk' ? String(MK_SIRA.indexOf(mm(x).sonuc || '')) : k === 'msebep' ? mm(x).sebep || '' : x[k];
         return l.slice().sort((a, b) => ((sayi ? (dg(a) - dg(b)) : String(dg(a) ?? '').localeCompare(String(dg(b) ?? ''), 'tr', { numeric: true })) * y) || String(a.tarih).localeCompare(String(b.tarih)));
     };
     function muavinCiz() {
@@ -99,20 +110,24 @@
         const tum = $('#mziMvTum'); if (tum) tum.indeterminate = secili.length > 0 && secili.length < l.length;
         $$('#mziMvTip button').forEach(b => b.classList.toggle('secili', MF.tip.includes(b.dataset.t)));
         const mn = M.satirlar.filter(x => x.manuel).length; $$('#mziMvKaynak button').forEach(b => { b.classList.toggle('secili', MF.kaynak.includes(b.dataset.k)); b.textContent = b.dataset.k === 'Manuel' ? `Manuel Kayıt (${mn})` : `Modül Kaydı (${M.satirlar.length - mn})`; });
+        // Manuel Kayıt Kontrolü: düğme yalnız Manuel Kayıt süzgeci seçiliyken (ya da kontrol çalışmışken) görünür; sonuç çipleri arama + işlem tipi + kaynak süzgecine uyan satırları sayar
+        $('#mziMvManuel').hidden = !(MF.kaynak.includes('Manuel') || MM);
+        const ms = $('#mziMvMSonuc'); ms.hidden = !MM;
+        if (MM) { const eski = MF.msonuc; MF.msonuc = []; const tl_ = mvSuz(true).map(x => MM.get(mvAnahtar(x))).filter(Boolean); MF.msonuc = eski; ms.innerHTML = MK_SIRA.slice(0, 3).map(s => { const n = tl_.filter(m => m.sonuc === s).length; return `<button type="button" class="mzi-chip ${n ? MK_RENK[s] : ''}${MF.msonuc.includes(s) ? ' secili' : ''}" data-s="${s}" title="Yalnız ${s} sonuçlu manuel kayıtları göster">${s} ${n}</button>`; }).join(' ') + ` <span class="text-muted" title="${tl_.length} manuel kayıt incelendi; sonuçlar kural tabanlıdır">Kural Tabanlı</span>`; }
         const gor = $('#mziMvGor'); gor.hidden = !MB; $$('button', gor).forEach(b => { const bu = b.dataset.b === '1'; b.classList.toggle('secili', bu === MF.bulgu); if (bu) { b.textContent = `Yalnız Bulgular (${nb})`; b.disabled = !nb && !MF.bulgu; } });
         const ac0 = M.acilisTip || [], tipAyni = MF.tip.length === ac0.length && MF.tip.every(t => ac0.includes(t));
-        $('#mziMvTemizle').hidden = !(MB || MF.ara || MF.bulgu || MF.kaynak.length || !tipAyni || MF.kol !== 'tarih' || MF.yon !== 1);
+        $('#mziMvTemizle').hidden = !(MB || MM || MF.ara || MF.bulgu || MF.kaynak.length || !tipAyni || MF.kol !== 'tarih' || MF.yon !== 1);
         // Bulgu sütunu eklenince tablo yatay taşıyorsa (dövizli / çok alt hesaplı muavin, dar ekran) bulgu Açıklama hücresinin altına alınır — yatay kaydırma çıkmaz, bilgi eksilmez
-        const kap = $('.mzi-mv-kaydir'); if (MB && !MF.bulguIc && kap.scrollWidth > kap.clientWidth + 1) { MF.bulguIc = true; muavinCiz(); }
+        const kap = $('.mzi-mv-kaydir'); if (MB && !MF.bulguIc && kap.scrollWidth > kap.clientWidth + 1) { MF.bulguIc = true; muavinCiz(); } else if (MM && !MF.mkIc && kap.scrollWidth > kap.clientWidth + 1) { MF.mkIc = true; muavinCiz(); }
         if (!$('#mziMvGf').hidden) mvGfOzet();
     }
     // Temizle: arama, işlem tipi, sıralama, Yalnız Bulgular ve kontrol sonucu kalkar; muavin ilk açıldığı hâle döner (seçim kutuları durur)
     function mvTemizle() {
-        if (!M) return; MB = null; MF.bulguIc = false; MF.ara = ''; MF.bulgu = false; MF.kaynak = []; MF.tip = (M.acilisTip || []).slice(); MF.kol = 'tarih'; MF.yon = 1; $('#mziMvAra').value = ''; $('#mziMvSonuc').innerHTML = ''; muavinCiz();
+        if (!M) return; MB = null; MM = null; MF.mkIc = false; MF.msonuc = []; MF.bulguIc = false; MF.ara = ''; MF.bulgu = false; MF.kaynak = []; MF.tip = (M.acilisTip || []).slice(); MF.kol = 'tarih'; MF.yon = 1; $('#mziMvAra').value = ''; $('#mziMvSonuc').innerHTML = ''; muavinCiz();
     }
     // on: görevden açılış ({ tip, ara, sec }) — muavin gönderildiği görünümle açılır (işlem tipi çipleri, arama, seçili satırlar); Temizle bu görünüme döner
     async function muavinAc(kod, goster, on) {
-        const el = $('#muavinModal'); M = null; MB = null; MF.bulguIc = false; MF.ara = ''; MF.kaynak = []; MF.tip = goster ? [] : MZ_TIP.slice(); MF.bulgu = false; MF.kol = 'tarih'; MF.yon = 1; MF.sec.clear(); $('#mziMvGf').hidden = true;
+        const el = $('#muavinModal'); M = null; MB = null; MM = null; MF.mkIc = false; MF.msonuc = []; MF.bulguIc = false; MF.ara = ''; MF.kaynak = []; MF.tip = goster ? [] : MZ_TIP.slice(); MF.bulgu = false; MF.kol = 'tarih'; MF.yon = 1; MF.sec.clear(); $('#mziMvGf').hidden = true;
         $('#mziMvPill').textContent = kod; $('#mziMvOzet').innerHTML = ''; $('#mziMvSonuc').innerHTML = ''; $('#mziMvAra').value = ''; $('#mziMvGor').hidden = true; $('#mziMvTemizle').hidden = true; $('#mziMvBas').innerHTML = ''; $('#mziMvAlt').innerHTML = ''; $('#mziMvGovde').innerHTML = '<tr><td class="mzi-bos">Yükleniyor…</td></tr>';
         if (goster) ac(el);
         const d = await getJ('Muavin', { hesapKodu: kod }).catch(() => null);
@@ -124,6 +139,8 @@
         $('#mziMvOzet').innerHTML = [['Mizan Borç', tl(d.mizanBorc)], ['Mizan Alacak', tl(d.mizanAlacak)], [yon(net), tl(Math.abs(net))], ['Fiş Satırı', d.satirlar.length], ['Alt Hesap', d.altHesap]].map(([a, v]) => `<div class="mzi-kutu"><span>${a}</span><b>${v}</b></div>`).join('')
             + (uyum ? chip('Muavin = Mizan', 'yesil') : chip('Muavin ≠ Mizan', 'kirmizi', `Muavin toplamı: ${para(d.toplamBorc)} / ${para(d.toplamAlacak)}`)) + (d.turetilen ? ' ' + chip('Satırlar Türetilmiş', 'sari', 'Muhasebe sistemi (SAP) bu kopyaya bağlı değil; cari olmayan hesapların fiş satırları mizan tutarından türetilir.') : '')
             + (on && on.gorev ? ' ' + chip('Görevle Gönderilen Görünüm', 'mavi', 'İşlem tipi, arama ve seçili satırlar gönderildiği gibi açıldı') + (bulunmayan ? ' ' + chip(bulunmayan + ' Seçili Satır Bulunamadı', 'sari', 'Gönderimden sonra silinmiş ya da değişmiş fişler') : '') : '');
+        if (on && on.kaynak && on.kaynak.length) MF.kaynak = on.kaynak.slice();
+        if (on && on.mk) { MF.msonuc = on.mk.filter(s => MK_SIRA.includes(s)); await mvManuelKontrol(); return; }   /* görevle gönderilen görünümde Manuel Kayıt Kontrolü de açık gelir */
         muavinCiz();
     }
     async function mvKontrol() {
@@ -134,6 +151,12 @@
         $('#mziMvSonuc').innerHTML = `${chip('Mükerrer ' + d.mukerrer, d.mukerrer ? 'kirmizi' : 'yesil')} ${chip('Belirsiz ' + d.belirsiz, d.belirsiz ? 'sari' : 'yesil')} ${chip('Manuel Kayıt ' + (d.manuel || 0), d.manuel ? 'sari' : 'yesil', 'Modülden gelmesi gereken hesapta elle atılmış yevmiye')} ${chip('Ters Bakiye ' + d.tersBakiye, d.tersBakiye ? 'sari' : 'yesil', ters.map(f => f.hesapKodu + ' · ' + f.kural).join(' | '))} <span class="text-muted">${d.incelenen} Satır İncelendi · Kural Tabanlı</span>`;
         MF.bulgu = MB.size > 0; muavinCiz();
     }
+    async function mvManuelKontrol() {
+        if (!M) return; const ms = $('#mziMvMSonuc'); ms.hidden = false; ms.textContent = 'Manuel kayıtlar inceleniyor…';
+        const d = await getJ('ManuelKontrol', { hesapKodu: M.hesapKodu }).catch(() => null); if (!d || !d.success) { ms.textContent = 'Manuel Kayıt Kontrolü Çalıştırılamadı'; return; }
+        MM = new Map(d.satirlar.map(s => [s.hesapKodu + '|' + s.yevNo, s])); MF.mkIc = false; MF.msonuc = MF.msonuc.filter(s => MK_SIRA.includes(s)); if (!MF.kaynak.includes('Manuel')) MF.kaynak = ['Manuel'];
+        muavinCiz();
+    }
     $('#mziMvAra').addEventListener('input', e => { MF.ara = e.target.value; clearTimeout(muavinCiz.t); muavinCiz.t = setTimeout(() => { if (M) muavinCiz(); }, 150); });
     $('#mziMvKaynak').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !M) return; const t = b.dataset.k, i = MF.kaynak.indexOf(t); if (i >= 0) MF.kaynak.splice(i, 1); else MF.kaynak.push(t); muavinCiz(); });
     $('#mziMvTip').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !M) return; const t = b.dataset.t, i = MF.tip.indexOf(t); if (i >= 0) MF.tip.splice(i, 1); else MF.tip.push(t); muavinCiz(); });
@@ -143,6 +166,8 @@
     $('#mziMvGor').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !M || b.disabled) return; MF.bulgu = b.dataset.b === '1'; muavinCiz(); });
     $('#mziMvTemizle').addEventListener('click', mvTemizle);
     $('#mziMvKontrol').addEventListener('click', mvKontrol);
+    $('#mziMvManuel').addEventListener('click', mvManuelKontrol);
+    $('#mziMvMSonuc').addEventListener('click', e => { const b = e.target.closest('button[data-s]'); if (!b || !M || !MM) return; const t = b.dataset.s, i = MF.msonuc.indexOf(t); if (i >= 0) MF.msonuc.splice(i, 1); else MF.msonuc.push(t); muavinCiz(); });
     $('#mziMvExcel').addEventListener('click', () => { if (M) excel(`Muavin_${M.hesapKodu}`, '#mziMvTablo', 'Muavin', `Muavin Detayı · ${M.hesapKodu} ${M.hesapAdi}`); });
 
     // ---------------- MUAVİN · İLGİLİ KİŞİYE GÖNDER (8 Ara 2026) ----------------
@@ -155,12 +180,15 @@
     function mvBaglanti() {
         const q = []; if (DB) q.push('db=' + encodeURIComponent(DB)); q.push('muavin=' + encodeURIComponent(M.hesapKodu), 'mtip=' + encodeURIComponent(MF.tip.length ? MF.tip.join(',') : 'hepsi'));
         if (MF.ara.trim()) q.push('mara=' + encodeURIComponent(MF.ara.trim()));
+        if (MF.kaynak.length) q.push('mkay=' + MF.kaynak.join(',')); if (MM) q.push('mmk=' + (MF.msonuc.length ? encodeURIComponent(MF.msonuc.join(',')) : '1'));
         const taban = '/Rapor28?' + q.join('&'), sec = M.satirlar.filter(x => MF.sec.has(x._i)).map(mvSecAnahtar); if (!sec.length) return { url: taban, sigdi: true };
         const tam = taban + '&msec=' + encodeURIComponent(sec.join(',')); return tam.length <= 1500 ? { url: tam, sigdi: true } : { url: taban, sigdi: false };
     }
     const mvOzetMetin = () => {
         const l = mvSuz(), sec = M.satirlar.filter(x => MF.sec.has(x._i)), top = (a, k) => a.reduce((s, x) => s + x[k], 0), net = a => { const v = top(a, 'borc') - top(a, 'alacak'); return `${para(Math.abs(v))} ₺ ${v > 0 ? 'B' : v < 0 ? 'A' : ''}`.trim(); };
-        return `${M.hesapKodu} ${M.hesapAdi} · İşlem Tipi ${mvTipAd()}${MF.ara.trim() ? ` · Arama "${MF.ara.trim()}"` : ''} · ${l.length} Satır · Borç ${para(top(l, 'borc'))} ₺ · Alacak ${para(top(l, 'alacak'))} ₺ · Net ${net(l)}`
+        const mk = MM ? l.map(x => MM.get(mvAnahtar(x))).filter(Boolean) : [], kay = MF.kaynak.length === 1 ? ` · Kayıt Kaynağı ${MF.kaynak[0] === 'Manuel' ? 'Manuel Kayıt' : 'Modül Kaydı'}` : '';
+        const mkYazi = mk.length ? ` · Manuel Kayıt Kontrolü: ${MK_SIRA.slice(0, 3).map(s => s + ' ' + mk.filter(m => m.sonuc === s).length).join(' · ')}` : '';
+        return `${M.hesapKodu} ${M.hesapAdi} · İşlem Tipi ${mvTipAd()}${kay}${mkYazi}${MF.ara.trim() ? ` · Arama "${MF.ara.trim()}"` : ''} · ${l.length} Satır · Borç ${para(top(l, 'borc'))} ₺ · Alacak ${para(top(l, 'alacak'))} ₺ · Net ${net(l)}`
             + (sec.length ? ` · Seçili ${sec.length} Satır · Borç ${para(top(sec, 'borc'))} ₺ · Alacak ${para(top(sec, 'alacak'))} ₺ · Net ${net(sec)}` : '');
     };
     function mvGfOzet() { if (!M) return; const b = mvBaglanti(); $('#mziMvGfOzet').innerHTML = `<b>Gönderilecek Görünüm</b> · ${esc(mvOzetMetin()).replace(/ ₺/g, '&nbsp;₺')}${b.sigdi ? '' : ' <span class="text-danger">· Seçili Satır Sayısı Bağlantıya Sığmıyor; Seçim Yalnız Açıklamaya Yazılır</span>'}`; }
@@ -799,5 +827,6 @@
     if (qp.get('hesap') && qp.get('belge')) belgeAc(qp.get('hesap'), qp.get('belge'));
     // görev bağlantısı: /Rapor28?muavin=KOD[&mtip=R,Y|hepsi][&mara=arama][&msec=yevNo,…] → Muavin Detayı gönderildiği görünümle açılır
     const mk = qp.get('muavin');
-    if (mk) { const tp = qp.get('mtip'); muavinAc(mk, true, { tip: !tp || tp === 'hepsi' ? [] : tp.split(',').filter(t => ['R', 'Y', 'X', 'Boş'].includes(t)), ara: qp.get('mara') || '', sec: (qp.get('msec') || '').split(',').filter(Boolean), gorev: qp.has('mtip') }); }
+    if (mk) { const tp = qp.get('mtip'); muavinAc(mk, true, { tip: !tp || tp === 'hepsi' ? [] : tp.split(',').filter(t => ['R', 'Y', 'X', 'Boş'].includes(t)), ara: qp.get('mara') || '', sec: (qp.get('msec') || '').split(',').filter(Boolean), gorev: qp.has('mtip'),
+        kaynak: (qp.get('mkay') || '').split(',').filter(k => k === 'Manuel' || k === 'Modul'), mk: qp.has('mmk') ? (qp.get('mmk') || '').split(',').filter(s => s && s !== '1') : null }); }   /* mkay: kayıt kaynağı süzgeci · mmk: Manuel Kayıt Kontrolü açık (1) ya da seçili sonuçlar */
 })();

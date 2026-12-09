@@ -24,20 +24,31 @@ namespace WebApplication3.Controllers
         public IActionResult Index(string sekme)
         {
             ViewData["Title"] = "Müşteri Fiyat ve Kâr Oranları";
-            ViewBag.Sekme = new[] { "musteri", "ozet", "ortalama", "sorgu", "urunk", "uyari", "gider" }.Contains(sekme) ? sekme : "satici";   // 13 Kas 2026: dört salt okunur analiz sekmesi (ortalama, sorgu, urunk, uyari)
+            ViewBag.Sekme = new[] { "musteri", "ozet", "ortalama", "sorgu", "urunk", "uyari", "gider", "ekstre", "ambalaj" }.Contains(sekme) ? sekme : "satici";   // 13 Kas 2026: dört salt okunur analiz sekmesi (ortalama, sorgu, urunk, uyari)
             ViewBag.Yonetici = FiyatOrnek.Yonetici(Kod());
             ViewBag.Ben = OrnekVeri.KullaniciAdi(Kod());
             return View();
         }
 
+        /// <summary>8 Ara 2026 — ortak ürün tanımı: stok kodu → ortak ürün + ambalaj (Data/FiyatUrunTanim.cs). Stok kodları değişmez.</summary>
+        [HttpPost]
+        public IActionResult UrunTanimKaydet([FromBody] FiyatUrunTanim.Istek g)
+        {
+            var h = FiyatUrunTanim.Kaydet(g, Kod(), out var n);
+            return Json(new { success = h == null, message = h ?? (n == 0 ? "Değişiklik yok." : $"Ürün tanımları kaydedildi ({n} stok kodu)."), degisen = n, urunTanim = FiyatUrunTanim.Paket() });
+        }
+
         [HttpGet]
         public IActionResult Veri()
         {
+            // stok raporu paketi FiyatOrnek kilidi dışında okunur (stok raporu mamul maliyetini FiyatOrnek'ten alır)
+            var urunTanim = FiyatUrunTanim.Paket(); var ambalajMaliyet = FiyatUrunTanim.AmbalajPaketi();
             lock (FiyatOrnek.Kilit)
             {
                 return Json(new
                 {
                     success = true,
+                    urunTanim, ambalajMaliyet,
                     ben = new { ad = OrnekVeri.KullaniciAdi(Kod()), kod = Kod(), yonetici = FiyatOrnek.Yonetici(Kod()) },
                     uretici = FiyatOrnek.Uretici,
                     // 13 Kas 2026: zincir dinamik (üretici seçilir) + maliyet bileşenleri (toplu ambalaj maliyeti ve risk payı; kalem değerleri ürün satırında)

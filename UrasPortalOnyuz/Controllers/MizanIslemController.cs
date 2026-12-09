@@ -42,6 +42,13 @@ namespace WebApplication3.Controllers
             var b = MizanIslem.Ac(); var l = MizanIslem.Kontrol(b, hesapKodu);
             return Json(new { success = true, hesapKodu = hesapKodu ?? "", mukerrer = l.Count(x => x.Tur == "Mükerrer"), belirsiz = l.Count(x => x.Tur == "Belirsiz"), tersBakiye = l.Count(x => x.Tur == "Ters Bakiye"), manuel = l.Count(x => x.Tur == "Manuel Kayıt"), incelenen = (string.IsNullOrWhiteSpace(hesapKodu) ? MizanIslem.Tum(b) : MizanIslem.Satirlar(b, hesapKodu)).Count, bulgular = l.Select(MizanIslem.BulguDto).ToList() });
         }
+        /// <summary>8 Ara 2026 Manuel Kayıt Kontrolü: hesabın (boşsa bütün mizanın) manuel yevmiyeleri için sebep + Doğru / Yanlış / İncelenmeli (kural tabanlı).</summary>
+        [HttpGet]
+        public IActionResult ManuelKontrol(string db, string hesapKodu)
+        {
+            var l = MizanIslem.ManuelAnaliz(MizanIslem.Ac(), hesapKodu);
+            return Json(new { success = true, hesapKodu = hesapKodu ?? "", incelenen = l.Count, dogru = l.Count(x => x.Sonuc == "Doğru"), yanlis = l.Count(x => x.Sonuc == "Yanlış"), incelenmeli = l.Count(x => x.Sonuc == "İncelenmeli"), satirlar = l.Select(MizanIslem.ManuelDto).ToList() });
+        }
         [HttpGet]
         public IActionResult Veri(string db, string donem)
         {

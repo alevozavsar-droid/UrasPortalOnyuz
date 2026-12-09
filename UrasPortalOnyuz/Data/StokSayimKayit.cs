@@ -103,6 +103,17 @@ namespace WebApplication3.Data
             return (adet, null);
         }
 
+        /// <summary>8 Ara 2026 — Stok Sayım Raporu'nda onaylanan sayım (Data/StokSayimBelge.cs): satıra doğrudan "Onaylandı" kaydı yazar; Konsolide Stok Raporu fiili stoku ve Son Sayım tarihini bundan alır.</summary>
+        public static void OnayliYaz(string anahtar, decimal sayilan, string tarih, string belge, string sayan, string onaylayan, string not)
+        {
+            lock (Kilit)
+            {
+                var l = Yukle();
+                l.Add(new Sayim { Id = l.Count == 0 ? 1 : l.Max(x => x.Id) + 1, Anahtar = anahtar, Sayilan = Math.Round(sayilan, 3), Tarih = tarih, Not = not, Durum = Onayli, Belge = belge, Giren = sayan, GirisZamani = DateTime.Now, Onaylayan = onaylayan, OnayZamani = DateTime.Now });
+                Yaz();
+            }
+        }
+
         /// <summary>Bir stok satırının bütün sayım kayıtlarını siler (kullanıcının eklediği ürün / demirbaş silinince). Dönen değer: silinen kayıt sayısı.</summary>
         public static int AnahtarSil(string anahtar)
         {

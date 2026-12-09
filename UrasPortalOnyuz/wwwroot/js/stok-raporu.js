@@ -66,6 +66,9 @@
   let KART = [], TB = [], AYLAR = [], AY = new URLSearchParams(location.search).get('ay') || '', TOL = null;   // uyum kontrolü: stok kartları, tüketim belgeleri, Kontrol Ayı, Tolerans
   let HG = new URLSearchParams(location.search).get('gorunum') === 'stok' ? 's' : 'a';   // Aylık Stok Hareketleri görünümü: a = Aylık Hareket · s = Stok ve Uyum
   let ESIK = new Map(), TASLAK_E = {};   // stok eşikleri: kart anahtarı → girilen eşik · kaydedilmemiş girişler
+  let TEDARIK = new Map();   // 9 Ara 2026 — stok kodu → tedarik tanımı (tedarikçiler, Türkiye'de satışı, ürüne özel kritik stok formülü; Data/StokTanimKayit.cs › Tedarik; stok kartı penceresinden girilir)
+  const anaTed = kod => { const t = TEDARIK.get(kod), a = t && (t.tedarikciler || []).find(x => x.ana); return a ? a.ad : ''; };   // ürünün ana tedarikçisi (girildiyse plandaki tedarikçinin yerine geçer)
+  let KURAL = new Map(), TEDULKE = new Map(), GERCEK = new Map();   // kritik stok kuralları: tedarik ülkesi → kural · tedarikçi → ülke · ülke → gerçekleşen ortalama termin
   let ONAYLI = new Map(), KULLANICI = '';   // satır anahtarı → kayıtlı onaylı sayım (16 Kas 2026: Sayım ve Sayım Onayı sekmeleri kaldırıldı; önceden onaylanmış kayıt varsa geçerli kalır)
   const H = { farkli: false, riskli: false, incele: false, ay: false, azalan: false, azalanM: false, uyF: false, uyM: false, uyS: false };            // Sayım ve Risk sekmesinde hızlı süzgeç
   const DURUM = {};
@@ -81,19 +84,22 @@
   function hazirla() {
     Object.assign(AYAR, V.ayar || {});
     // kayıtlı sayımlar (sekmeler kaldırılmadan önce girilmiş olabilir): satır başına en son ONAYLANAN sayım geçerlidir; ekrandan yeni sayım girilmez
-    ONAYLI = new Map();
+    TEDARIK = new Map((V.tedarikler || []).map(t => [t.kod, t]));
+    ONAYLI = new Map(); const ACIKSAYIM = new Map((V.sayimDurum || []).map(k => [k.anahtar, k]));   /* Stok Sayım Raporu'nda açık / onay bekleyen sayımdaki satırlar */
     (V.sayimlar || []).forEach(k => { if (k.durum === 'Onaylandı') { const o = ONAYLI.get(k.anahtar); if (!o || String(k.onayZamani) > String(o.onayZamani)) ONAYLI.set(k.anahtar, k); } });
     S = V.satirlar.concat(ekSatir()).map(s0 => {
       const sKey = s0.sirket + '|' + s0.depoKod + '|' + s0.kod + '|' + (s0.lot || ''), o = ONAYLI.get(sKey);
       // onaylı sayım varsa fiili stok odur: sayılan = onaylanan miktar, sayım sonrası giriş / çıkış sıfır; sayımda girilen bloke / karantina, konum ve SKT de satıra işlenir. Muhasebe (R) değerleri değişmez.
-      const s = o ? Object.assign({}, s0, { sayilan: o.sayilan, giris: 0, cikis: 0, sayimTarihi: o.tarih, sayimBelge: o.belge }, o.bloke != null ? { bloke: o.bloke } : {}, o.konum ? { konum: o.konum } : {}, o.skt ? { skt: o.skt } : {}) : s0;
+      const s = o ? Object.assign({}, s0, { sayilan: o.sayilan, giris: 0, cikis: 0, sayimTarihi: o.tarih, sayimBelge: o.belge, sayimSorumlu: o.giren || '', sayimOnaylayan: o.onaylayan || '' }, o.bloke != null ? { bloke: o.bloke } : {}, o.konum ? { konum: o.konum } : {}, o.skt ? { skt: o.skt } : {}) : s0;
       const fiili = s.sayilan + s.giris - s.cikis, x = fiili - s.rMiktar, rDeger = s.rMiktar * s.rMaliyet, fDeger = fiili * s.fMaliyet;
       const kullan = (s.konum === 'Depoda' || s.konum === 'Dış Depoda') && s.mulkiyet === 'Gruba Ait', kMiktar = kullan ? Math.max(0, fiili - s.bloke - s.rezerve) : 0;
-      return Object.assign({}, s, { fiili, x, xYuzde: s.rMiktar ? x / Math.abs(s.rMiktar) * 100 : 0, rDeger, fDeger, xDeger: fDeger - rDeger, mEtki: x * s.rMaliyet, malEtki: fiili * (s.fMaliyet - s.rMaliyet), kMiktar, kDeger: kMiktar * s.fMaliyet,
-        sKey, depoTam: s.depoKod + ' · ' + s.depo, anahtar: s.sirket + '|' + s.depoKod + '|' + s.kod, _ara: kucuk([s.kod, s.ad, s.lot, s.sirket, s.depo, s.tip, s.sayimBelge, s.tedarikci, s.dm ? [s.dm.marka, s.dm.model, s.dm.seriNo, s.dm.zimmet, s.dm.yer].join(' ') : ''].join(' ')) });
+      return Object.assign({}, s, { sayimDurum: ACIKSAYIM.has(sKey) ? ACIKSAYIM.get(sKey).durum + ' · ' + ACIKSAYIM.get(sKey).belge : s.sayimTarihi ? 'Onaylandı' : '', fiili, x, xYuzde: s.rMiktar ? x / Math.abs(s.rMiktar) * 100 : 0, rDeger, fDeger, xDeger: fDeger - rDeger, mEtki: x * s.rMaliyet, malEtki: fiili * (s.fMaliyet - s.rMaliyet), kMiktar, kDeger: kMiktar * s.fMaliyet,
+        fTarih: s.sayimTarihi || (s.ek ? s.sonHareket : ''), fKaynak: s.sayimTarihi ? (o ? 'Onaylı Sayım' : 'Sayım') : s.ek ? 'Kayıt Girişi' : '',   /* 8 Ara 2026: fiili stokun en son güncellendiği tarih (sayım; kullanıcının eklediği üründe kayıt girişi) */
+        sKey, depoTam: s.depoKod + ' · ' + s.depo, anahtar: s.sirket + '|' + s.depoKod + '|' + s.kod, tedarikci: anaTed(s.kod) || s.tedarikci || '', _ara: kucuk([s.kod, s.ad, s.lot, s.sirket, s.depo, s.tip, s.sayimBelge, anaTed(s.kod) || s.tedarikci, s.dm ? [s.dm.marka, s.dm.model, s.dm.seriNo, s.dm.zimmet, s.dm.yer].join(' ') : ''].join(' ')) });
     });
     // STOK EŞİKLERİ (Tüketim ve Yeterlilik'te girilir): girilen kritik stok ve tedarik süresi planın örnek değerinin yerine geçer; minimum ve hedef stok girilmişse hesaplananın yerine kullanılır (hesapla)
     ESIK = new Map((V.esikler || []).map(e => [e.anahtar, e]));
+    KURAL = new Map((V.kurallar || []).map(k => [k.ulke, k])); TEDULKE = new Map((V.tedUlke || []).map(u => [u.tedarikci, u.ulke]));
     // kullanıcının eklediği ürünler (demirbaş dışı) için tüketimi sıfır plan satırı açılır: eşikleri girilebilsin
     const planVar = new Set(V.planlar.map(p => p.sirket + '|' + p.depoKod + '|' + p.kod)), ekPlan = [];
     (V.urunler || []).forEach(u => {
@@ -102,11 +108,57 @@
         guvenlik: 0, tedarikGun: 0, acikAlim: 0, acikTarih: '', yoldaki: 0, yoldakiTarih: '', tedarikci: u.tedarikci || '', sorumlu: '', maliyet: u.maliyet || 0 });
     });
     P = V.planlar.concat(ekPlan).map(p => {
-      const anahtar = p.sirket + '|' + p.depoKod + '|' + p.kod, e = ESIK.get(anahtar) || null;
+      const anahtar = p.sirket + '|' + p.depoKod + '|' + p.kod, e = ESIK.get(anahtar) || null, td = TEDARIK.get(p.kod) || null, ted = anaTed(p.kod) || p.tedarikci || '';
       return Object.assign({}, p, { tuketim: p.tuketimR + p.tuketimX, depoTam: p.depoKod + ' · ' + p.depo, anahtar, esik: e, guvenlik0: p.guvenlik, tedarikGun0: p.tedarikGun, guvenlik: e && e.kritik != null ? e.kritik : p.guvenlik, tedarikGun: e && e.tedarikGun != null ? e.tedarikGun : p.tedarikGun,
-        _ara: kucuk([p.kod, p.ad, p.sirket, p.depo, p.tip, p.tedarikci].join(' ')) });
+        tedarikci0: p.tedarikci || '', tedarikci: ted, td, trSatis: td && td.trSatis ? td.trSatis : '', _ara: kucuk([p.kod, p.ad, p.sirket, p.depo, p.tip, ted, td ? td.tedarikciler.map(x => x.ad).join(' ') : ''].join(' ')) });
     });
     uyumHazirla(); hesapla();
+  }
+  // ---------- KRİTİK STOK KURALLARI (8 Ara 2026; kullanıcı: "kritik stoklar manuel de girilebilsin veya otomatik: tedarikçi ülkelerine göre termin süresi girelim,
+  //   termin süresi ve aylık tüketime göre kritik stok… Çin'den 3-4 ayda geliyor, 1'er ay ara ile 2 sipariş veya 3 aylık tüketim için bir sipariş… iç piyasada son 3 aylık tüketim ortalamasının 1,5 katı") ----------
+  // Kural tedarik ülkesi başınadır (Data/StokTanimKayit.cs › Kural); ürünün ülkesi tedarikçisinden gelir (Tedarikçi Ülkeleri). Ülkesi girilmemiş tedarikçiye "Varsayılan" kuralı (varsa) uygulanır.
+  //   Aylık ortalama  = son N TAM ayın fiili tüketim ortalaması (içinde bulunulan ay sayılmaz; tüketim belgesi yoksa dönem günlük ortalaması × 30).
+  //   Kritik stok     = yöntem "Termin": aylık ortalama × (termin günü / 30) × katsayı · yöntem "Katsayi": aylık ortalama × katsayı.
+  //   Termin          = girilen termin süresi; "Gerçekleşeni Kullan" işaretliyse ve giriş belgelerinde sipariş tarihi varsa gerçekleşen ortalama (sipariş → depo girişi).
+  //   Minimum stok    = kritik stok + aylık ortalama × sipariş aralığı (ay; boşsa 1) — BENİM VARSAYIMIM (kullanıcı tanımlamadı).
+  //   Hedef stok      = kritik stok + aylık ortalama × sipariş kapsamı (ay; boşsa sipariş adedi × aralık, o da yoksa 1).
+  //   Sipariş planı   = sipariş adedi × (aylık ortalama × kapsam / adet), sipariş aralığı kadar arayla.
+  // Kartta elle girilen Kritik Stok / Tedarik Süresi / Minimum / Hedef (stok eşikleri) kuralın önündedir.
+  const VARSAYILAN = 'Varsayılan';
+  function gercekTerminHazirla() {
+    const t = {}; (V.girisler || []).forEach(g => { const sp = g.siparisTarih || g.siparis; if (!sp || !g.tedarikci) return; const u = TEDULKE.get(g.tedarikci) || VARSAYILAN, o = t[u] || (t[u] = { gun: 0, n: 0 }); o.gun += Math.max(0, gunFark(sp, g.tarih)); o.n++; });
+    GERCEK = new Map(Object.keys(t).map(u => [u, { gun: Math.round(t[u].gun / t[u].n), n: t[u].n }]));
+  }
+  // 9 Ara 2026 — ÜRÜNE ÖZEL FORMÜL (kullanıcı: "kritik stok … otomatik hangi formül ile hesaplanacak söylemeliyim"): stok kartı penceresinde ürün için hesap yöntemi seçilirse
+  //   (Termin Süresi × Aylık Tüketim ya da Aylık Tüketim × Katsayı) kural o üründe tedarik ülkesi kuralının yerine geçer ("Ürüne Özel"). Yöntem seçilmemişse ülke kuralı geçerlidir;
+  //   ana tedarikçinin ülkesi ve termin günü girildiyse ülke eşlemesinin ve kuraldaki terminin önündedir. td: taslak tanım (pencere önizlemesi); verilmezse kayıtlı tanım.
+  const OZEL = 'Ürüne Özel';
+  function kuralHesap(p, kart, td) {
+    if (td === undefined) td = TEDARIK.get(p.kod) || null;
+    const ana = td && (td.tedarikciler || []).find(x => x.ana) || null, ted = (ana && ana.ad) || p.tedarikci0 || '';
+    p.ulke = ana && ana.ulke ? ana.ulke : ted ? (TEDULKE.get(ted) || '') : '';
+    const ozel = td && td.yontem ? { yontem: td.yontem, terminGun: td.terminGun != null ? td.terminGun : ana ? ana.terminGun : null, tuketimAy: td.tuketimAy || 3, katsayi: td.katsayi || 1, siparisAdet: td.siparisAdet, siparisAralikAy: td.siparisAralikAy, kapsamAy: td.kapsamAy, gerceklesenKullan: false } : null;
+    if (!ozel && !ted) return null;
+    const k = ozel || KURAL.get(p.ulke) || KURAL.get(VARSAYILAN); if (!k) return null;
+    const buAy = String(V.bugun).slice(0, 7), aylar = AYLAR.filter(a => a < buAy).slice(0, k.tuketimAy || 3);   // AYLAR yeniden eskiye sıralı
+    const belgeli = kart && aylar.length && aylar.some(a => kart.ayTuk[a]), ort = belgeli ? aylar.reduce((t, a) => t + (kart.ayTuk[a] || 0), 0) / aylar.length : (p.gunluk || 0) * 30;
+    const ulkeAd = ozel ? OZEL : KURAL.has(p.ulke) ? p.ulke : VARSAYILAN, ger = ozel ? null : GERCEK.get(ulkeAd), termin = k.gerceklesenKullan && ger ? ger.gun : !ozel && ana && ana.terminGun != null ? ana.terminGun : k.terminGun, kat = +k.katsayi || 1;
+    const adet = k.siparisAdet || 1, aralikAy = k.siparisAralikAy != null ? +k.siparisAralikAy : 1, kapsamAy = k.kapsamAy != null ? +k.kapsamAy : (k.siparisAdet ? adet * (aralikAy || 1) : 1);
+    const kritik = k.yontem === 'Katsayi' ? ort * kat : ort * ((termin || 0) / 30) * kat;
+    return { kural: k, ulke: ulkeAd, ort, ayAdet: belgeli ? aylar.length : 0, termin: termin == null ? null : termin, gercek: ger || null, kat, kritik, adet, aralikAy, kapsamAy, siparis: ort * kapsamAy / adet };
+  }
+  /** kuralın tek satırlık özeti: "105 Gün × 1" ya da "Tüketim × 1,5" */
+  const kuralOzet = kr => kr.kural.yontem === 'Katsayi' ? 'Tüketim × ' + sayE(kr.kat) : (kr.termin == null ? '—' : say(kr.termin, 0) + ' Gün') + ' × ' + sayE(kr.kat);
+  const kuralIpucu = (p, kr) => `${kr.ulke} Kuralı · Aylık Ortalama ${mikE(kr.ort, p.birim)} (${kr.ayAdet ? 'Son ' + kr.ayAdet + ' Ay' : 'Dönem Ortalaması'}) · Kritik Stok ${mikE(kr.kritik, p.birim)} = ${kr.kural.yontem === 'Katsayi' ? 'Aylık Ortalama × ' + sayE(kr.kat) : 'Aylık Ortalama × ' + say(kr.termin || 0, 0) + ' Gün / 30 × ' + sayE(kr.kat)}${kr.gercek ? ' · Gerçekleşen Termin ' + kr.gercek.gun + ' Gün (' + kr.gercek.n + ' Giriş)' : ''}`;
+  const siparisYazi = (p, kr) => `${kr.adet} Sipariş × ${mikE(kr.siparis, p.birim)}${kr.adet > 1 ? ' · ' + sayE(kr.aralikAy) + ' Ay Ara' : ''}`;
+
+  /** otomatik ve yürürlükteki eşikler: elle girilen (e) > kural (kr) > plan değeri. Dönen: { guvenlik, tedarikGun, oto, minStok, hedef } (hesapla ve stok kartı penceresi önizlemesi) */
+  function esikHesap(p, kr, e) {
+    const g0 = kr ? kr.kritik : p.guvenlik0, t0 = kr && kr.termin != null ? kr.termin : p.tedarikGun0;
+    const guvenlik = e && e.kritik != null ? e.kritik : g0, tedarikGun = e && e.tedarikGun != null ? e.tedarikGun : t0;
+    const oto = kr ? { kritik: g0, tedarikGun: t0, minimum: guvenlik + kr.ort * kr.aralikAy, hedef: guvenlik + kr.ort * kr.kapsamAy }
+      : { kritik: p.guvenlik0, tedarikGun: p.tedarikGun0, minimum: guvenlik + p.gunluk * tedarikGun, hedef: p.gunluk * AYAR.hedefGun + guvenlik };
+    return { guvenlik, tedarikGun, oto, minStok: e && e.minimum != null ? e.minimum : oto.minimum, hedef: e && e.hedef != null ? e.hedef : oto.hedef };
   }
   /** eşiklere bağlı durumlar ve tüketim / yeterlilik hesabı (eşik değişince yeniden çalışır) */
   function hesapla() {
@@ -115,16 +167,18 @@
       s.mDurum = s.rMiktar < 0 || s.fiili < 0 ? 'Negatif Stok' : Math.abs(s.x) <= 0.001 ? 'Eşit' : s.x > 0 ? 'Fiili Fazla' : 'Fiili Eksik';   // fark yönü (X); fark bir sorun sayılmaz
       s.sktKalan = s.sktTakibi && s.skt ? gunFark(bugun, s.skt) : null;
       s.sktDurum = !s.sktTakibi ? 'Uygulanmaz' : s.sktKalan === null ? 'SKT Eksik' : s.sktKalan < 0 ? 'SKT Geçmiş' : s.sktKalan <= AYAR.sktGun ? 'SKT Yaklaşıyor' : 'Uygun';
+      s.fGun = s.fTarih ? Math.max(0, gunFark(s.fTarih, bugun)) : null;
       s.hGun = s.sonHareket ? gunFark(s.sonHareket, bugun) : null; s.hDurum = s.hGun === null ? 'Hareket Yok' : s.hGun >= AYAR.atilGun ? 'Atıl' : s.hGun >= AYAR.yavasGun ? 'Yavaş' : 'Aktif';
       s.riskli = s.mDurum === 'Negatif Stok' || s.sktDurum === 'SKT Geçmiş' || s.sktDurum === 'SKT Yaklaşıyor' || s.hDurum !== 'Aktif' || s.bloke > 0;
       kul[s.anahtar] = (kul[s.anahtar] || 0) + s.kMiktar; muhS[s.anahtar] = (muhS[s.anahtar] || 0) + s.rMiktar; fiS[s.anahtar] = (fiS[s.anahtar] || 0) + s.fiili;
     });
-    const ufuk = gunEkle(bugun, AYAR.hedefGun), oncelik = {};
+    const ufuk = gunEkle(bugun, AYAR.hedefGun), oncelik = {}, kartP = new Map(); KART.forEach(k => { if (k.plan) kartP.set(k.plan, k); }); gercekTerminHazirla();
     P.forEach(p => {
       p.kullan = kul[p.anahtar] || 0; p.gunluk = AYAR.donemGun ? p.tuketim / AYAR.donemGun : 0; p.ay30 = p.gunluk * 30; p.yeterlilik = p.gunluk > 0 ? p.kullan / p.gunluk : null;
       // otomatik eşikler (giriş kutularında soluk yazılır) ve yürürlükteki eşikler: girilen değer varsa o, yoksa otomatik. Kritik stok = güvenlik stoku.
-      p.oto = { kritik: p.guvenlik0, tedarikGun: p.tedarikGun0, minimum: p.guvenlik + p.gunluk * p.tedarikGun, hedef: p.gunluk * AYAR.hedefGun + p.guvenlik };
-      p.minStok = p.esik && p.esik.minimum != null ? p.esik.minimum : p.oto.minimum; p.hedef = p.esik && p.esik.hedef != null ? p.esik.hedef : p.oto.hedef;
+      // KRİTİK STOK KURALI (8 Ara 2026): tedarik ülkesinin kuralı varsa otomatik kritik stok, tedarik süresi, minimum ve hedef stok kuraldan gelir; kartta elle girilen eşik her zaman önde.
+      const kr = kuralHesap(p, kartP.get(p)); p.kr = kr;
+      Object.assign(p, esikHesap(p, kr, p.esik));
       p.fiiliStok = fiS[p.anahtar] || 0; p.durum = p.fiiliStok < p.guvenlik ? 'Kritik' : p.fiiliStok < p.minStok ? 'Minimum Altı' : 'Yeterli';   // stok durumu (uyum sekmelerindeki kart durumuyla aynı kural)
       // gecikmiş ya da hedef dönem sonrasına kalan alım net stok pozisyonuna eklenmez
       p.uygunAcik = p.acikAlim && p.acikTarih >= bugun && p.acikTarih <= ufuk ? p.acikAlim : 0; p.uygunYol = p.yoldaki && p.yoldakiTarih >= bugun && p.yoldakiTarih <= ufuk ? p.yoldaki : 0;
@@ -153,7 +207,7 @@
       k.satirlar.push(s); k.muhMiktar += s.rMiktar; k.muhBedel += s.rDeger; k.fiiliMiktar += s.fiili; k.fiiliBedel += s.fDeger;
     });
     KART = [...km.values()];
-    KART.forEach(k => { k.sayimli = k.satirlar.some(s => s.sayimOnayli); k.ayTuk = {}; k.ayTukM = {}; k.maliyet = Math.abs(k.fiiliMiktar) > 1e-9 ? k.fiiliBedel / k.fiiliMiktar : k.satirlar[0].fMaliyet; k.maliyetR = Math.abs(k.muhMiktar) > 1e-9 ? k.muhBedel / k.muhMiktar : k.satirlar[0].rMaliyet; k.fark = k.fiiliMiktar - k.muhMiktar; k.farkBedel = k.fiiliBedel - k.muhBedel; k.farkYuzde = k.muhBedel ? k.farkBedel / Math.abs(k.muhBedel) * 100 : 0; k.lot = k.satirlar.length === 1 ? k.satirlar[0].lot : k.satirlar.length + ' Parti'; });
+    KART.forEach(k => { const st = k.satirlar.map(s => s.fTarih).filter(Boolean).sort(); k.sonSayim = st[st.length - 1] || ''; k.ilkSayim = st[0] || ''; k.sayimli = k.satirlar.some(s => s.sayimOnayli); k.ayTuk = {}; k.ayTukM = {}; k.maliyet = Math.abs(k.fiiliMiktar) > 1e-9 ? k.fiiliBedel / k.fiiliMiktar : k.satirlar[0].fMaliyet; k.maliyetR = Math.abs(k.muhMiktar) > 1e-9 ? k.muhBedel / k.muhMiktar : k.satirlar[0].rMaliyet; k.fark = k.fiiliMiktar - k.muhMiktar; k.farkBedel = k.fiiliBedel - k.muhBedel; k.farkYuzde = k.muhBedel ? k.farkBedel / Math.abs(k.muhBedel) * 100 : 0; k.lot = k.satirlar.length === 1 ? k.satirlar[0].lot : k.satirlar.length + ' Parti'; });
     TB = (V.belgeler || []).map(t => {
       const k = km.get(t.sirket + '|' + t.depoKod + '|' + t.kod) || null, m = k ? k.maliyet : 0, mR = k ? k.maliyetR : 0;
       return Object.assign({}, t, { kart: k, ay: t.tarih.slice(0, 7), ad: k ? k.ad : '', birim: k ? k.birim : '', tip: k ? k.tip : '', depoTam: k ? k.depoTam : '', anaGrup: k ? k.anaGrup : '', grup: k ? k.grup : '', sinif: k ? k.sinif : '', urunGrubu: k ? k.urunGrubu : '', seri: k ? k.seri : '', maliyet: m,
@@ -238,6 +292,14 @@
   const AGAC = () => [L('anaGrup', 'Faaliyet Ana Grubu', 120, r => r.anaGrup, { gizli: 1 }), L('fGrup', 'Faaliyet Grubu', 130, r => r.grup, { gz: 'hadmt' }), L('sinif', 'Ürün Sınıfı', 104, r => r.sinif, { gizli: 1 }), L('urunGrubu', 'Ürün Grubu', 110, r => r.urunGrubu, { gizli: 1 }), L('seri', 'Ürün Serisi', 110, r => r.seri, { gizli: 1 })];
   const sktHucre = r => !r.sktTakibi ? '—' : cift(tarih(r.skt) || '—', r.sktKalan === null ? '' : r.sktKalan < 0 ? `<span class="kirmizi">${-r.sktKalan} Gün Geçti</span>` : r.sktKalan + ' Gün');
   const hareketHucre = r => r.sonHareket ? cift(tarih(r.sonHareket), r.hGun + ' Gün') : '—';
+  // 8 Ara 2026 (kullanıcı: "en son fiili stok sayım güncelleme tarihlerini ekleyelim"): Son Sayım = fiili stokun en son sayımla güncellendiği tarih + üzerinden geçen gün.
+  //   Stok satırında tek tarih (sayimHucre); stok kartı / ürün birden çok satırı toplar → en son tarih, satırlar farklı günde sayıldıysa altında en eski (sayimAralik). Dipte en son tarih (sayimDip).
+  const SAYIM_AC = 'Fiili stokun en son sayımla güncellendiği tarih ve üzerinden geçen gün';
+  const sayimHucre = r => r.fTarih ? `<span title="${esc(r.fKaynak + (r.sayimBelge ? ' · ' + r.sayimBelge : '') + (r.sayimSorumlu ? ' · ' + r.sayimSorumlu : '') + (r.sayimDurum ? ' · ' + r.sayimDurum : ''))}">${cift(tarih(r.fTarih), r.fGun + ' Gün')}</span>` : '—';
+  const sayimAralik = r => r.sonSayim ? cift(tarih(r.sonSayim), r.ilkSayim && r.ilkSayim !== r.sonSayim ? 'En Eski ' + tarih(r.ilkSayim) : Math.max(0, gunFark(r.sonSayim, V.bugun)) + ' Gün') : '—';
+  const sayimDip = f => rows => { const t = rows.map(f).filter(Boolean).sort(); return t.length ? `<span title="Listedeki en son sayım · en eski ${tarih(t[0])}">${tarih(t[t.length - 1])}</span>` : ''; };
+  const SAYIM_S = o => D('fTarih', 'Son Sayım', 112, r => r.fTarih, kume(FII, Object.assign({ h: sayimHucre, ac: SAYIM_AC, tf: sayimDip(r => r.fTarih) }, o || {})));
+  const SAYIM_K = (g, o) => D('sonSayim', 'Son Sayım', 116, r => r.sonSayim, kume(g, Object.assign({ h: sayimAralik, ac: SAYIM_AC + '; birden çok parti / depo varsa en son ve en eski sayım', tf: sayimDip(r => r.sonSayim) }, o || {})));
 
   // ---------- UYUM KONTROLÜ: sütunlar ----------
   // Bu sekmelerde miktarlar birimsiz yazılır (çok sayıda miktar sütunu sığsın diye), birim ayrı sütundadır; dip toplam tek birim süzülüyken birimiyle yazılır.
@@ -279,6 +341,7 @@
       const a = k.kod + '|' + k.tip; let x = m.get(a);
       if (!x) m.set(a, x = { a, kod: k.kod, ad: k.ad, tip: k.tip, anaGrup: k.anaGrup, grup: k.grup, sinif: k.sinif, urunGrubu: k.urunGrubu, seri: k.seri, birim: k.birim, sirketler: new Set(), kart: 0,
         stok: 0, oteki: 0, deger: 0, minStok: 0, kritikStok: 0, ortAy: 0, onc: 0, gir: 0, tuk: 0, son: 0, kayit: 0, uyumsuzKart: 0, satisBek: 0, satisCikis: 0, satisKart: 0, satisUyumsuz: 0, dayanak: new Set(), ay: {} });
+      if (k.sonSayim && k.sonSayim > (x.sonSayim || '')) x.sonSayim = k.sonSayim; if (k.ilkSayim && (!x.ilkSayim || k.ilkSayim < x.ilkSayim)) x.ilkSayim = k.ilkSayim;
       x.sirketler.add(k.sirket); x.kart++; x.minStok += k.minStok; x.kritikStok += k.kritikStok;
       x.stok += muh ? k.muhMiktar : k.fiiliMiktar; x.oteki += muh ? k.fiiliMiktar : k.muhMiktar; x.deger += muh ? k.muhBedel : k.fiiliBedel;
       x.ortAy += k.plan ? ((muh ? k.plan.gunlukR : k.plan.gunluk) || 0) * 30 : 0; x.tuk += (muh ? k.tukM : k.tukF) || 0;
@@ -327,7 +390,7 @@
       L('stokUyum', muh ? 'Stok Uyumu' : 'Sayım Uyumu', 106, r => r.stokUyum, kume(STK, { tek: 1, h: r => rozet(r.stokUyum, r.stokAc) })),
       QS('degisim', 'Değişim', 80, r => r.degisim, kume(STK, { gizli: 1, ac: 'Değişim = ay sonu − önceki ay sonu' }), 1), Y('degisimY', 'Değişim %', 68, r => r.degisimY, () => '', kume(STK, { gizli: 1, h: r => r.degisim === null ? '—' : yonY(r.degisimY) })),
       ...satis,
-      QS('stok', muh ? 'Muhasebe Stoku (R)' : 'Fiili Stok', 88, r => r.stok, kume(GNC, { h: r => `<b>${sayE(r.stok)}</b>` })), QS('oteki', muh ? 'Fiili Stok' : 'Muhasebe Stoku (R)', 88, r => r.oteki, kume(GNC, { gizli: muh ? 1 : 0 })),
+      ...(muh ? [] : [SAYIM_K(GNC)]), QS('stok', muh ? 'Muhasebe Stoku (R)' : 'Fiili Stok', 88, r => r.stok, kume(GNC, { h: r => `<b>${sayE(r.stok)}</b>` })), QS('oteki', muh ? 'Fiili Stok' : 'Muhasebe Stoku (R)', 88, r => r.oteki, kume(GNC, { gizli: muh ? 1 : 0 })),
       N('yeterlilikAy', 'Yeterlilik (Ay)', 80, r => r.yeterlilikAy === null ? 99999 : r.yeterlilikAy, 1, kume(GNC, { top: 0, h: r => r.yeterlilikAy === null ? '—' : `<b class="${r.yeterlilikAy < 1 ? 'kirmizi' : ''}">${say(r.yeterlilikAy, 1)}</b>` })),
       D('tukenme', 'Tahmini Tükenme', 92, r => r.tukenme, kume(GNC, { gizli: muh ? 1 : 0 })), L('egilim', 'Stok Eğilimi', 130, r => r.egilim, kume(GNC, { tek: 1, h: r => rozet(r.egilim) })),
       QS('minStok', 'Minimum Stok', 86, r => r.minStok, { top: 0, gizli: 1 }), QS('kritikStok', 'Kritik Stok', 86, r => r.kritikStok, { top: 0, gizli: 1 }), TL('deger', muh ? 'Muhasebe Değeri (₺)' : 'Fiili Değer (₺)', 104, r => r.deger, { gizli: 1 })
@@ -362,7 +425,7 @@
         ...KIMLIK(), L('depo', 'Depo', 124, r => r.depoTam, { h: r => esc(r.depo), gizli: 1 }), M('lot', 'Parti / Lot', 88, r => r.lot, { tek: 1, gizli: 1 }), ...AGAC().map(c => Object.assign(c, { gizli: 1, gz: '' })), BIRIM(),
         N('maliyet', 'Birim Maliyet (₺)', 86, r => r.maliyet, 2, { top: 0, gizli: 1 }),
         QS('muhMiktar', 'Miktar', 82, r => r.muhMiktar, kume(GMUH, { gr: 's' })), TL('muhBedel', 'Değer (₺)', 98, r => r.muhBedel, kume(GMUH, { gr: 's' })),
-        QS('fiiliMiktar', 'Miktar', 82, r => r.fiiliMiktar, kume(GFII, { gr: 's', h: r => `<b>${sayE(r.fiiliMiktar)}</b>` })), TL('fiiliBedel', 'Değer (₺)', 98, r => r.fiiliBedel, kume(GFII, { gr: 's', h: r => `<b>${tl(r.fiiliBedel)}</b>` })),
+        SAYIM_K(GFII, { gr: 's' }), QS('fiiliMiktar', 'Miktar', 82, r => r.fiiliMiktar, kume(GFII, { gr: 's', h: r => `<b>${sayE(r.fiiliMiktar)}</b>` })), TL('fiiliBedel', 'Değer (₺)', 98, r => r.fiiliBedel, kume(GFII, { gr: 's', h: r => `<b>${tl(r.fiiliBedel)}</b>` })),
         QS('fark', 'Miktar', 84, r => r.fark, kume(FRK, { gr: 's' }), 1), TL('farkBedel', 'Değer (₺)', 104, r => r.farkBedel, kume(FRK, { gr: 's', h: r => yon(r.farkBedel, tl(r.farkBedel)) })),
         Y('farkYuzde', 'Fark %', 58, r => r.farkYuzde, () => '', kume(FRK, { gizli: 1, h: r => yonY(r.farkYuzde) })),
         QS('minStok', 'Minimum Stok', 80, r => r.minStok, kume(DRM, { gizli: 1 })), QS('kritikStok', 'Kritik Stok', 78, r => r.kritikStok, kume(DRM, { gizli: 1 })),
@@ -393,7 +456,7 @@
         N('uretimYili', 'Üretim Yılı', 62, r => (r.dm && r.dm.uretimYili) || 0, 0, kume(DMB, { top: 0, gizli: 1, h: r => r.dm && r.dm.uretimYili ? String(r.dm.uretimYili) : '—' })), M('kapasite', 'Kapasite', 96, r => (r.dm && r.dm.kapasite) || '', kume(DMB)),
         D('alimTarihi', 'Alım Tarihi', 84, r => (r.dm && r.dm.alimTarihi) || ''), L('tedarikci', 'Tedarikçi', 110, r => r.tedarikci, { gizli: 1 }),
         QS('rMiktar', 'Adet', 56, r => r.rMiktar, kume(MUH)), TL('rDeger', 'Değer (₺)', 96, r => r.rDeger, kume(MUH)),
-        QS('fiili', 'Adet', 56, r => r.fiili, kume(FII, { h: r => `<b>${sayE(r.fiili)}</b>` })), N('fMaliyet', 'Birim Bedel (₺)', 92, r => r.fMaliyet, 2, kume(FII, { top: 0 })), TL('fDeger', 'Değer (₺)', 100, r => r.fDeger, kume(FII, { h: r => `<b>${tl(r.fDeger)}</b>` })),
+        SAYIM_S({ gizli: 1 }), QS('fiili', 'Adet', 56, r => r.fiili, kume(FII, { h: r => `<b>${sayE(r.fiili)}</b>` })), N('fMaliyet', 'Birim Bedel (₺)', 92, r => r.fMaliyet, 2, kume(FII, { top: 0 })), TL('fDeger', 'Değer (₺)', 100, r => r.fDeger, kume(FII, { h: r => `<b>${tl(r.fDeger)}</b>` })),
         L('dDurum', 'Durum', 96, r => (r.dm && r.dm.durum) || '', { tek: 1, h: r => r.dm && r.dm.durum ? rozet(r.dm.durum) : '—' }), M('zimmet', 'Zimmet / Sorumlu', 108, r => (r.dm && r.dm.zimmet) || ''),
         D('garantiBitis', 'Garanti Bitiş', 86, r => (r.dm && r.dm.garantiBitis) || '', { gizli: 1 }), D('sonBakim', 'Son Bakım', 84, r => (r.dm && r.dm.sonBakim) || '', { gizli: 1 }),
         D('sonrakiBakim', 'Sonraki Bakım', 88, r => (r.dm && r.dm.sonrakiBakim) || '', { h: r => r.dm && r.dm.sonrakiBakim ? `<span class="${r.dm.sonrakiBakim < V.bugun ? 'kirmizi' : ''}" title="${r.dm.sonrakiBakim < V.bugun ? 'Bakım tarihi geçti' : ''}">${tarih(r.dm.sonrakiBakim)}</span>` : '—' }),
@@ -410,7 +473,7 @@
         // --- Muhasebe Stoku (R): kayıtlı miktar, birim maliyet, değer
         Q('rMiktar', 'Miktar', 96, r => r.rMiktar, kume(MUH)), N('rMaliyet', 'Birim Maliyet (₺)', 92, r => r.rMaliyet, 2, kume(MUH, { top: 0 })), TL('rDeger', 'Değer (₺)', 106, r => r.rDeger, kume(MUH)),
         // --- Fiili Stok: sayım sonucu miktar, fiili birim maliyet, değer, kullanılabilir
-        Q('sayilan', 'Sayılan', 92, r => r.sayilan, kume(FII, { gizli: 1 })), Q('fiili', 'Miktar', 96, r => r.fiili, kume(FII, { h: r => `<b>${mik(r.fiili, r.birim)}</b>` })), N('fMaliyet', 'Birim Maliyet (₺)', 92, r => r.fMaliyet, 2, kume(FII, { top: 0 })),
+        SAYIM_S(), Q('sayilan', 'Sayılan', 92, r => r.sayilan, kume(FII, { gizli: 1 })), Q('fiili', 'Miktar', 96, r => r.fiili, kume(FII, { h: r => `<b>${mik(r.fiili, r.birim)}</b>` })), N('fMaliyet', 'Birim Maliyet (₺)', 92, r => r.fMaliyet, 2, kume(FII, { top: 0 })),
         TL('fDeger', 'Değer (₺)', 106, r => r.fDeger, kume(FII, { h: r => `<b>${tl(r.fDeger)}</b>` })), Q('kMiktar', 'Kullanılabilir', 106, r => r.kMiktar, kume(FII)), TL('kDeger', 'Kullanılabilir (₺)', 108, r => r.kDeger, kume(FII, { gizli: 1 })),
         // --- Fark (X = Fiili − Muhasebe)
         Q('x', 'Miktar', 100, r => r.x, kume(FRK, { h: r => yon(r.x, mik(r.x, r.birim)) })), Y('xYuzde', 'Fark %', 56, r => r.xYuzde, () => '', kume(FRK, { gizli: 1 })), TL('xDeger', 'Değer (₺)', 102, r => r.xDeger, kume(FRK, { h: r => yon(r.xDeger, tl(r.xDeger)) })),
@@ -434,7 +497,11 @@
         QK('tuketimX', 'Tüketim', 92, r => r.tuketimX, kume(FRK), 1),
         // STOK EŞİKLERİ (16 Kas 2026, "kritik stok vs girelim"): giriş kutuları; kutu boşsa otomatik değer geçerli. Eski salt okunur sütunlar (yürürlükteki değerler) Sütunlar'dan açılır.
         ESG('eKritik', 'Kritik Stok', 78, 'kritik', r => r.guvenlik), ESG('eMin', 'Minimum Stok', 78, 'minimum', r => r.minStok), ESG('eTedarik', 'Tedarik (Gün)', 66, 'tedarikGun', r => r.tedarikGun), ESG('eHedef', 'Hedef Stok', 86, 'hedef', r => r.hedef),
-        L('durum', 'Stok Durumu', 136, r => r.durum, kume(ESK, { tek: 1, h: r => rozet(r.durum, 'Fiili stok ' + mikE(r.fiiliStok, r.birim) + ' · kritik stok ' + mikE(r.guvenlik, r.birim) + ' · minimum stok ' + mikE(r.minStok, r.birim)) })),
+        // KRİTİK STOK KURALI (8 Ara 2026): ürünün tedarik ülkesi ve o ülkenin kuralı; sipariş planı kuraldaki sipariş düzeninden
+        L('ulke', 'Kritik Stok Kuralı', 92, r => r.kr ? r.kr.ulke : r.tedarikci ? (r.ulke || 'Ülke Girilmedi') : 'Kendi Üretimi', kume(ESK, { h: r => `<a href="#" class="st-kart" data-kart="${esc(r.anahtar)}" title="${esc(r.kr ? kuralIpucu(r, r.kr) : r.tedarikci ? r.tedarikci + ' · Bu Tedarik Ülkesi İçin Kural Yok; Otomatik Değerler Geçerli' : 'Tedarikçisi Olmayan Ürün')} · Tıklayın: Tedarikçi, Formül, Türkiye'de Satışı, Faturalar">${r.kr ? cift(esc(r.kr.ulke), kuralOzet(r.kr)) : `<span class="soluk">${r.tedarikci ? esc(r.ulke || 'Ülke Girilmedi') : 'Kendi Üretimi'}</span>`}<i class="fas fa-pen-to-square"></i></a>` })),
+        L('trSatis', 'Türkiye\'de Satışı', 84, r => r.trSatis || 'Girilmedi', kume(ESK, { gizli: 1, tek: 1 })),
+        M('siparisPlan', 'Sipariş Planı', 132, r => r.kr ? siparisYazi(r, r.kr) : '', kume(ESK, { gizli: 1, h: r => r.kr ? cift(`${r.kr.adet} Sipariş × ${mikS(r.kr.siparis, r.birim)}`, r.kr.adet > 1 ? sayE(r.kr.aralikAy) + ' Ay Ara' : sayE(r.kr.kapsamAy) + ' Aylık Tüketim') : '—' })),
+        L('durum', 'Stok Durumu', 136, r => r.durum, kume(ESK, { tek: 1, h: r => `<a href="#" class="st-kart" data-kart="${esc(r.anahtar)}">${rozet(r.durum, 'Fiili stok ' + mikE(r.fiiliStok, r.birim) + ' · kritik stok ' + mikE(r.guvenlik, r.birim) + ' · minimum stok ' + mikE(r.minStok, r.birim) + ' · tıklayın: stok kartı tanımları')}</a>` })),
         N('tedarikGun', 'Tedarik Süresi (Gün)', 72, r => r.tedarikGun, 0, { top: 0, gizli: 1 }), QK('guvenlik', 'Güvenlik Stoku', 84, r => r.guvenlik, { gizli: 1 }), QK('hedef', 'Hedef Stok', 84, r => r.hedef, { gizli: 1 }),
         QK('acikAlim', 'Açık Alım', 92, r => r.acikAlim, { h: r => r.acikAlim ? cift(mikS(r.acikAlim, r.birim), `<span class="${r.uygunAcik ? '' : 'kirmizi'}">${tarih(r.acikTarih)}</span>`) + (r.uygunAcik ? '' : '<small class="kirmizi" title="Gecikmiş ya da hedef dönem sonrasına kalan alım net stok pozisyonuna eklenmez">Sayılmadı</small>') : '—' }),
         QK('yoldaki', 'Yoldaki Alım', 84, r => r.yoldaki, { h: r => r.yoldaki ? cift(mikS(r.yoldaki, r.birim), tarih(r.yoldakiTarih)) : '—' }), QK('net', 'Net Stok Pozisyonu', 88, r => r.net, { gizli: 1 }),
@@ -449,7 +516,7 @@
       kol: [
         M('kod', 'Stok Kodu', 116, r => r.kod, { tek: 1, h: kodHucre }), M('ad', 'Ürün Adı', 116, r => r.ad, { h: r => adHucre(r.ad) }), L('sirket', 'Şirket', 86, r => r.sirket), L('depo', 'Depo', 116, r => r.depoTam, { h: r => esc(r.depo), gizli: 1 }), M('lot', 'Parti / Lot', 86, r => r.lot, { tek: 1, gz: 'adm' }),
         // --- Fiili Stok (sayım) · Muhasebe Stoku (R) · Fark (X)
-        D('sayimTarihi', 'Sayım Tarihi', 90, r => r.sayimTarihi, kume(FII)), Q('sayilan', 'Sayılan', 92, r => r.sayilan, kume(FII)), Q('giris', 'Sayım Sonrası Giriş', 84, r => r.giris, kume(FII, { gizli: 1 })), Q('cikis', 'Sayım Sonrası Çıkış', 84, r => r.cikis, kume(FII, { gizli: 1 })),
+        D('sayimTarihi', 'Son Sayım', 112, r => r.fTarih, kume(FII, { h: sayimHucre, ac: SAYIM_AC, tf: sayimDip(r => r.fTarih) })), Q('sayilan', 'Sayılan', 92, r => r.sayilan, kume(FII)), Q('giris', 'Sayım Sonrası Giriş', 84, r => r.giris, kume(FII, { gizli: 1 })), Q('cikis', 'Sayım Sonrası Çıkış', 84, r => r.cikis, kume(FII, { gizli: 1 })),
         Q('fiili', 'Miktar', 92, r => r.fiili, kume(FII, { h: r => `<b>${mik(r.fiili, r.birim)}</b>` })), Q('rMiktar', 'Miktar', 92, r => r.rMiktar, kume(MUH)),
         Q('x', 'Miktar', 100, r => r.x, kume(FRK, { h: r => yon(r.x, mik(r.x, r.birim)) })), Y('xYuzde', 'Fark %', 68, r => r.xYuzde, () => '', kume(FRK)), TL('xDeger', 'Değer (₺)', 100, r => r.xDeger, kume(FRK, { h: r => yon(r.xDeger, tl(r.xDeger)) })),
         D('skt', 'Son Kullanma', 90, r => r.skt, { h: sktHucre, gz: 'adm' }), L('sktDurum', 'SKT Durumu', 132, r => r.sktDurum, { tek: 1, gz: 'adm', h: r => rozet(r.sktDurum) }),
@@ -457,7 +524,7 @@
         Q('bloke', 'Bloke / Karantina', 94, r => r.bloke, { h: r => r.bloke ? mik(r.bloke, r.birim) : '—' }), Q('rezerve', 'Rezerve', 80, r => r.rezerve, { gizli: 1, h: r => r.rezerve ? mik(r.rezerve, r.birim) : '—' }), Q('kMiktar', 'Kullanılabilir', 92, r => r.kMiktar, { gizli: 1 }),
         L('farkNedeni', 'Fark Nedeni', 96, r => r.farkNedeni), L('sorumlu', 'Sorumlu', 96, r => r.sorumlu), L('aksiyon', 'Düzeltici Aksiyon', 150, r => r.aksiyon, { gizli: 1 }),
         D('hedefTarih', 'Hedef Tarih', 92, r => r.hedefTarih, { h: r => r.hedefTarih ? `<span class="${r.hedefTarih < V.bugun ? 'kirmizi' : ''}">${tarih(r.hedefTarih)}</span>` : '—' }), L('onay', 'Onay Durumu', 114, r => r.onay, { tek: 1, h: r => rozet(r.onay) || '—' }),
-        M('sayimBelge', 'Sayım Belge No', 110, r => r.sayimBelge, { gizli: 1, tek: 1 }), M('duzeltmeBelge', 'Düzeltme Belge No', 110, r => r.duzeltmeBelge, { gizli: 1, tek: 1 })
+        M('sayimBelge', 'Sayım Belge No', 110, r => r.sayimBelge, { gizli: 1, tek: 1 }), M('sayimSorumlu', 'Sayım Sorumlusu', 110, r => r.sayimSorumlu || '', { gizli: 1, tek: 1 }), M('sayimDurum', 'Sayım Durumu', 130, r => r.sayimDurum || '', { gizli: 1, tek: 1 }), M('duzeltmeBelge', 'Düzeltme Belge No', 110, r => r.duzeltmeBelge, { gizli: 1, tek: 1 })
       ]
     },
     ozet: { ad: 'Özet' }
@@ -519,8 +586,16 @@
       GR = b.dataset.gr; const l = S.filter(s => stokUyar(s)), x = topla(l, s => s.xDeger);
       b.querySelector('.deger').textContent = kisaTl(topla(l, s => s.fDeger));
       b.querySelector('.alt').innerHTML = `${say(l.length, 0)} Satır · X <b class="${x < 0 ? 'kirmizi' : ''}">${x > 0 ? '+' : ''}${kisaTl(x)}</b>`;
+      const st = l.map(s => s.fTarih).filter(Boolean).sort(), sy = b.querySelector('.sy');   // kartın sağında grubun en son fiili sayım tarihi
+      if (sy) { sy.innerHTML = st.length ? `<i class="fas fa-clipboard-check"></i>${tarih(st[st.length - 1])}` : ''; sy.title = st.length ? `Son Fiili Sayım ${tarih(st[st.length - 1])} · En Eski ${tarih(st[0])}` : ''; }
     });
-    GR = secili;
+    GR = secili; sayimYaz();
+  }
+  /** başlık bandı: seçili grup ve süzgeçlerdeki en son / en eski fiili sayım tarihi (tıklanınca Özet'teki Şirket × Depo tablosuna gider) */
+  function sayimYaz() {
+    const el = $('#srSayim'); if (!el) return; const st = S.filter(s => stokUyar(s)).map(s => s.fTarih).filter(Boolean).sort();
+    el.hidden = !st.length; if (!st.length) return;
+    el.querySelector('b').textContent = tarih(st[st.length - 1]); el.querySelector('.eski').textContent = st[0] !== st[st.length - 1] ? ' · En Eski ' + tarih(st[0]) : '';
   }
   function cipYaz() {
     const l = AL_K.filter(a => !HIZLI.includes(a) && F[a].length);
@@ -592,7 +667,7 @@
     return `<div class="sr-detay-izgara">`
       + kutu('Kimlik ve Yer', [['Stok Kodu', esc(s.kod)], ['Stok Tipi', esc(s.tip)], ['Şirket', esc(s.sirket)], ['Depo', esc(s.depoTam)], ['Konum', esc(s.konum)], ['Mülkiyet', esc(s.mulkiyet)], ['Parti / Lot', esc(s.lot)], ['Faaliyet Grubu', esc(s.grup)], ['Ürün Sınıfı', esc(s.sinif)], ['Tedarikçi', esc(s.tedarikci)]])
       + kutu('Muhasebe Stoku (R)', [['Miktar', mik(s.rMiktar, s.birim)], ['Birim Maliyet', say(s.rMaliyet, 2) + ' ₺'], ['Değer', tl(s.rDeger, 2)], ['Son Hareket', tarih(s.sonHareket)], ['Hareketsiz', s.hGun === null ? '' : s.hGun + ' Gün · ' + s.hDurum]])
-      + kutu('Fiili Stok', [['Sayım Tarihi', tarih(s.sayimTarihi)], ['Sayım Belge No', esc(s.sayimBelge)], ['Sayılan', mik(s.sayilan, s.birim)], ['Sayım Sonrası Giriş', s.giris ? '+' + mik(s.giris, s.birim) : ''], ['Sayım Sonrası Çıkış', s.cikis ? '−' + mik(s.cikis, s.birim) : ''], ['Fiili Miktar', mik(s.fiili, s.birim)], ['Fiili Birim Maliyet', say(s.fMaliyet, 2) + ' ₺'], ['Fiili Değer', tl(s.fDeger, 2)]])
+      + kutu('Fiili Stok', [['Sayım Tarihi', tarih(s.sayimTarihi)], ['Sayım Belge No', esc(s.sayimBelge)], ['Sayım Sorumlusu', esc(s.sayimSorumlu || '')], ['Sayım Onayı', esc(s.sayimOnaylayan || '')], ['Sayım Durumu', esc(s.sayimDurum || '')], ['Sayılan', mik(s.sayilan, s.birim)], ['Sayım Sonrası Giriş', s.giris ? '+' + mik(s.giris, s.birim) : ''], ['Sayım Sonrası Çıkış', s.cikis ? '−' + mik(s.cikis, s.birim) : ''], ['Fiili Miktar', mik(s.fiili, s.birim)], ['Fiili Birim Maliyet', say(s.fMaliyet, 2) + ' ₺'], ['Fiili Değer', tl(s.fDeger, 2)]])
       + kutu('Fark (X = Fiili − Muhasebe)', [['X Miktar', yon(s.x, mik(s.x, s.birim))], ['Fark %', s.x ? yuzde(s.xYuzde) : ''], ['Miktar Etkisi', yon(s.mEtki, tl(s.mEtki, 2))], ['Maliyet Etkisi', yon(s.malEtki, tl(s.malEtki, 2))], ['X Değer', yon(s.xDeger, tl(s.xDeger, 2))], ['Bloke / Karantina', s.bloke ? mik(s.bloke, s.birim) : ''], ['Rezerve', s.rezerve ? mik(s.rezerve, s.birim) : ''], ['Kullanılabilir', mik(s.kMiktar, s.birim)], ['Son Kullanma', s.sktTakibi ? tarih(s.skt) + (s.sktKalan === null ? '' : ' · ' + s.sktKalan + ' Gün') : '']])
       + kutu('Mutabakat', [['Fark Yönü (X)', esc(s.mDurum)], ['Fark Nedeni', esc(s.farkNedeni)], ['Sorumlu', esc(s.sorumlu)], ['Düzeltici Aksiyon', esc(s.aksiyon)], ['Hedef Tarih', tarih(s.hedefTarih)], ['Onay Durumu', esc(s.onay)], ['Düzeltme Belge No', esc(s.duzeltmeBelge)], ['Alım Önceliği', esc(s.oncelik)]])
       + `</div>`;
@@ -606,6 +681,9 @@
   let suzZ; tablo.tHead.addEventListener('input', e => { const i = e.target.closest('tr.suzgec input'); if (!i) return; const Dr = durum(sekme); Dr.suz[i.dataset.k] = i.value.trim(); i.classList.toggle('dolu', !!i.value.trim()); Dr.limit = 300; clearTimeout(suzZ); suzZ = setTimeout(cizGovde, 180); });
   tablo.tBodies[0].addEventListener('click', e => {
     const gc = e.target.closest('[data-gecmis]'); if (gc) { e.preventDefault(); gecmisAc(gc.dataset.gecmis, gc.dataset.sirket); return; }
+    const kt = e.target.closest('[data-kart]'); if (kt) { e.preventDefault(); kartAc(kt.dataset.kart); return; }
+    // Tüketim ve Yeterlilik: Stok Eşikleri kümesindeki hücrenin boş yerine tıklanınca da stok kartı penceresi açılır (kutunun içi satırda giriş için kalır)
+    if (sekme === 'tuketim' && !e.target.closest('a,button,input')) { const td0 = e.target.closest('td'), tr0 = td0 && td0.closest('tr[data-i]'), c0 = td0 && gorunenKol(sekme)[td0.cellIndex - 1], r0 = tr0 && durum(sekme).gorunen[+tr0.dataset.i]; if (c0 && r0 && c0.ust === ESK.ust) { kartAc(r0.anahtar); return; } }
     const ur = e.target.closest('[data-urun]'); if (ur) { const u = (V.urunler || []).find(x => x.id === +ur.dataset.id); if (u) { if (ur.dataset.urun === 'sil') urunSil(u.id); else formAc(u.kaynak === 'Demirbaş' ? 'demirbas' : 'urun', u.id); } return; }
     const daha = e.target.closest('[data-daha]'); if (daha) { const Dr = durum(sekme); Dr.limit = daha.dataset.daha === '1' ? Dr.limit + 500 : Infinity; cizGovde(); return; }
     const tr = e.target.closest('tr.tik'); if (!tr || e.target.closest('a,button,input')) return; const Dr = durum(sekme), r = Dr.gorunen[+tr.dataset.i], tik = SEK[sekme].tik; if (!r) return;
@@ -734,8 +812,20 @@
     mini('#srOzetFark', ['Ürün', 'Şirket', 'X Miktar', 'X Değer (₺)'], l.filter(s => Math.abs(s.xDeger) > 0.5).sort((a, b) => Math.abs(b.xDeger) - Math.abs(a.xDeger)).slice(0, 10), s => [urunBag(s), esc(s.sirket), yon(s.x, mik(s.x, s.birim)), yon(s.xDeger, tl(s.xDeger))], 'Fark yok.');
     mini('#srOzetAlim', ['Ürün', 'Şirket', 'Yeterlilik (Gün)', 'Önerilen Alım', 'Öncelik'], acil.concat(kritik).sort((a, b) => (a.yeterlilik ?? 0) - (b.yeterlilik ?? 0)).slice(0, 10), p => [urunBag(p), esc(p.sirket), p.yeterlilik === null ? '—' : say(p.yeterlilik, 0), mik(p.oneri, p.birim), rozet(p.oncelik)], 'Acil ya da kritik alım yok.');
     mini('#srOzetRisk', ['Ürün', 'Şirket', 'Risk', 'Fiili Değer (₺)'], l.filter(s => s.sktDurum === 'SKT Geçmiş' || s.sktDurum === 'SKT Yaklaşıyor' || s.hDurum === 'Atıl').sort((a, b) => b.fDeger - a.fDeger).slice(0, 10), s => [urunBag(s), esc(s.sirket), rozet(s.sktDurum === 'SKT Geçmiş' || s.sktDurum === 'SKT Yaklaşıyor' ? s.sktDurum : s.hDurum), tl(s.fDeger)], 'Riskli stok yok.');
+    // 8 Ara 2026 — SON FİİLİ SAYIM TARİHLERİ (şirket × depo): hücrede o depodaki en son sayım; satırlar farklı günde sayıldıysa altında en eski, hepsi aynı gündeyse üzerinden geçen gün. Seçili grup ve süzgeçlere uyar.
+    const sy = $('#srOzetSayim');
+    if (sy) {
+      const sl = l.filter(s => s.fTarih), depolar = [...new Set(sl.map(s => s.depoTam))].sort((a, b) => a.localeCompare(b, TR, { numeric: true })), sirketler = [...new Set(sl.map(s => s.sirket))].sort((a, b) => a.localeCompare(b, TR));
+      const oz = rows => { const t = rows.map(s => s.fTarih).sort(); return t.length ? { son: t[t.length - 1], ilk: t[0], n: t.length } : null; };
+      const hc = o => !o ? '<td>—</td>' : `<td title="${o.n} Stok Satırı · En Son ${tarih(o.son)} · En Eski ${tarih(o.ilk)}">${cift(tarih(o.son), o.ilk !== o.son ? 'En Eski ' + tarih(o.ilk) : Math.max(0, gunFark(o.son, V.bugun)) + ' Gün')}</td>`;
+      const satir = (ad, rows, etiket) => `<tr><td${etiket ? '' : ` class="sr-sy-ad" data-f="sirket" data-v="${esc(ad)}" title="Şirkete göre süz"`}>${etiket || esc(ad)}</td>${depolar.map(d => hc(oz(rows.filter(s => s.depoTam === d)))).join('')}${hc(oz(rows))}<td class="p">${say(rows.length, 0)}</td></tr>`;
+      sy.innerHTML = `<thead><tr><th style="width:15%">Şirket</th>${depolar.map(d => `<th>${esc(d)}</th>`).join('')}<th>Tüm Depolar</th><th style="width:7%">Stok Satırı</th></tr></thead>`
+        + `<tbody>${sirketler.length ? sirketler.map(a => satir(a, sl.filter(s => s.sirket === a))).join('') : `<tr><td class="bos" colspan="${depolar.length + 3}">Sayım Kaydı Yok</td></tr>`}</tbody>`
+        + (sirketler.length ? `<tfoot>${satir('', sl, 'Tüm Şirketler')}</tfoot>` : '');
+    }
     $('#srKapsam').textContent = l.length + ' Stok Satırı';
   }
+  if ($('#srSayim')) $('#srSayim').addEventListener('click', e => { e.preventDefault(); sekmeAc('ozet'); const t = $('#srOzetSayim'); if (t) t.closest('.sr-kutu').scrollIntoView({ block: 'center' }); });
   $('#srOzet').addEventListener('click', e => {
     const gc = e.target.closest('[data-gecmis]'); if (gc) { e.preventDefault(); gecmisAc(gc.dataset.gecmis, gc.dataset.sirket); return; }
     const k = e.target.closest('#srKpi > div'); if (k) { sekmeAc(k.dataset.git); return; }
@@ -770,7 +860,7 @@
   function yenile() { hazirla(); suzDugmeYaz(); ciz(); }
   async function sgGonder(adres, govde) {
     const r = await fetch(adres, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, body: JSON.stringify(govde) }); if (!r.ok) throw new Error('Sunucu yanıtı ' + r.status);
-    const j = await r.json(); if (j.sayimlar) V.sayimlar = j.sayimlar; if (j.urunler) V.urunler = j.urunler; if (j.esikler) V.esikler = j.esikler; return j;
+    const j = await r.json(); if (j.sayimlar) V.sayimlar = j.sayimlar; if (j.urunler) V.urunler = j.urunler; if (j.esikler) V.esikler = j.esikler; if (j.kurallar) V.kurallar = j.kurallar; if (j.tedUlke) V.tedUlke = j.tedUlke; if (j.tedarikler) V.tedarikler = j.tedarikler; return j;
   }
   tablo.tBodies[0].addEventListener('keydown', e => {
     if (e.key !== 'Enter' || !e.target.closest('input.sg')) return; e.preventDefault();
@@ -809,6 +899,185 @@
   tablo.tBodies[0].addEventListener('input', e => {
     const i = e.target.closest('.sg[data-e]'); if (!i) return; const t = TASLAK_E[i.dataset.key] || (TASLAK_E[i.dataset.key] = {}); t[i.dataset.e] = i.value; i.classList.add('dolu'); esSayacYaz();
   });
+
+  // ---------- KRİTİK STOK KURALLARI PENCERESİ (8 Ara 2026; hesap: kuralHesap) ----------
+  // İki tablo: tedarik ülkesi kuralları (ülke başına tek satır; "Varsayılan" = ülkesi girilmemiş tedarikçiler) ve tedarikçi → ülke eşlemesi. Kaydet ikisini küme olarak yazar (/StokRaporu/KuralKaydet).
+  const ULKELER = [VARSAYILAN, 'Türkiye', 'Çin', 'Almanya', 'İtalya', 'Hindistan', 'Güney Kore', 'Japonya', 'Hollanda', 'Belçika', 'Fransa', 'İspanya', 'İngiltere', 'ABD', 'Rusya', 'Mısır'];
+  const KR_ALAN = [['terminGun', 'Termin Süresi', 1], ['tuketimAy', 'Tüketim Ortalaması', 1], ['katsayi', 'Katsayı', 0], ['siparisAdet', 'Sipariş Adedi', 1], ['siparisAralikAy', 'Sipariş Aralığı', 0], ['kapsamAy', 'Sipariş Kapsamı', 0]];
+  kok.insertAdjacentHTML('beforeend', `<div class="gc-perde" id="srKural" hidden><div class="gc-pencere kr" role="dialog" aria-modal="true">
+    <div class="gc-ust"><span class="st-ikon"><i class="fas fa-earth-europe"></i></span><div class="gc-baslik"><div class="ad">Kritik Stok Kuralları</div><div class="alt" id="krAlt"></div></div><div class="gc-sag"><button type="button" class="gc-kapat" data-kr="kapat" title="Kapat (Esc)"><i class="fas fa-xmark"></i></button></div></div>
+    <section class="kr-govde" id="krGovde"></section>
+    <div class="fm-alt"><span class="fm-hata" id="krHata"></span><button type="button" class="sr-dgm" data-kr="kapat">Vazgeç</button><button type="button" class="sr-dgm ana" data-kr="kaydet"><i class="fas fa-floppy-disk"></i>Kaydet</button></div>
+  </div></div><datalist id="krUlkeler"></datalist>`);
+  const krEl = $('#srKural'); let KR = null;   // { kurallar: [{ ulke, yontem, terminGun…(metin) }], ted: [{ ad, n, kodlar, ulke }] }
+  /** "1,5" · "1.5" · "1.250,5" → sayı; boş → null; geçersiz → NaN */
+  const krSayi = s => { s = String(s == null ? '' : s).trim().replace(/\s/g, ''); if (s === '') return null; const n = Number(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s); return isFinite(n) ? n : NaN; };
+  function kuralAc() {
+    const ted = new Map(); P.forEach(p => { if (!p.tedarikci) return; const o = ted.get(p.tedarikci) || { ad: p.tedarikci, kodlar: new Set() }; o.kodlar.add(p.kod); ted.set(p.tedarikci, o); });
+    KR = { kurallar: (V.kurallar || []).map(k => { const o = { ulke: k.ulke, yontem: k.yontem, gerceklesenKullan: !!k.gerceklesenKullan }; KR_ALAN.forEach(a => { o[a[0]] = sgYazi(k[a[0]]); }); return o; }),
+      ted: [...ted.values()].sort((a, b) => a.ad.localeCompare(b.ad, TR)).map(t => ({ ad: t.ad, kodlar: t.kodlar, ulke: TEDULKE.get(t.ad) || '' })) };
+    $('#krHata').textContent = ''; kuralCiz(); krEl.hidden = false;
+  }
+  function kuralKapat() { krEl.hidden = true; KR = null; }
+  function kuralCiz() {
+    const kuralli = new Set(KR.kurallar.map(k => (k.ulke || '').trim()).filter(Boolean));
+    const urun = u => { const s = new Set(); KR.ted.forEach(t => { const tu = t.ulke.trim(); if (u === VARSAYILAN ? !kuralli.has(tu) : tu === u) t.kodlar.forEach(k => s.add(k)); }); return s.size; };
+    const kutu = (i, a, ek) => `<input class="sg" data-kk="${a}" data-i="${i}" value="${esc(KR.kurallar[i][a] == null ? '' : KR.kurallar[i][a])}" inputmode="decimal" autocomplete="off" ${ek || ''}>`;
+    const ger = u => { const g = GERCEK.get(u); return g ? `<b>${g.gun} Gün</b><small>${g.n} Giriş</small>` : '<span class="soluk" title="Giriş Belgelerinde Sipariş Tarihi Yok">—</span>'; };
+    const kSatir = KR.kurallar.map((k, i) => { const u = (k.ulke || '').trim(), kat = k.yontem === 'Katsayi'; return `<tr>
+      <td><input class="sg sol" data-kk="ulke" data-i="${i}" value="${esc(k.ulke || '')}" list="krUlkeler" maxlength="60" autocomplete="off" placeholder="Ülke"></td>
+      <td><select class="sg" data-kk="yontem" data-i="${i}"><option value="Termin"${kat ? '' : ' selected'}>Termin Süresi × Aylık Tüketim</option><option value="Katsayi"${kat ? ' selected' : ''}>Aylık Tüketim × Katsayı</option></select></td>
+      <td>${kutu(i, 'terminGun', 'placeholder="Gün"')}</td><td>${ger(u)}</td><td><input type="checkbox" data-kk="gerceklesenKullan" data-i="${i}"${k.gerceklesenKullan ? ' checked' : ''} title="Gerçekleşen Ortalama Termin Varsa Girilenin Yerine Kullanılır"></td>
+      <td>${kutu(i, 'tuketimAy', 'placeholder="3"')}</td><td>${kutu(i, 'katsayi', 'placeholder="1"')}</td><td>${kutu(i, 'siparisAdet', 'placeholder="1"')}</td><td>${kutu(i, 'siparisAralikAy', 'placeholder="1"')}</td><td>${kutu(i, 'kapsamAy', 'placeholder="Ay"')}</td>
+      <td><b>${u ? say(urun(u), 0) : '—'}</b></td><td><button type="button" class="sr-dgm kr-sil" data-kr="sil" data-i="${i}" title="Kuralı Sil"><i class="fas fa-trash-can"></i></button></td></tr>`; }).join('');
+    const girilen = KR.ted.filter(t => t.ulke.trim()).length, kapsanan = new Set(); KR.ted.forEach(t => { const tu = t.ulke.trim(); if (kuralli.has(tu) || kuralli.has(VARSAYILAN)) t.kodlar.forEach(k => kapsanan.add(k)); });
+    $('#krAlt').textContent = `${KR.kurallar.length} Kural · ${KR.ted.length} Tedarikçi · ${girilen} Tedarikçinin Ülkesi Girildi`;
+    $('#krUlkeler').innerHTML = [...new Set(ULKELER.concat(KR.ted.map(t => t.ulke.trim()).filter(Boolean)))].map(u => `<option value="${esc(u)}">`).join('');
+    $('#krGovde').innerHTML = `
+      <div class="kr-b"><span>Tedarik Ülkesi Kuralları</span><button type="button" class="sr-dgm" data-kr="ekle"><i class="fas fa-plus"></i>Kural Ekle</button></div>
+      <table class="sr-tablo kr-t" data-dinamik="kapali"><thead><tr><th title="Kuralın Uygulanacağı Tedarik Ülkesi · &quot;Varsayılan&quot; = Ülkesi Girilmemiş Ya Da Kuralı Olmayan Ülkedeki Tedarikçiler">Tedarik Ülkesi</th><th>Hesap Yöntemi</th><th>Termin Süresi (Gün)</th><th title="Giriş Belgelerindeki Sipariş Tarihi → Depo Giriş Tarihi Ortalaması">Gerçekleşen Termin</th><th>Gerçekleşeni Kullan</th><th title="Aylık Ortalama Tüketim Son Kaç Tam Ayın Ortalaması">Tüketim Ortalaması (Ay)</th><th title="Termin Yönteminde Emniyet Çarpanı · Katsayı Yönteminde Aylık Tüketimin Katı">Katsayı</th><th>Sipariş Adedi</th><th>Sipariş Aralığı (Ay)</th><th title="Siparişlerin Toplam Karşılayacağı Tüketim, Ay Olarak">Sipariş Kapsamı (Ay)</th><th>Ürün</th><th></th></tr></thead>
+        <tbody>${kSatir || '<tr><td colspan="12" class="soluk">Kural Yok · Otomatik Değerler Geçerli</td></tr>'}</tbody>
+        <tfoot><tr><td colspan="10">Toplam · ${KR.kurallar.length} Kural</td><td>${say(kapsanan.size, 0)}</td><td></td></tr></tfoot></table>
+      <div class="kr-b"><span>Tedarikçi Ülkeleri</span></div>
+      <table class="sr-tablo kr-t kr-ted" data-dinamik="kapali"><thead><tr><th>Tedarikçi</th><th>Ürün</th><th>Tedarik Ülkesi</th><th>Uygulanan Kural</th></tr></thead>
+        <tbody>${KR.ted.map((t, i) => { const tu = t.ulke.trim(), kr = kuralli.has(tu) ? tu : kuralli.has(VARSAYILAN) ? VARSAYILAN : ''; return `<tr><td class="sol"><b>${esc(t.ad)}</b></td><td>${say(t.kodlar.size, 0)}</td><td><input class="sg sol" data-kt="${i}" value="${esc(t.ulke)}" list="krUlkeler" maxlength="60" autocomplete="off" placeholder="Ülke"></td><td>${kr ? esc(kr) : '<span class="soluk">Kural Yok</span>'}</td></tr>`; }).join('')}</tbody>
+        <tfoot><tr><td>Toplam · ${KR.ted.length} Tedarikçi</td><td>${say(new Set(KR.ted.flatMap(t => [...t.kodlar])).size, 0)}</td><td>${girilen} Ülke Girildi</td><td>${say(kapsanan.size, 0)} Ürün Kurallı</td></tr></tfoot></table>`;
+  }
+  async function kuralKaydet() {
+    const hata = m => { $('#krHata').textContent = m; }, l = [];
+    for (const k of KR.kurallar) {
+      const ulke = (k.ulke || '').trim(); if (!ulke) { hata('Tedarik Ülkesi Boş Olan Kural Var'); return; }
+      const o = { ulke, yontem: k.yontem === 'Katsayi' ? 'Katsayi' : 'Termin', gerceklesenKullan: !!k.gerceklesenKullan };
+      for (const [a, ad, tam] of KR_ALAN) { const n = krSayi(k[a]); if (Number.isNaN(n)) { hata(`${ulke}: ${ad} Geçersiz`); return; } o[a] = n == null ? null : tam ? Math.round(n) : n; }
+      if (o.tuketimAy == null) o.tuketimAy = 3; if (o.katsayi == null) o.katsayi = 1; l.push(o);
+    }
+    try { const j = await sgGonder('/StokRaporu/KuralKaydet', { kurallar: l, ulkeler: KR.ted.filter(t => t.ulke.trim()).map(t => ({ tedarikci: t.ad, ulke: t.ulke.trim() })) }); if (!j.ok) { hata(j.mesaj); return; } kuralKapat(); yenile(); }
+    catch (x) { hata('Kaydedilemedi: ' + x.message); }
+  }
+  krEl.addEventListener('click', e => {
+    const d = e.target.closest('[data-kr]'); if (!d) { if (e.target === krEl) kuralKapat(); return; }
+    if (d.dataset.kr === 'kapat') kuralKapat(); else if (d.dataset.kr === 'kaydet') kuralKaydet();
+    else if (d.dataset.kr === 'ekle') { KR.kurallar.push({ ulke: '', yontem: 'Termin', terminGun: '', tuketimAy: '3', katsayi: '1', siparisAdet: '', siparisAralikAy: '', kapsamAy: '', gerceklesenKullan: false }); kuralCiz(); const s = krEl.querySelectorAll('input[data-kk="ulke"]'); if (s.length) s[s.length - 1].focus(); }
+    else if (d.dataset.kr === 'sil') { KR.kurallar.splice(+d.dataset.i, 1); kuralCiz(); }
+  });
+  krEl.addEventListener('input', e => { const t = e.target; if (!KR) return; if (t.dataset.kk && t.type !== 'checkbox') KR.kurallar[+t.dataset.i][t.dataset.kk] = t.value; else if (t.dataset.kt != null) KR.ted[+t.dataset.kt].ulke = t.value; });
+  krEl.addEventListener('change', e => { const t = e.target; if (!KR) return; if (t.dataset.kk === 'gerceklesenKullan') KR.kurallar[+t.dataset.i].gerceklesenKullan = t.checked; else if (t.dataset.kk === 'ulke' || t.dataset.kk === 'yontem' || t.dataset.kt != null) { if (t.dataset.kk) KR.kurallar[+t.dataset.i][t.dataset.kk] = t.value; kuralCiz(); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && KR) kuralKapat(); });
+  // ---------- STOK KARTI PENCERESİ (9 Ara 2026) ----------
+  // Kullanıcı (Tüketim ve Yeterlilik › Stok Eşikleri ekran görüntüsüyle): "bu kısımda bilgileri giremiyorum, bu stokları oluşturan faturaları görmeliyiz, tedarikçi detaylarını girmeliyim,
+  //   kritik stok … otomatik hangi formül ile hesaplanacak söylemeliyim, TR'de satışı var mı yok mu, tüm detayları bu kısımda tıkladığımda açılıp girebilmeliyim."
+  // Stok Eşikleri kümesindeki hücreye (Kritik Stok Kuralı · Stok Durumu ya da hücrenin boş yeri) tıklanınca açılır. Dört bölüm:
+  //   Kritik Stok Hesabı (tedarik ülkesi kuralı ya da ürüne özel formül · Türkiye'de Satışı) · Stok Eşikleri (otomatik · elle giriş · yürürlükteki) · Tedarikçiler · Stoku Oluşturan Giriş Belgeleri Ve Faturalar.
+  // Tedarik tanımı stok kodu başınadır (bütün şirket ve depolarda geçerli; Data/StokTanimKayit.cs › Tedarik); elle eşikler açılan stok kartına (şirket | depo | stok kodu) aittir.
+  // Kayıt: /StokRaporu/KartKaydet. Önizleme (formül satırı, otomatik ve yürürlükteki eşikler) yazarken yenilenir; hesap kuralHesap + esikHesap ile raporun kendisiyle aynıdır.
+  kok.insertAdjacentHTML('beforeend', `<div class="gc-perde" id="srKart" hidden><div class="gc-pencere kr sk" role="dialog" aria-modal="true">
+    <div class="gc-ust"><span class="st-ikon"><i class="fas fa-box-open"></i></span><div class="gc-baslik"><div class="ad" id="skAd"></div><div class="alt" id="skAlt"></div></div>
+      <div class="gc-sag"><button type="button" class="sr-dgm" data-sk="gecmis" title="Ürünün Giriş, Çıkış Ve Sayım Kayıtları"><i class="fas fa-clock-rotate-left"></i>Ürün Geçmişi</button><button type="button" class="gc-kapat" data-sk="kapat" title="Kapat (Esc)"><i class="fas fa-xmark"></i></button></div></div>
+    <div class="sr-kpi gc-kpi" id="skKpi" data-dinamik="kapali"></div>
+    <section class="kr-govde" id="skGovde"></section>
+    <div class="fm-alt"><span class="fm-hata" id="skHata"></span><button type="button" class="sr-dgm" data-sk="kapat">Vazgeç</button><button type="button" class="sr-dgm ana" data-sk="kaydet"><i class="fas fa-floppy-disk"></i>Kaydet</button></div>
+  </div></div><datalist id="skTedAd"></datalist>`);
+  const skEl = $('#srKart'); let SK = null;   // { p, yontem, trSatis, not, alan: { terminGun… (metin) }, esik: { kritik… (metin) }, ted: [{ ad, ulke, terminGun, minSiparis, iletisim, not, ana }] }
+  const SK_YONTEM = [['', 'Tedarik Ülkesi Kuralı (Otomatik)'], ['Termin', 'Termin Süresi × Aylık Tüketim'], ['Katsayi', 'Aylık Tüketim × Katsayı']];
+  function kartAc(anahtar) {
+    const p = P.find(x => x.anahtar === anahtar); if (!p) return; const td = TEDARIK.get(p.kod) || null, yz = v => v == null ? '' : sgYazi(v);
+    SK = { p, yontem: td ? td.yontem || '' : '', trSatis: td ? td.trSatis || '' : '', not: td ? td.not || '' : '', alan: {}, esik: {},
+      ted: td ? td.tedarikciler.map(x => ({ ad: x.ad, ulke: x.ulke || '', terminGun: yz(x.terminGun), minSiparis: yz(x.minSiparis), iletisim: x.iletisim || '', not: x.not || '', ana: !!x.ana }))
+        : p.tedarikci0 ? [{ ad: p.tedarikci0, ulke: TEDULKE.get(p.tedarikci0) || '', terminGun: '', minSiparis: '', iletisim: '', not: '', ana: true }] : [] };
+    KR_ALAN.forEach(a => { SK.alan[a[0]] = td ? yz(td[a[0]]) : ''; }); ES_ALAN.forEach(a => { SK.esik[a[0]] = esDeger(p, a[0]); });
+    $('#skHata').textContent = ''; kartCiz(); skEl.hidden = false; $('#skGovde').scrollTop = 0;
+  }
+  function kartKapat() { skEl.hidden = true; SK = null; }
+  /** penceredeki taslak → { td (tedarik tanımı), esik (kartın elle eşikleri), hata } */
+  function skTaslak() {
+    const td = { kod: SK.p.kod, trSatis: SK.trSatis, yontem: SK.yontem, not: SK.not.trim(), tedarikciler: [] }; let hata = '';
+    for (const [a, ad, tam] of KR_ALAN) { const n = SK.yontem ? krSayi(SK.alan[a]) : null; if (Number.isNaN(n)) { hata = hata || ad + ' Geçersiz'; td[a] = null; } else td[a] = n == null ? null : tam ? Math.round(n) : n; }
+    SK.ted.forEach(t => {
+      const tg = krSayi(t.terminGun), ms = krSayi(t.minSiparis); if (Number.isNaN(tg) || Number.isNaN(ms)) hata = hata || (t.ad.trim() || 'Tedarikçi') + ': Termin Ya Da Minimum Sipariş Geçersiz';
+      if (!t.ad.trim() && !t.ulke.trim() && tg == null && ms == null && !t.iletisim.trim() && !t.not.trim()) return;
+      td.tedarikciler.push({ ad: t.ad.trim(), ulke: t.ulke.trim(), terminGun: tg == null || Number.isNaN(tg) ? null : Math.round(tg), minSiparis: ms == null || Number.isNaN(ms) ? null : ms, iletisim: t.iletisim.trim(), not: t.not.trim(), ana: !!t.ana });
+    });
+    if (td.tedarikciler.length && !td.tedarikciler.some(t => t.ana)) td.tedarikciler[0].ana = true;
+    const esik = { anahtar: SK.p.anahtar };
+    for (const [a, ad] of ES_ALAN) { const ham = String(SK.esik[a] == null ? '' : SK.esik[a]).trim(), n = ham === '' ? null : sgSayi(ham); if (n !== null && !isFinite(n)) { hata = hata || ad + ' Geçersiz'; esik[a] = null; } else esik[a] = n == null ? null : a === 'tedarikGun' ? Math.round(n) : n; }
+    return { td, esik, hata };
+  }
+  function skHesap() { const t = skTaslak(), p2 = Object.assign({}, SK.p), kr = kuralHesap(p2, KART.find(k => k.plan === SK.p), t.td); return { p2, kr, esik: t.esik, eh: esikHesap(p2, kr, t.esik) }; }
+  /** formül satırı, otomatik / yürürlükteki eşikler ve stok durumu (yazarken yenilenir) */
+  function kartOnizle() {
+    const p = SK.p, b = p.birim, h = skHesap(), kr = h.kr, eh = h.eh, m = v => mikE(v, b);
+    const formul = kr ? `<b>${esc(kr.ulke)}${kr.ulke === OZEL ? '' : ' Kuralı'}</b> · Aylık Ortalama Tüketim <b>${m(kr.ort)}</b> (${kr.ayAdet ? 'Son ' + kr.ayAdet + ' Tam Ay' : 'Dönem Ortalaması × 30'}) · Kritik Stok = ${kr.kural.yontem === 'Katsayi' ? `Aylık Ortalama × ${sayE(kr.kat)}` : `Aylık Ortalama × ${kr.termin == null ? '—' : say(kr.termin, 0)} Gün ÷ 30 × ${sayE(kr.kat)}`} = <b>${m(kr.kritik)}</b> · Minimum = Kritik + Aylık Ortalama × ${sayE(kr.aralikAy)} Ay · Hedef = Kritik + Aylık Ortalama × ${sayE(kr.kapsamAy)} Ay · Sipariş Planı ${esc(siparisYazi(p, kr))}${kr.gercek ? ' · Gerçekleşen Termin ' + kr.gercek.gun + ' Gün' : ''}`
+      : `<b>Kural Yok</b> · ${h.p2.ulke ? esc(h.p2.ulke) + ' İçin Tedarik Ülkesi Kuralı Tanımlı Değil' : SK.ted.some(t => t.ad.trim()) ? 'Tedarikçinin Ülkesi Girilmedi' : 'Tedarikçi Girilmedi'} · Kritik Stok Ve Tedarik Süresi Plandaki Değerler · Minimum = Kritik + Günlük Tüketim × Tedarik Günü · Hedef = Günlük Tüketim × ${AYAR.hedefGun} Gün + Kritik`;
+    const el = $('#skFormul'); if (el) el.innerHTML = formul;
+    const durumAd = p.fiiliStok < eh.guvenlik ? 'Kritik' : p.fiiliStok < eh.minStok ? 'Minimum Altı' : 'Yeterli', deger = { kritik: eh.guvenlik, minimum: eh.minStok, tedarikGun: eh.tedarikGun, hedef: eh.hedef };
+    ES_ALAN.forEach(([a]) => { const gun = a === 'tedarikGun', yaz = v => gun ? say(v, 0) + ' Gün' : m(v), o = skEl.querySelector(`[data-so="${a}"]`), y = skEl.querySelector(`[data-sy="${a}"]`), i = skEl.querySelector(`input[data-se="${a}"]`);
+      if (o) o.textContent = yaz(eh.oto[a]); if (y) y.innerHTML = `<b>${yaz(deger[a])}</b><small>${h.esik[a] != null ? 'Elle Giriş' : kr ? esc(kr.ulke) : 'Plan Değeri'}</small>`; if (i) i.classList.toggle('giril', String(SK.esik[a] == null ? '' : SK.esik[a]).trim() !== ''); });
+    const d = $('#skDurum'); if (d) d.innerHTML = rozet(durumAd);
+  }
+  function kartCiz() {
+    const p = SK.p, b = p.birim, kpi = (l, v, s) => `<div><div class="l">${l}</div><div class="v">${v}</div><div class="s" title="${esc(s || '')}">${esc(s || '') || '&nbsp;'}</div></div>`;
+    $('#skAd').innerHTML = `${esc(p.kod)} <span>·</span> ${esc(p.ad)}`; $('#skAlt').textContent = ['Stok Kartı Tanımları', p.sirket, p.depoTam, p.tip, 'Birim: ' + b].join('  •  ');
+    $('#skKpi').innerHTML = kpi('Fiili Stok', esc(mikE(p.fiiliStok, b)), 'Kullanılabilir ' + mikE(p.kullan, b)) + kpi('Muhasebe Stoku (R)', esc(mikE(p.muhStok, b)), p.yeterlilikR === null ? '' : 'Yeterlilik ' + say(p.yeterlilikR, 0) + ' Gün')
+      + kpi('Dönem Tüketimi', esc(mikE(p.tuketim, b)), 'Günlük ' + mikE(p.gunluk, b)) + kpi('Yeterlilik', p.yeterlilik === null ? '—' : say(p.yeterlilik, 0) + ' Gün', 'Fiili Stok ÷ Günlük Tüketim')
+      + kpi('Stok Durumu', '<span id="skDurum"></span>', 'Yürürlükteki Eşiklere Göre') + kpi('Önerilen Alım', p.oneri > 0 ? esc(mikE(p.oneri, b)) : '—', p.oncelik);
+    if (!$('#krUlkeler').children.length) $('#krUlkeler').innerHTML = ULKELER.map(u => `<option value="${esc(u)}">`).join('');
+    $('#skTedAd').innerHTML = [...new Set(P.map(x => x.tedarikci0).concat((V.girisler || []).map(g => g.tedarikci), (V.tedarikler || []).flatMap(t => t.tedarikciler.map(x => x.ad))).filter(Boolean))].sort((a, c) => a.localeCompare(c, TR)).map(a => `<option value="${esc(a)}">`).join('');
+    const oz = !!SK.yontem, kr0 = oz ? null : skHesap().kr, kd = kr0 ? { terminGun: kr0.termin, tuketimAy: kr0.kural.tuketimAy, katsayi: kr0.kat, siparisAdet: kr0.adet, siparisAralikAy: kr0.aralikAy, kapsamAy: kr0.kapsamAy } : {};   // ülke kuralı seçiliyken kutular kuralın değerlerini gösterir (kapalı)
+    const alan = (a, yer) => `<input class="sg" data-sa="${a}" value="${esc(oz ? SK.alan[a] || '' : kd[a] == null ? '' : sgYazi(kd[a]))}" inputmode="decimal" autocomplete="off" placeholder="${oz ? yer : '—'}"${oz ? '' : ' disabled'}>`;
+    const gir = (V.girisler || []).filter(g => g.kod === p.kod && g.sirket === p.sirket && g.depoKod === p.depoKod).sort((a, c) => c.tarih.localeCompare(a.tarih)), fat = gir.filter(g => g.fatura);
+    const tR = (t, i) => `<tr><td><input type="radio" name="skAna" data-sn="${i}"${t.ana ? ' checked' : ''} title="Ana Tedarikçi: Kritik Stok Hesabında Bu Tedarikçinin Ülkesi Ve Termini Kullanılır"></td>
+      <td><input class="sg sol" data-st="ad" data-i="${i}" value="${esc(t.ad)}" list="skTedAd" maxlength="120" autocomplete="off" placeholder="Tedarikçi Adı"></td><td><input class="sg sol" data-st="ulke" data-i="${i}" value="${esc(t.ulke)}" list="krUlkeler" maxlength="60" autocomplete="off" placeholder="Ülke"></td>
+      <td><input class="sg" data-st="terminGun" data-i="${i}" value="${esc(t.terminGun)}" inputmode="numeric" autocomplete="off" placeholder="Gün"></td><td><input class="sg" data-st="minSiparis" data-i="${i}" value="${esc(t.minSiparis)}" inputmode="decimal" autocomplete="off" placeholder="${esc(b)}"></td>
+      <td><input class="sg sol" data-st="iletisim" data-i="${i}" value="${esc(t.iletisim)}" maxlength="120" autocomplete="off" placeholder="İlgili Kişi · Telefon · E-Posta"></td><td><input class="sg sol" data-st="not" data-i="${i}" value="${esc(t.not)}" maxlength="300" autocomplete="off" placeholder="Not"></td>
+      <td><button type="button" class="sr-dgm kr-sil" data-sk="tedSil" data-i="${i}" title="Tedarikçiyi Sil"><i class="fas fa-trash-can"></i></button></td></tr>`;
+    $('#skGovde').innerHTML = `
+      <div class="kr-b"><span>Kritik Stok Hesabı</span></div>
+      <table class="sr-tablo kr-t sk-h" data-dinamik="kapali"><thead><tr><th>Hesap Yöntemi</th><th title="Ürüne Özel Termin; Boşsa Ana Tedarikçinin Termini">Termin Süresi (Gün)</th><th title="Aylık Ortalama Tüketim Son Kaç Tam Ayın Ortalaması">Tüketim Ortalaması (Ay)</th><th title="Termin Yönteminde Emniyet Çarpanı · Katsayı Yönteminde Aylık Tüketimin Katı">Katsayı</th><th>Sipariş Adedi</th><th>Sipariş Aralığı (Ay)</th><th title="Siparişlerin Toplam Karşılayacağı Tüketim, Ay Olarak">Sipariş Kapsamı (Ay)</th><th title="Ürün Türkiye'de Satılıyor Mu (İç Piyasadan Temin Edilebilir Mi)">Türkiye'de Satışı</th></tr></thead>
+        <tbody><tr><td><select class="sg" data-sk-y="1">${SK_YONTEM.map(y => `<option value="${y[0]}"${SK.yontem === y[0] ? ' selected' : ''}>${y[1]}</option>`).join('')}</select></td><td>${alan('terminGun', 'Gün')}</td><td>${alan('tuketimAy', '3')}</td><td>${alan('katsayi', '1')}</td><td>${alan('siparisAdet', '1')}</td><td>${alan('siparisAralikAy', '1')}</td><td>${alan('kapsamAy', 'Ay')}</td>
+          <td><select class="sg" data-sk-tr="1">${[['', 'Girilmedi'], ['Var', 'Var'], ['Yok', 'Yok']].map(y => `<option value="${y[0]}"${SK.trSatis === y[0] ? ' selected' : ''}>${y[1]}</option>`).join('')}</select></td></tr></tbody>
+        <tfoot><tr><td colspan="8" class="sk-formul" id="skFormul"></td></tr></tfoot></table>
+      <div class="kr-b"><span>Stok Eşikleri · ${esc(p.sirket)} · ${esc(p.depoTam)}</span></div>
+      <table class="sr-tablo kr-t sk-e" data-dinamik="kapali"><thead><tr><th></th>${ES_ALAN.map(a => `<th>${a[0] === 'tedarikGun' ? 'Tedarik Süresi (Gün)' : a[1]}</th>`).join('')}</tr></thead>
+        <tbody><tr><td class="sol"><b>Otomatik</b></td>${ES_ALAN.map(a => `<td data-so="${a[0]}"></td>`).join('')}</tr>
+          <tr><td class="sol"><b>Elle Giriş</b></td>${ES_ALAN.map(a => `<td><input class="sg es" data-se="${a[0]}" value="${esc(SK.esik[a[0]] == null ? '' : SK.esik[a[0]])}" inputmode="decimal" autocomplete="off" placeholder="Boş: Otomatik"></td>`).join('')}</tr></tbody>
+        <tfoot><tr><td class="sol">Yürürlükte</td>${ES_ALAN.map(a => `<td data-sy="${a[0]}"></td>`).join('')}</tr></tfoot></table>
+      <div class="kr-b"><span>Tedarikçiler</span><button type="button" class="sr-dgm" data-sk="tedEkle"><i class="fas fa-plus"></i>Tedarikçi Ekle</button></div>
+      <table class="sr-tablo kr-t sk-t" data-dinamik="kapali"><thead><tr><th>Ana</th><th>Tedarikçi</th><th>Tedarik Ülkesi</th><th>Termin Süresi (Gün)</th><th>Minimum Sipariş</th><th>İletişim</th><th>Not</th><th></th></tr></thead>
+        <tbody>${SK.ted.map(tR).join('') || '<tr><td colspan="8" class="soluk">Tedarikçi Girilmedi</td></tr>'}</tbody>
+        <tfoot><tr><td colspan="8">Toplam · ${SK.ted.length} Tedarikçi</td></tr></tfoot></table>
+      <div class="kr-b"><span>Stoku Oluşturan Giriş Belgeleri Ve Faturalar</span></div>
+      <table class="sr-tablo kr-t sk-f" data-dinamik="kapali"><thead><tr><th>Tarih</th><th>Giriş Türü</th><th>Fatura No</th><th>İrsaliye / Belge No</th><th>Tedarikçi / Kaynak</th><th>Parti / Lot</th><th>Fiili Miktar</th><th>Muhasebe Miktarı</th><th>Birim Fiyat (₺)</th><th>Tutar (₺)</th></tr></thead>
+        <tbody>${gir.map(g => `<tr><td>${tarih(g.tarih)}</td><td>${esc(g.tur || '')}</td><td>${g.fatura ? `<b>${esc(g.fatura)}</b>` : '<span class="soluk">Faturasız</span>'}</td><td>${esc(g.belge || '—')}</td><td>${esc(g.tedarikci || 'Kendi Üretimi')}</td><td>${esc(g.lot || '—')}</td><td>${esc(mikE(g.fiili, b))}</td><td>${esc(mikE(g.muhasebe, b))}</td><td>${say(g.fiyat, 2)} ₺</td><td>${tl(g.fiili * g.fiyat, 2)}</td></tr>`).join('') || '<tr><td colspan="10" class="soluk">Bu Stok Kartı İçin Giriş Belgesi Yok</td></tr>'}</tbody>
+        <tfoot><tr><td colspan="2">Toplam · ${gir.length} Giriş</td><td>${fat.length} Fatura</td><td colspan="3"></td><td>${esc(mikE(topla(gir, g => g.fiili), b))}</td><td>${esc(mikE(topla(gir, g => g.muhasebe), b))}</td><td title="Ağırlıklı Ortalama">${topla(gir, g => g.fiili) ? say(topla(gir, g => g.fiili * g.fiyat) / topla(gir, g => g.fiili), 2) + ' ₺' : '—'}</td><td>${tl(topla(gir, g => g.fiili * g.fiyat), 2)}</td></tr></tfoot></table>`;
+    kartOnizle();
+  }
+  async function kartKaydet() {
+    const t = skTaslak(), hata = m => { $('#skHata').textContent = m; }; if (t.hata) { hata(t.hata); return; }
+    if (t.td.tedarikciler.some(x => !x.ad)) { hata('Tedarikçi Adı Boş Olan Satır Var'); return; }
+    if (t.esik.kritik != null && t.esik.minimum != null && t.esik.minimum < t.esik.kritik) { hata('Minimum Stok, Kritik Stoktan Küçük Olamaz'); return; }
+    if (t.esik.minimum != null && t.esik.hedef != null && t.esik.hedef < t.esik.minimum) { hata('Hedef Stok, Minimum Stoktan Küçük Olamaz'); return; }
+    const anahtar = SK.p.anahtar;
+    try { const j = await sgGonder('/StokRaporu/KartKaydet', { tedarik: t.td, esik: t.esik }); if (!j.ok) { hata(j.mesaj); return; } delete TASLAK_E[anahtar]; kartKapat(); yenile(); }
+    catch (x) { hata('Kaydedilemedi: ' + x.message); }
+  }
+  skEl.addEventListener('click', e => {
+    const d = e.target.closest('[data-sk]'); if (!d) { if (e.target === skEl) kartKapat(); return; } const is = d.dataset.sk;
+    if (is === 'kapat') kartKapat(); else if (is === 'kaydet') kartKaydet(); else if (is === 'gecmis') { kok.appendChild(gcEl); gecmisAc(SK.p.kod, SK.p.sirket); }   /* geçmiş penceresi stok kartının üstünde açılır */
+    else if (is === 'tedEkle') { SK.ted.push({ ad: '', ulke: '', terminGun: '', minSiparis: '', iletisim: '', not: '', ana: !SK.ted.length }); kartCiz(); const l = skEl.querySelectorAll('input[data-st="ad"]'); if (l.length) l[l.length - 1].focus(); }
+    else if (is === 'tedSil') { const s = SK.ted.splice(+d.dataset.i, 1)[0]; if (s && s.ana && SK.ted.length) SK.ted[0].ana = true; kartCiz(); }
+  });
+  skEl.addEventListener('input', e => {
+    const t = e.target; if (!SK) return;
+    if (t.dataset.sa) SK.alan[t.dataset.sa] = t.value; else if (t.dataset.se) SK.esik[t.dataset.se] = t.value; else if (t.dataset.st) SK.ted[+t.dataset.i][t.dataset.st] = t.value; else return;
+    $('#skHata').textContent = ''; kartOnizle();
+  });
+  skEl.addEventListener('change', e => {
+    const t = e.target; if (!SK) return;
+    if (t.dataset.skY) { SK.yontem = t.value; if (SK.yontem) { if (!SK.alan.tuketimAy) SK.alan.tuketimAy = '3'; if (!SK.alan.katsayi) SK.alan.katsayi = '1'; } kartCiz(); }
+    else if (t.dataset.skTr) SK.trSatis = t.value;
+    else if (t.dataset.sn != null) { SK.ted.forEach((x, i) => { x.ana = i === +t.dataset.sn; }); kartOnizle(); }
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && SK && gcEl.hidden) kartKapat(); }, true);   /* yakalama aşaması: üstte Ürün Geçmişi açıkken Esc yalnız onu kapatır */
 
   // ---------- KAYIT FORMU: LİSTEDE OLMAYAN ÜRÜN ve DEMİRBAŞ (16 Kas 2026) ----------
   // "Listede olmayan ürünü girebilelim": Stok Listesi'nde "Ürün Ekle" → ürün tanımı + fiili miktar. Ürün stok satırı olarak listeye eklenir; girilen miktar doğrudan fiili stoktur,
@@ -924,6 +1193,7 @@
     const ayar = (k, ad, ac) => `<label title="${ac}">${ad} <input class="ayar" data-ayar="${k}" value="${AYAR[k]}"></label>`;
     if (sekme === 'tuketim' || sekme === 'ozet') h += ayar('hedefGun', 'Hedef Stok', 'Hedef stok süresi, gün olarak. Satınalma hesabında kullanılan hedef süre: hedef stok = günlük tüketim × hedef gün + güvenlik stoku');
     if (sekme === 'tuketim') h += `<span title="Tüketim dönemi: ${tarih(AYAR.donemBas)} – ${tarih(AYAR.donemBit)} (${AYAR.donemGun} gün)">Dönem <b>${tarih(AYAR.donemBas).slice(0, 5)} – ${tarih(AYAR.donemBit)}</b></span>`;
+    if (sekme === 'tuketim') h += `<button type="button" class="sr-dgm" data-is="kural" title="Tedarik ülkesine göre termin süresi, tüketim ortalaması, katsayı ve sipariş düzeni: kritik stok otomatik hesaplanır"><i class="fas fa-earth-europe"></i>Kritik Stok Kuralları${KURAL.size ? ' (' + KURAL.size + ')' : ''}</button>`;
     if (sekme === 'tuketim') h += `<button type="button" class="sr-dgm ana" data-is="esKaydet" id="esKaydet" title="Girilen stok eşiklerini (kritik stok, minimum stok, tedarik süresi, hedef stok) kaydet"><i class="fas fa-floppy-disk"></i>Kaydet</button>`;
     if (sekme === 'demirbas') h += `<button type="button" class="sr-dgm ana" data-is="yeniDemirbas" title="Üretim makinesi, ekipman ya da küçük demirbaş kaydı ekle"><i class="fas fa-plus"></i>Yeni Demirbaş</button>`;
     // 16 Kas 2026: Sayım sekmesi kaldırıldı; "Ürün Ekle" (listede olmayan ürün) Stok Listesi'ne taşındı. Demirbaş grubunda kayıt Demirbaş Listesi'nden açılır.
@@ -941,6 +1211,7 @@
     const gor = e.target.closest('[data-gor]'); if (gor) { HG = gor.dataset.gor; ciz(); adresYaz(); return; }
     const is = e.target.closest('[data-is]');
     if (is && is.dataset.is === 'esKaydet') { esikKaydet(); return; }
+    if (is && is.dataset.is === 'kural') { kuralAc(); return; }
     if (is && (is.dataset.is === 'yeniUrun' || is.dataset.is === 'yeniDemirbas')) { formAc(GR === 'm' ? 'demirbas' : 'urun'); return; }
     if (is) return;
     const d = e.target.closest('[data-h]'); if (!d) return; H[d.dataset.h] = !H[d.dataset.h]; ciz();
@@ -986,7 +1257,7 @@
     const dg = $('#srGetir'); dg.disabled = true;
     try {
       const r = await fetch('/StokRaporu/Veri', { headers: { 'X-Requested-With': 'XMLHttpRequest' } }); if (!r.ok) throw new Error('Sunucu yanıtı ' + r.status);
-      const j = await r.json(); V = j.paket; V.sayimlar = j.sayimlar || []; V.urunler = j.urunler || []; V.esikler = j.esikler || []; KULLANICI = j.kullanici || ''; hazirla(); parametreYaz(); $('#srTarih').textContent = tarih(V.bugun); $('#srOrnek').hidden = !V.ornek;
+      const j = await r.json(); V = j.paket; V.sayimlar = j.sayimlar || []; V.urunler = j.urunler || []; V.esikler = j.esikler || []; V.kurallar = j.kurallar || []; V.tedUlke = j.tedUlke || []; V.tedarikler = j.tedarikler || []; V.sayimDurum = j.sayimDurum || []; KULLANICI = j.kullanici || ''; hazirla(); parametreYaz(); $('#srTarih').textContent = tarih(V.bugun); $('#srOrnek').hidden = !V.ornek;
       suzDugmeYaz(); ciz();
     } catch (x) { tablo.tBodies[0].innerHTML = `<tr><td class="bos">Veri alınamadı: ${esc(x.message)}</td></tr>`; }
     dg.disabled = false;

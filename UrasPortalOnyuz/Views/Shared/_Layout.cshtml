@@ -1612,6 +1612,8 @@
                 @* Sekme çubuğu + sağda "Menüleri gizle/göster" (geniş görünüm) düğmesi — wwwroot/js/kurumsal-menu.js *@
                 <div id="sekmeCubuguKap">
                     <div id="sekmeCubugu"></div>
+                    @* 8 Ara 2026 — ORTAK TEMİZLE (wwwroot/js/rapor-temizle.js): açık sekmedeki raporun bütün süzgeçlerini temizler *@
+                    <button type="button" id="kmTemizle" class="km-genis-dugme km-temizle" title="Açık Rapordaki Bütün Süzgeçleri Temizle"><i class="fas fa-filter-circle-xmark"></i> Temizle</button>
                     <button type="button" id="kmGenisKabuk" class="km-genis-dugme" title="Sol menüleri gizleyip içeriği tam genişlikte göster"></button>
                 </div>
             }
@@ -2272,6 +2274,7 @@
     @* Tüm raporlarda ortak: sütun başlığına tıklayınca sıralama, başlık altında sütun filtreleri (sayfa betiklerinden sonra yüklenir). *@
     <script src="~/js/rapor-tablo-dinamik.js" asp-append-version="true"></script>
     <script src="~/js/rapor-tema.js" asp-append-version="true"></script>
+    <script src="~/js/rapor-temizle.js" asp-append-version="true"></script>
     <script>
         // Sayfa kendi Scripts bolumunde jQuery'yi yeniden yuklediyse zoom
         // offset yamasi yeni jQuery'ye de uygulanir (bkz. jQuery'nin altindaki yama).

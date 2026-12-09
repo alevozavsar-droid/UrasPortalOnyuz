@@ -162,6 +162,16 @@
 /* ---- 16 Kas 2026: Demirbaş ana grubu (6 kart), stok eşiği giriş kutuları, kayıt formu (listede olmayan ürün / demirbaş) ---- */
 #sr .st-gruplar.alti { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 @media (max-width: 1300px) { #sr .st-gruplar.alti { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* ---- 8 Ara 2026: son fiili sayım tarihi — grup kartının sağında, başlık bandında, Özet'te şirket × depo tablosu ---- */
+#sr .st-gruplar .sy { position: absolute; right: 12px; top: 29px; font-style: normal; font-size: .6rem; font-weight: 700; color: var(--sr-soluk); white-space: nowrap; font-variant-numeric: tabular-nums; }
+#sr .st-gruplar .sy i { font-size: .6rem; margin-right: 4px; color: #94a3b8; }
+#sr .st-gruplar .deger { padding-right: 76px; }
+#sr .st-sayim { color: inherit; text-decoration: none; }
+#sr .st-sayim:hover b { text-decoration: underline; }
+#sr .sr-tablo.sr-sy th, #sr .sr-tablo.sr-sy td { text-align: center; }
+#sr .sr-tablo.sr-sy td.sr-sy-ad { cursor: pointer; font-weight: 700; }
+#sr .sr-tablo.sr-sy td.sr-sy-ad:hover { text-decoration: underline; }
+#sr .sr-tablo.sr-sy tfoot td { font-weight: 800; }
 #sr .sr-tablo input.sg.es { font-size: .66rem; padding: 0 2px; }
 #sr .sr-tablo input.sg.es::placeholder { color: #64748b; font-weight: 600; }
 #sr .sr-tablo input.sg.es.giril { border-color: #475569; background: #eef1f4; font-weight: 800; }
@@ -187,3 +197,23 @@
 #sr .fm-alt .fm-sil i { color: var(--sr-hata); }
 #sr .fm-alt .sr-dgm[hidden] { display: none; }
 #sr .fm-alt .sr-dgm:disabled { opacity: .5; cursor: default; }
+
+/* 8 Ara 2026: Kritik Stok Kurallari penceresi (stok-raporu.js kuralAc) */
+#sr .gc-pencere.kr { width: min(1320px, 96vw); }
+#sr .kr-govde { flex: 1; min-height: 0; max-height: calc(94vh - 132px); overflow: auto; padding: 6px 16px 14px; background: #fff; }   /* <section>: kabuk, tablo içeren div'in yüksekliğini eziyor */
+#sr table.kr-ted { width: 860px; max-width: 100%; } #sr table.kr-ted th:nth-child(2) { width: 90px; } #sr table.kr-ted th:nth-child(3) { width: 240px; } #sr table.kr-ted th:nth-child(4) { width: 220px; } #sr table.kr-ted th:first-child { width: auto; }
+#sr .kr-b { display: flex; align-items: center; justify-content: space-between; font-size: .74rem; font-weight: 800; color: var(--sr-yazi); margin: 10px 0 6px; }
+#sr .kr-t { width: 100%; table-layout: fixed; } #sr .kr-t th, #sr .kr-t td { text-align: center; vertical-align: middle; white-space: normal; padding: 5px 6px; }
+#sr .kr-t th:first-child { width: 150px; } #sr .kr-t th:nth-child(2) { width: 214px; } #sr .kr-t th:last-child { width: 44px; } #sr .kr-ted th:last-child { width: auto; }
+#sr .kr-t td.sol { text-align: left; } #sr .kr-t input.sg.sol { text-align: left; padding: 0 6px; } #sr .kr-t td small { display: block; font-size: .6rem; color: #64748b; font-weight: 600; }
+#sr .kr-t tfoot td { font-weight: 800; background: #f1f5f9; } #sr .kr-t .kr-sil { padding: 2px 7px; } #sr .kr-t .kr-sil i { color: var(--sr-hata); margin: 0; }
+#sr .kr-t input[type="checkbox"] { width: 15px; height: 15px; }
+/* 9 Ara 2026 — STOK KARTI PENCERESİ (Tüketim ve Yeterlilik › Stok Eşikleri hücresine tıklanınca): kritik stok formülü, eşikler, tedarikçiler, stoku oluşturan faturalar */
+#sr a.st-kart { display: block; color: inherit; text-decoration: none; cursor: pointer; } #sr a.st-kart > i { font-size: .58rem; color: #94a3b8; margin-left: 4px; } #sr a.st-kart:hover > i { color: var(--sr-yazi); }
+#sr .sk-h th:first-child { width: 250px; } #sr .sk-h th:nth-child(2) { width: auto; } #sr .sk-h th:last-child { width: 130px; }
+#sr .sk-e th:first-child { width: 150px; } #sr .sk-e th:nth-child(2), #sr .sk-e th:last-child { width: auto; }
+#sr .sk-t th:first-child { width: 44px; } #sr .sk-t th:nth-child(2) { width: 240px; } #sr .sk-t th:nth-child(3) { width: 150px; } #sr .sk-t th:nth-child(4), #sr .sk-t th:nth-child(5) { width: 120px; } #sr .sk-t th:nth-child(6) { width: 240px; } #sr .sk-t th:nth-child(7) { width: auto; }
+#sr .sk-f th:first-child { width: 88px; } #sr .sk-f th:nth-child(2) { width: auto; } #sr .sk-f th:last-child { width: 130px; }
+#sr .kr-t td.sk-formul { text-align: left; font-weight: 600; font-size: .68rem; line-height: 1.55; background: #f8fafc; color: #334155; }
+#sr .sk .kr-t input.sg:disabled { background: #f1f5f9; color: #94a3b8; } #sr .sk .kr-t input[type="radio"] { width: 15px; height: 15px; } #sr .sk .kr-t td.soluk, #sr .sk .kr-t .soluk { color: #94a3b8; }
+#sr .sk #skDurum .rz { font-size: .72rem; }

@@ -30,7 +30,7 @@ namespace WebApplication3.Controllers
         }
 
         [HttpGet("Veri")]
-        public IActionResult Veri() => Json(new { paket = StokRaporOrnek.Paket(), sayimlar = StokSayimKayit.Liste(), urunler = StokTanimKayit.Urunler(), esikler = StokTanimKayit.Esikler(), kullanici = Kullanici });
+        public IActionResult Veri() => Json(new { paket = StokRaporOrnek.Paket(), sayimlar = StokSayimKayit.Liste(), urunler = StokTanimKayit.Urunler(), esikler = StokTanimKayit.Esikler(), kurallar = StokTanimKayit.Kurallar(), tedUlke = StokTanimKayit.TedarikciUlkeleri(), tedarikler = StokTanimKayit.Tedarikler(), sayimDurum = StokSayimBelge.AcikSatirlar(), kullanici = Kullanici });
 
         /// <summary>Sayım girişi: satır başına sayılan miktar, bloke / karantina, konum, son kullanma tarihi, sayım tarihi, not → "Onay Bekliyor".</summary>
         [HttpPost("SayimKaydet")]
@@ -48,7 +48,7 @@ namespace WebApplication3.Controllers
             return Json(new { ok = hata == null, mesaj = hata ?? $"{adet} kayıt işlendi.", sayimlar = StokSayimKayit.Liste() });
         }
 
-        object Tanimlar(bool ok, string mesaj) => new { ok, mesaj, urunler = StokTanimKayit.Urunler(), esikler = StokTanimKayit.Esikler(), sayimlar = StokSayimKayit.Liste() };
+        object Tanimlar(bool ok, string mesaj) => new { ok, mesaj, urunler = StokTanimKayit.Urunler(), esikler = StokTanimKayit.Esikler(), kurallar = StokTanimKayit.Kurallar(), tedUlke = StokTanimKayit.TedarikciUlkeleri(), tedarikler = StokTanimKayit.Tedarikler(), sayimlar = StokSayimKayit.Liste() };
 
         /// <summary>Listede olmayan ürün (Sayım sekmesi) ya da demirbaş (Demirbaş Listesi) kaydı: ekle / güncelle. Sayım sırasında eklenen üründe sayılan miktar da gelirse "Onay Bekliyor" sayım kaydı açılır.</summary>
         [HttpPost("UrunKaydet")]
@@ -81,6 +81,22 @@ namespace WebApplication3.Controllers
         {
             var (adet, hata) = StokTanimKayit.EsikKaydet(g, Kullanici);
             return Json(Tanimlar(hata == null && adet > 0, hata ?? (adet > 0 ? $"{adet} stok kartının eşikleri kaydedildi." : "Kaydedilecek değer yok.")));
+        }
+
+        /// <summary>9 Ara 2026 — Stok kartı penceresi (Tüketim ve Yeterlilik › Stok Eşikleri hücresine tıklanınca): ürünün tedarikçileri, Türkiye'de satışı, kritik stok formülü ve kartın elle eşikleri.</summary>
+        [HttpPost("KartKaydet")]
+        public IActionResult KartKaydet([FromBody] StokTanimKayit.KartIstek g)
+        {
+            var hata = StokTanimKayit.KartKaydet(g, Kullanici);
+            return Json(Tanimlar(hata == null, hata ?? "Stok kartı tanımları kaydedildi."));
+        }
+
+        /// <summary>8 Ara 2026 — Kritik Stok Kuralları: tedarik ülkesi başına termin süresi · tüketim ortalaması · katsayı · sipariş düzeni ve tedarikçi → ülke eşlemesi (küme olarak kaydedilir).</summary>
+        [HttpPost("KuralKaydet")]
+        public IActionResult KuralKaydet([FromBody] StokTanimKayit.KuralIstek g)
+        {
+            var hata = StokTanimKayit.KuralKaydet(g, Kullanici);
+            return Json(Tanimlar(hata == null, hata ?? "Kritik stok kuralları kaydedildi."));
         }
     }
 }

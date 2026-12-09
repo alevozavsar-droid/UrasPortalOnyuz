@@ -38,6 +38,8 @@ namespace WebApplication3.Data
     }
     /// <summary>Kontrol bulgusu.</summary>
     public class MzBulgu { public string Tur, Kural, HesapKodu, HesapAdi; public decimal Tutar; public List<MzSatir> Satirlar = new List<MzSatir>(); }
+    /// <summary>Manuel kayıt kontrolü sonucu (bir manuel yevmiye satırı): Sebep = neden elle atılmış; Sonuc = Doğru | Yanlış | İncelenmeli; Ilgili = düzelttiği ya da mükerrer olabileceği fişin yevmiye no'su.</summary>
+    public class MzManuel { public string HesapKodu, YevNo, Sebep, Sonuc, Oneri, Karsi, Ilgili; public List<string> Gerekce = new List<string>(); }
     public class MzLog { public DateTime Zaman { get; set; } public string Kullanici { get; set; } public string Islem { get; set; } public string Aciklama { get; set; } = ""; }
     /// <summary>Ay sonu mizan bakiye onayı: şirket × dönem × kebir hesap.</summary>
     public class MzOnay
@@ -391,7 +393,69 @@ namespace WebApplication3.Data
             }
             return l.OrderBy(x => x.Tur == "Mükerrer" ? 0 : x.Tur == "Belirsiz" ? 1 : x.Tur == "Manuel Kayıt" ? 2 : 3).ThenBy(x => x.HesapKodu).ToList();
         }
-        public static object BulguDto(MzBulgu x) => new { tur = x.Tur, kural = x.Kural, hesapKodu = x.HesapKodu, hesapAdi = x.HesapAdi, tutar = x.Tutar, satirlar = x.Satirlar.Select(s => new { yevNo = s.YevNo, tarih = s.Tarih.ToString("yyyy-MM-dd"), @ref = s.Ref, aciklama = s.Aciklama, kimden = s.Kimden ?? "", borc = s.Borc, alacak = s.Alacak }).ToList() };
+        // ---------------- (3b) manuel kayıt kontrolü (8 Ara 2026) ----------------
+        // Kullanıcı: "Muavin Detayı kısmında manuel yevmiyeleri filtrelediğimde Akıllı Kontrol gibi manuelin sebebini, doğru mu atılmış yanlış mı, analiz eden bir kontrol koyalım".
+        // Her manuel yevmiye satırı için SEBEP (fiş türü · açıklama · karşı hesaptan okunur) ve SONUÇ (Doğru · Yanlış · İncelenmeli) + gerekçe + öneri. KURAL TABANLI; kurallar benim önerim (kullanıcı onaylamadı):
+        //   Yanlış      : (a) hesap + yön + karşı hesap bir modül işlemine uyuyor (ör. 120 alacak ↔ 100 / 102 = tahsilat) → modülden girilmeliydi; (b) aynı hesapta aynı yön · aynı tutar · ±7 gün içinde modül kaydı var → mükerrer olabilir;
+        //                 (c) fiş cari ekstresine işlenmemiş (mizan ile cari arasında fark yaratır)
+        //   İncelenmeli : gerekçe yazılmamış / belirsiz · dayanak belge no yok · işlem tipi yok · fiş iptal edilmiş · düzeltme kaydının düzelttiği kayıt bulunamadı · modül hesabında modül kalıbına uymayan elle kayıt · sebep anlaşılamıyor
+        //   Doğru       : düzeltme kaydı ve düzelttiği kayıt bulundu (aynı hesapta ters yön · aynı tutar · daha eski ya da aynı gün), ya da yukarıdakilerin hiçbiri yok (olağan manuel kayıt: KDV mahsubu · mahsup · dönem sonu …)
+        static string K3(string kod) => (kod ?? "").Length >= 3 ? kod.Substring(0, 3) : (kod ?? "");
+        static string ManuelSebep(MzSatir x)
+        {
+            string t = (x.Tur ?? "").ToLower(Tr), a = (x.Aciklama ?? "").ToLower(Tr), h = K3(x.HesapKodu), k = K3(x.KarsiKod); bool Var(params string[] s) => s.Any(p => t.Contains(p) || a.Contains(p));
+            if (Var("düzeltme", "ters kayıt")) return "Düzeltme Kaydı"; if (Var("açılış", "devir")) return "Açılış / Devir"; if (Var("kur farkı", "değerleme")) return "Kur Değerlemesi";
+            if (Var("dönem sonu", "kapanış", "amortisman", "reeskont", "karşılık", "yansıtma")) return "Dönem Sonu Kaydı";
+            if (Var("kdv") || ((h == "191" || h == "391" || h == "360") && (k == "191" || k == "391" || k == "360"))) return "KDV Mahsubu";
+            if (Var("virman")) return "Virman"; if (Var("grup içi")) return "Grup İçi Mahsup"; if (Var("mahsup") || k == "900") return "Mahsup";
+            return "Belirtilmemiş";
+        }
+        /// <summary>Hesap + yön + karşı hesap bir modül işleminin kalıbıysa o modülün adı (fiş elle atılmış ama modülden girilmeliydi); değilse null.</summary>
+        static string ModulKalibi(string kod, bool borc, string karsi)
+        {
+            string h = K3(kod), k = K3(karsi); bool Kasa(string x) => x == "100" || x == "102";
+            if ((h == "120" || h == "121") && !borc && Kasa(k)) return "Tahsilat"; if (h == "120" && !borc && k == "101") return "Çek Girişi"; if (h == "120" && borc && (k == "600" || k == "601" || k == "391")) return "Satış Faturası";
+            if ((h == "320" || h == "321") && borc && Kasa(k)) return "Ödeme"; if (h == "320" && borc && k == "103") return "Çek Çıkışı"; if (h == "320" && !borc && (k.StartsWith("15") || k == "191" || k.StartsWith("7"))) return "Alış Faturası";
+            if (Kasa(h) && borc && (k == "120" || k == "121")) return "Tahsilat"; if (Kasa(h) && !borc && (k == "320" || k == "321")) return "Ödeme";
+            if (h == "101" && Kasa(k)) return "Çek İbrazı / Tahsili"; if (h == "101" && borc && k == "120") return "Çek Girişi"; if (h == "103" && Kasa(k)) return "Çek Ödemesi"; if (h == "103" && !borc && k == "320") return "Çek Çıkışı";
+            return null;
+        }
+        public static List<MzManuel> ManuelAnaliz(Baglam b, string hesapKodu)
+        {
+            bool tum = string.IsNullOrWhiteSpace(hesapKodu); var rows = tum ? Tum(b) : Satirlar(b, hesapKodu); var l = new List<MzManuel>();
+            foreach (var g in rows.GroupBy(x => x.HesapKodu))
+            {
+                var hs = g.ToList();
+                foreach (var x in hs.Where(x => x.Kaynak == ManuelKaynak))
+                {
+                    var m = new MzManuel { HesapKodu = x.HesapKodu, YevNo = x.YevNo, Sebep = ManuelSebep(x), Karsi = ((x.KarsiKod ?? "") + " " + (x.KarsiAd ?? "")).Trim() };
+                    bool borc = x.Borc > 0; decimal tutar = x.Borc + x.Alacak; string ac = (x.Aciklama ?? "").Trim(), kucuk = ac.ToLower(Tr), beklenen = ModulBeklenen(x.HesapKodu);
+                    var yanlis = new List<string>(); var incele = new List<string>(); var dogru = new List<string>(); string oneri = null;
+                    var ters = m.Sebep == "Düzeltme Kaydı" && tutar > 0 ? hs.Where(y => y != x && y.Tarih <= x.Tarih && (borc ? y.Alacak == tutar : y.Borc == tutar)).OrderByDescending(y => y.Tarih).FirstOrDefault() : null;
+                    if (ters != null) { dogru.Add($"Düzelttiği Kayıt Bulundu · Yev. {ters.YevNo}{(string.IsNullOrEmpty(ters.Ref) ? "" : " · " + ters.Ref)}"); m.Ilgili = ters.YevNo; }
+                    else
+                    {
+                        var muk = tutar > 0 ? hs.FirstOrDefault(y => y != x && y.Kaynak != ManuelKaynak && !y.Iptal && y.Borc == x.Borc && y.Alacak == x.Alacak && Math.Abs((y.Tarih - x.Tarih).Days) <= 7 && (string.IsNullOrEmpty(x.Kimden) || string.IsNullOrEmpty(y.Kimden) || x.Kimden == y.Kimden)) : null;
+                        if (muk != null) { yanlis.Add($"Aynı Tutarda Modül Kaydı Var · Yev. {muk.YevNo} · {muk.Kaynak} · Mükerrer Olabilir"); m.Ilgili = muk.YevNo; oneri = "Modül Kaydıyla Karşılaştırın; Mükerrerse Manuel Fişi İptal Edin"; }
+                        string kalip = ModulKalibi(x.HesapKodu, borc, x.KarsiKod);
+                        if (kalip != null) { yanlis.Add($"{kalip} İşlemi Elle Atılmış · Modülden Girilmeliydi"); oneri = oneri ?? $"Fişi İptal Edip İşlemi {kalip} Modülünden Girin"; }
+                        else if (beklenen != null) incele.Add("Modül Hesabında Elle Kayıt · Beklenen " + beklenen);
+                        if (m.Sebep == "Düzeltme Kaydı") incele.Add("Düzelttiği Kayıt Bulunamadı");
+                    }
+                    if (kucuk.Contains("cari ekstresinde yok") || kucuk.Contains("cariye işlenmemiş")) { yanlis.Add("Cari Ekstresinde Karşılığı Yok · Mizan İle Cari Arasında Fark Yaratır"); oneri = oneri ?? "Cari Hareketini Oluşturun Ya Da Fişi Cariye Bağlayın"; }
+                    if (ac == "") incele.Add("Gerekçe Yazılmamış"); else if (ac.Length < 4 || GenelAciklama.Contains(kucuk)) incele.Add("Gerekçe Belirsiz");
+                    if (string.IsNullOrWhiteSpace(x.Ref)) incele.Add("Dayanak Belge No Yok"); if (string.IsNullOrWhiteSpace(x.IslemTipi)) incele.Add("İşlem Tipi Yok");
+                    if (x.Iptal) incele.Add("Fiş İptal Edilmiş · Ters Kaydı Kontrol Edin"); if (m.Sebep == "Belirtilmemiş") incele.Add("Manuel Kayıt Sebebi Anlaşılamıyor");
+                    if (yanlis.Count == 0 && incele.Count == 0 && dogru.Count == 0) dogru.Add("Olağan Manuel Kayıt · Açıklama Ve Belge Tam");
+                    m.Sonuc = yanlis.Count > 0 ? "Yanlış" : incele.Count > 0 ? "İncelenmeli" : "Doğru"; m.Gerekce.AddRange(yanlis); m.Gerekce.AddRange(incele); m.Gerekce.AddRange(dogru);
+                    m.Oneri = m.Sonuc == "Yanlış" ? oneri ?? "" : m.Sonuc == "İncelenmeli" ? "Fişi Oluşturandan Gerekçe Ve Dayanak Belge İsteyin" : "";
+                    l.Add(m);
+                }
+            }
+            return l;
+        }
+        public static object ManuelDto(MzManuel x) => new { hesapKodu = x.HesapKodu, yevNo = x.YevNo, sebep = x.Sebep, sonuc = x.Sonuc, gerekce = string.Join(" · ", x.Gerekce), oneri = x.Oneri ?? "", karsi = x.Karsi ?? "", ilgili = x.Ilgili ?? "" };
+        public static object BulguDto(MzBulgu x) =>new { tur = x.Tur, kural = x.Kural, hesapKodu = x.HesapKodu, hesapAdi = x.HesapAdi, tutar = x.Tutar, satirlar = x.Satirlar.Select(s => new { yevNo = s.YevNo, tarih = s.Tarih.ToString("yyyy-MM-dd"), @ref = s.Ref, aciklama = s.Aciklama, kimden = s.Kimden ?? "", borc = s.Borc, alacak = s.Alacak }).ToList() };
 
         // ---------------- (4) ay sonu onayı ----------------
         static List<HesapOzeti> Kebirler(Baglam b) => b.Mizan.Where(h => h.DistinctBy == 2).ToList();

@@ -22,7 +22,51 @@
 @section Styles {
 <link rel="stylesheet" href="/css/nakit-avans.css?v=1" />
 <link rel="stylesheet" href="/css/cari-kart.css?v=1" />
+<link rel="stylesheet" href="/css/suzgec-cubuk.css?v=2" />
 <style>
+    /* 8 Ara 2026 — ortak süzgeç çubuğu (sekme şeridinin altında, bütün sekmelere uygulanır) */
+    #fySuzgec { margin: 0 0 6px; flex-wrap: nowrap; } #fySuzgec[hidden] { display: none !important; }
+    #fySuzgec .sz-ara { flex: 0 1 170px; min-width: 110px; } #fySuzgec > .sz-cs { max-width: 172px; min-width: 92px; padding-left: 8px; gap: 4px; flex: 0 1 auto; } #fySuzgec .sz-tum { padding: 0 8px; white-space: nowrap; flex: none; }
+    /* seçili panel süzgeçlerinin etiketleri kalan yere sığdığı kadar görünür (sayı "Tüm Süzgeçler" düğmesinde); sabit süzgeçler sıkışmaz, çubuk tek satır kalır */
+    #fySuzgec .sz-cipler { flex: 1 1 0; min-width: 0; overflow: hidden; flex-wrap: nowrap; } #fySuzgec .sz-cip { flex: none; } #fySuzgec .sz-sag { flex: none; }
+    #fyMUrunTablo tbody tr.fy-odak td { background: #ffedd5; }
+    /* 8 Ara 2026 — Hızlı Dönem (sekme şeridinin sağında; düğme değil span: şeritteki düğmeler sekme sayılır) ve Ürün Ekstresi */
+    /* 8 Ara 2026: belge no → Fatura Incelemesi penceresi (Tahsilat raporundaki /Tahsilat/FaturaDetay, iframe) */
+    .fy-perde { position: fixed; inset: 0; background: rgba(15,23,42,.45); z-index: 1060; display: flex; align-items: center; justify-content: center; } .fy-perde[hidden] { display: none; }
+    .fy-pen { width: min(1700px, 98vw); height: 94vh; display: flex; flex-direction: column; background: #fff; border-radius: 12px; box-shadow: 0 20px 60px rgba(15,23,42,.3); overflow: hidden; }
+    .fy-pen .ust { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid #e2e8f0; background: #f8fafc; } .fy-pen .ust .ad { font-weight: 800; font-size: .82rem; }
+    .fy-pen .ust .dg { margin-left: auto; font-size: .64rem; font-weight: 700; color: #0f172a; border: 1px solid #cbd5e1; border-radius: 8px; padding: 3px 9px; text-decoration: none; background: #fff; } .fy-pen .ust button { border: 0; background: transparent; font-size: 1rem; color: #475569; margin-left: 6px; }
+    .fy-pen iframe { flex: 1; width: 100%; border: 0; background: #f8fafc; }
+    a.fy-fat { font-weight: 700; color: #0f172a; text-decoration: underline; text-decoration-color: #94a3b8; text-underline-offset: 2px; cursor: pointer; } a.fy-fat:hover { color: #1d4ed8; }
+    .fy-donem { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; padding: 2px 0 4px; font-size: .68rem; }
+    .fy-donem .e { font-size: .6rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: #64748b; margin-right: 2px; white-space: nowrap; }
+    .fy-donem [data-d] { cursor: pointer; border: 1px solid #e2e8f0; background: #fff; border-radius: 999px; padding: 2px 10px; font-weight: 700; color: #475569; white-space: nowrap; user-select: none; }
+    .fy-donem [data-d]:hover { border-color: #94a3b8; } .fy-donem [data-d].sec { background: #1f2937; border-color: #1f2937; color: #fff; }
+    .fy-donem input[type=date] { font-size: .68rem; height: 24px; padding: 1px 5px; border: 1px solid #e2e8f0; border-radius: 6px; color: #0f172a; width: 116px; background: #fff; }
+    #fyEkOzet { grid-template-columns: repeat(8, minmax(0, 1fr)); margin-bottom: 0; } #fyEkOzet > div { cursor: default; min-width: 0; } #fyEkOzet .v { font-size: .9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #fyEkOzet .s { white-space: normal; line-height: 1.2; } #fyEkOzet .l { white-space: nowrap; }
+    #fyEkTablo th, #fyEkTablo td, #fyUyTablo th, #fyUyTablo td { padding-left: 2px; padding-right: 2px; }   /* 19 sütun (Stok Kodu · Ürün Adı · Ambalaj ayrı) 1440'ta yatay kaydırmasız sığsın */
+    .fy-ek-sec { display: inline-flex; align-items: center; gap: 4px; } .fy-ek-sec select { font-size: .72rem; height: 26px; padding: 1px 26px 1px 8px; width: 360px; text-transform: none; letter-spacing: 0; font-weight: 600; }
+    .fy-ek-sec .btn { height: 26px; padding: 0 8px; font-size: .66rem; }
+    /* 8 Ara 2026 — ortak ürün tanımı: Ürün Ekstresi'nde ambalaj (stok kodu) seçim çipleri; Ürün Tanımları ve Ambalaj Maliyet Detayı penceresi; Ambalaj Maliyetleri sekmesi */
+    #fyEkTablo th, #fyUyTablo th { letter-spacing: 0; }   /* 18 sütun 1440'ta (menü açıkken) yatay kaydırmasız sığar */
+    .fy-liste td .fy-ek { width: 18px; height: 18px; font-size: .58rem; vertical-align: middle; }
+    .na-panel[data-p="ekstre"] .fy-bas > span:first-child { white-space: nowrap; flex: none; } .na-panel[data-p="ekstre"] .fy-bas .not { flex: 1 1 0; min-width: 0; } .na-panel[data-p="ekstre"] .fy-ek-sec select { width: 300px; }
+    .fy-ek-amb { display: inline-flex; align-items: center; gap: 4px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; min-width: 0; flex: 0 1 auto; } .fy-ek-amb:empty { display: none; } .fy-ek-amb span { flex: none; }
+    .fy-ek-amb span { cursor: pointer; border: 1px solid #e2e8f0; background: #fff; border-radius: 999px; padding: 2px 9px; font-size: .66rem; font-weight: 700; color: #475569; white-space: nowrap; user-select: none; text-transform: none; letter-spacing: 0; }
+    .fy-ek-amb span.sec { background: #1f2937; border-color: #1f2937; color: #fff; } .fy-ek-amb span:hover { border-color: #94a3b8; }
+    .fy-pen.oz { height: auto; max-height: 94vh; width: min(1240px, 96vw); } .fy-pen.oz.dar { width: min(1080px, 96vw); }
+    .fy-pen.oz .ust .ara { margin-left: auto; display: inline-flex; gap: 6px; align-items: center; } .fy-pen.oz .ust .ara input { height: 26px; font-size: .74rem; width: 240px; border: 1px solid #cbd5e1; border-radius: 6px; padding: 0 8px; }
+    .fy-pen.oz .govde { overflow: auto; max-height: calc(94vh - 96px); padding: 0 12px 10px; }
+    .fy-pen.oz .alt { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-top: 1px solid #e2e8f0; background: #f8fafc; } .fy-pen.oz .alt .n { font-size: .7rem; color: #475569; margin-right: auto; } .fy-pen.oz .alt .btn { font-size: .72rem; }
+    .fy-pen.oz h6 { font-size: .68rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: #475569; margin: 12px 0 4px; }
+    .fy-pen.oz table.na-tablo th { position: sticky; top: 0; z-index: 1; } .fy-pen.oz table.na-tablo td, .fy-pen.oz table.na-tablo th { text-align: center; }
+    .fy-pen.oz .fy-ut input, .fy-pen.oz .fy-ut select { height: 26px; font-size: .74rem; border: 1px solid #cbd5e1; border-radius: 6px; padding: 0 6px; width: 100%; background: #fff; } .fy-pen.oz .fy-ut input.degisti, .fy-pen.oz .fy-ut select.degisti { background: #fef9c3; border-color: #eab308; }
+    .fy-pen.oz .fy-ut input:disabled, .fy-pen.oz .fy-ut select:disabled { background: #f8fafc; color: #475569; }
+    .fy-pen.oz .fy-oz-kpi { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; margin-top: 10px; } .fy-pen.oz .fy-oz-kpi > div { border: 1px solid #e2e8f0; border-radius: 8px; padding: 6px 8px; text-align: center; }
+    .fy-pen.oz .fy-oz-kpi .l { font-size: .58rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: #64748b; } .fy-pen.oz .fy-oz-kpi .v { font-size: .86rem; font-weight: 800; white-space: nowrap; }
+    #fyAmOzet { grid-template-columns: repeat(7, minmax(0, 1fr)); margin-bottom: 0; } #fyAmOzet > div { cursor: default; min-width: 0; } #fyAmOzet .v { font-size: .9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #fyAmOzet .s { white-space: normal; line-height: 1.2; } #fyAmOzet .l { white-space: nowrap; }
+    #fyAmTablo th, #fyAmTablo td { padding-left: 5px; padding-right: 5px; } #fyAmTablo tbody tr { cursor: pointer; }
+    a.fy-am-ac { font-weight: 800; color: #0f172a; text-decoration: underline; text-decoration-color: #94a3b8; text-underline-offset: 2px; cursor: pointer; }
     .na.fy { --na-k: #7c2d12; }
     .fy-pill { font-size: .68rem; font-weight: 700; color: #475569; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 999px; padding: 3px 10px; }
     .fy-pill.yetki { background: #dcfce7; color: #166534; border-color: #bbf7d0; } .fy-pill.salt { background: #fee2e2; color: #991b1b; border-color: #fecaca; }
@@ -144,9 +188,15 @@
         <button type="button" data-p="ortalama" title="Tüm müşterilerin fiyat listesi ortalamaları tek tabloda"><i class="fas fa-scale-balanced me-1"></i>Müşteri Fiyat Ortalamaları</button>
         <button type="button" data-p="sorgu" title="% girin: kâr oranı o değerin altında (ya da üstünde) kalan ürün × müşteri fiyatları"><i class="fas fa-percent me-1"></i>Kâr Oranı Sorgusu</button>
         <button type="button" data-p="urunk" title="Aynı ürün müşteriler arasında kaça fiyatlanmış: en düşük / en yüksek fiyat ve fark"><i class="fas fa-arrows-left-right me-1"></i>Ürün Fiyat Karşılaştırması</button>
+        <button type="button" data-p="ekstre" title="Seçili ürünün kesilen bütün satış faturaları: kime, kaça, hangi kâr oranıyla"><i class="fas fa-receipt me-1"></i>Ürün Ekstresi</button>
+        <button type="button" data-p="ambalaj" title="Ambalaj stok kartlarının faturalardan gelen net (KDV hariç) ortalama maliyeti; satıra tıklayın: fatura detayı"><i class="fas fa-box-open me-1"></i>Ambalaj Maliyetleri</button>
         <button type="button" data-p="gider" title="Sabit ve genel giderler ÷ üretim rakamı: ürün başına eklenmesi gereken $ / kg"><i class="fas fa-coins me-1"></i>Genel Gider Payı</button>
         <button type="button" data-p="uyari" title="Şirket seçip minimum kâr oranı girin: altında kalan satış faturası kalemleri"><i class="fas fa-triangle-exclamation me-1"></i>Satış Uyarıları <span class="n uyari" id="fyNUyari" style="display:none">0</span></button>
-        <button type="button" data-p="ozet"><i class="fas fa-table-cells me-1"></i>Özet ve Günlük</button>    </div>
+        <button type="button" data-p="ozet"><i class="fas fa-table-cells me-1"></i>Özet ve Günlük</button>
+        @* 8 Ara 2026 — HIZLI DÖNEM: Tümü · 90 Gün · 30 Gün ya da elle tarih aralığı; tarihli veriye uygulanır (Ürün Ekstresi, Satış Uyarıları, Kâr Oranı Sorgusu satış sütunları, Değişiklik Günlüğü) *@
+        <span class="fy-donem" id="fyDonem" title="Dönem: Ürün Ekstresi, Satış Uyarıları, Kâr Oranı Sorgusu satış sütunları ve Değişiklik Günlüğü"><span class="e">Hızlı Dönem</span><span data-d="30" role="button" tabindex="0">30 Gün</span><span data-d="90" role="button" tabindex="0">90 Gün</span><span data-d="tumu" role="button" tabindex="0">Tümü</span><input type="date" id="fyDonBas" title="Başlangıç"><span>–</span><input type="date" id="fyDonBit" title="Bitiş"></span>    </div>
+    @* 8 Ara 2026 — ORTAK SÜZGEÇ ÇUBUĞU (js/suzgec-cubuk.js; kurulum fiyat-yonetimi.js "ORTAK SÜZGEÇ ÇUBUĞU"): altı sabit süzgeç + Tüm Süzgeçler (Cari Kart · Ürün · Takip · Fiyat), hepsi çoklu seçim *@
+    <div id="fySuzgec" data-dinamik="kapali"></div>
 
     @* ============================ SEKME 1: YETKİLİ SATICI FİYATLARI ============================ *@
     <div class="na-panel" data-p="satici">
@@ -166,10 +216,8 @@
                     <span class="not w-100">Toplam Maliyet = (Üretim + Ambalaj) × (1 + Risk Payı) · Satıcı Alış Fiyatı = Toplam Maliyet × (1 + Kâr Oranı) · kalem değeri toplu değeri ezer</span>
                 </div>
                 <div class="fy-grup" id="fyGruplar"></div>
-                <div class="fy-sec fy-sec-tek">
-                    <div class="ara"><label>Ürün Ara</label><input class="form-control" id="fyAra" placeholder="Kod, ürün adı, seri…"></div>
-                    <div><label>Ürün Grubu</label><select class="form-select" id="fyGrupF"><option value="">Tümü</option></select></div>
-                    <div><label>Oran Kaynağı</label><select class="form-select" id="fyKaynakF"><option value="">Tümü</option><option>Kalem</option><option>Grup</option><option>Genel</option><option>Tanımsız</option></select></div>
+                @* ürün araması, ürün grubu ve oran kaynağı ortak süzgeç çubuğunda (8 Ara 2026) *@
+                <div class="fy-sec fy-sec-tek" style="grid-template-columns:auto 1fr">
                     <div><button type="button" class="btn btn-light btn-sm" id="fyExcel"><i class="fas fa-file-excel me-1"></i>Excel</button><button type="button" class="btn btn-light btn-sm" id="fyCariAc" title="Seçili yetkili satıcının cari kart özetini göster / gizle"><i class="fas fa-address-card me-1"></i>Cari Bilgileri</button></div>
                     <div class="fy-kur-not" title="₺ karşılığı fiyatlandırma kuruyla hesaplanır (kur kartı Müşteri Fiyatları sekmesinde)">USD, KDV hariç · USD/TL <b id="fyKurBilgi"></b></div>
                 </div>
@@ -179,11 +227,11 @@
                 <table class="na-tablo" id="fyUrunTablo" data-dinamik="kapali">
                     @* Üst başlık satırı sütun gruplarını (kim kimden alıyor) açıkça yazar; grup etiketleri seçili zincire göre betikte doldurulur *@
                     <thead>
-                            <tr class="fy-grp"><th colspan="4">Ürün</th><th colspan="4" id="fyGrpUretici">Maliyet · Uras Kimya</th><th colspan="3">Kâr Oranı · Üretici → Satıcı</th><th colspan="2" id="fyGrpAlis">Satıcı Alış Fiyatı · Uras Kimya → Satıcı</th></tr>
-                            <tr><th>Kod</th><th>Ürün</th><th>Ürün Grubu</th><th>Birim</th><th class="s">Üretim Maliyeti ($)</th><th class="s" title="Kaleme özel ambalaj maliyeti; boş = toplu değer">Ambalaj Maliyeti ($)</th><th class="s" title="Kaleme özel risk payı (beklenmeyen giderler için emniyet payı); boş = toplu değer">Risk Payı %</th><th class="s" title="(Üretim + Ambalaj) × (1 + Risk Payı)">Toplam Maliyet ($)</th><th class="s">Kalem Oranı %</th><th class="s">Uygulanan Oran</th><th>Kaynak</th><th class="s">Satıcı Alış Fiyatı ($)</th><th class="s">Satıcı Alış Fiyatı (₺)</th></tr>
+                            <tr class="fy-grp"><th colspan="5">Ürün</th><th colspan="4" id="fyGrpUretici">Maliyet · Uras Kimya</th><th colspan="3">Kâr Oranı · Üretici → Satıcı</th><th colspan="2" id="fyGrpAlis">Satıcı Alış Fiyatı · Uras Kimya → Satıcı</th></tr>
+                            <tr><th title="SAP stok kodu (değişmez)">Stok Kodu</th><th title="Ortak ürün adı: aynı ürünün farklı ambalajlı stok kartları bu ad altında toplanır">Ürün Adı</th><th>Ambalaj</th><th>Ürün Grubu</th><th>Birim</th><th class="s">Üretim Maliyeti ($)</th><th class="s" title="Kaleme özel ambalaj maliyeti; boş = toplu değer">Ambalaj Maliyeti ($)</th><th class="s" title="Kaleme özel risk payı (beklenmeyen giderler için emniyet payı); boş = toplu değer">Risk Payı %</th><th class="s" title="(Üretim + Ambalaj) × (1 + Risk Payı)">Toplam Maliyet ($)</th><th class="s">Kalem Oranı %</th><th class="s">Uygulanan Oran</th><th>Kaynak</th><th class="s">Satıcı Alış Fiyatı ($)</th><th class="s">Satıcı Alış Fiyatı (₺)</th></tr>
                         </thead>
                     <tbody></tbody>
-                    <tfoot><tr><td colspan="4">Toplam / Ortalama</td><td class="s" id="fyTopUretim"></td><td class="s" id="fyTopAmbalaj"></td><td></td><td class="s" id="fyTopMaliyet"></td><td></td><td class="s" id="fyOrtOran"></td><td></td><td class="s" id="fyTopFiyat"></td><td class="s" id="fyTopFiyatTl"></td></tr></tfoot>
+                    <tfoot><tr><td colspan="5">Toplam / Ortalama</td><td class="s" id="fyTopUretim"></td><td class="s" id="fyTopAmbalaj"></td><td></td><td class="s" id="fyTopMaliyet"></td><td></td><td class="s" id="fyOrtOran"></td><td></td><td class="s" id="fyTopFiyat"></td><td class="s" id="fyTopFiyatTl"></td></tr></tfoot>
                 </table>
             </section>
         </div>
@@ -212,10 +260,8 @@
                 <div class="na-kart">
                     <div class="na-kart-b"><span><i class="fas fa-users me-1"></i>Müşteriler</span><span class="not" id="fyMListeNot"></span></div>
                     <div class="na-kart-g">
-                        <div class="fy-sec" style="grid-template-columns:1fr 1fr">
+                        <div class="fy-sec" style="grid-template-columns:1fr">
                             <div hidden><label>Yetkili Satıcı</label><select class="form-select" id="fyMSatici"></select></div>
-                            <div><label>Müşteri Ara</label><input class="form-control" id="fyMAra" placeholder="Kod, ünvan, sınıf…"></div>
-                            <div><label>Cari Sınıfı</label><select class="form-select" id="fyMSinif"><option value="">Tümü</option></select></div>
                             <div><label>Tanım</label><select class="form-select" id="fyMTanim"><option value="">Tümü</option><option value="var">Oran Tanımlı</option><option value="yok">Tanımsız</option></select></div>
                         </div>
                         <section class="fy-kap">
@@ -242,17 +288,17 @@
                     </div>
                 </div>
                 <div class="na-kart">
-                    <div class="na-kart-b"><span><i class="fas fa-list-ol me-1"></i>Ürün Bazında Müşteri Satış Fiyatı</span><span class="d-flex gap-2 align-items-center"><input class="form-control" id="fyMUrunAra" placeholder="Ürün ara…" style="font-size:.7rem;height:24px;width:160px;padding:2px 6px"><select class="form-select" id="fyMGrupF" style="font-size:.7rem;height:24px;width:200px;padding:2px 6px"><option value="">Tüm Gruplar</option></select><span class="fy-bas-sag"><span class="n" id="fyMDegisiklik"></span><button type="button" class="btn btn-light btn-sm" id="fyMVazgec">Vazgeç</button><button type="button" class="btn btn-primary btn-sm" id="fyMKaydet"><i class="fas fa-floppy-disk me-1"></i>Kaydet</button></span></span></div>
+                    <div class="na-kart-b"><span><i class="fas fa-list-ol me-1"></i>Ürün Bazında Müşteri Satış Fiyatı</span><span class="d-flex gap-2 align-items-center"><span class="fy-bas-sag"><span class="n" id="fyMDegisiklik"></span><button type="button" class="btn btn-light btn-sm" id="fyMVazgec">Vazgeç</button><button type="button" class="btn btn-primary btn-sm" id="fyMKaydet"><i class="fas fa-floppy-disk me-1"></i>Kaydet</button></span></span></div>
                     <div class="na-kart-g p-0">
                         <section class="fy-kap">
                             <table class="na-tablo" id="fyMUrunTablo" data-dinamik="kapali">
                                 @* Üst başlık satırı: hangi fiyat kimden kime — Satıcı Alış (Uras Kimya → satıcı), Müşteriye Satış (satıcı → müşteri), Üretici Liste Fiyatı (Uras Kimya tavsiye) *@
                                 <thead>
-                                    <tr class="fy-grp"><th colspan="3">Ürün</th><th colspan="2" id="fyMGrpAlis">Satıcı Alış Fiyatı · Uras Kimya → Satıcı</th><th colspan="4">Risk Payı ve Kâr Oranı · Satıcı → Müşteri</th><th colspan="3" id="fyMGrpSatis">Müşteriye Satış Fiyatı · Satıcı → Müşteri</th><th>Marj</th></tr>
-                                    <tr><th>Kod</th><th>Ürün</th><th>Ürün Grubu</th><th class="s">Satıcı Alış Fiyatı ($)</th><th class="s">Satıcı Alış Fiyatı (₺)</th><th class="s" title="Kaleme özel risk payı; boş = müşterinin toplu risk payı">Risk Payı %</th><th class="s">Kalem Oranı %</th><th class="s">Uygulanan Oran</th><th>Kaynak</th><th class="s">Müşteriye Satış Fiyatı ($)</th><th class="s">Müşteriye Satış Fiyatı (€)</th><th class="s">Müşteriye Satış Fiyatı (₺)</th><th class="s">Uçtan Uca Marj</th></tr>
+                                    <tr class="fy-grp"><th colspan="4">Ürün</th><th colspan="2" id="fyMGrpAlis">Satıcı Alış Fiyatı · Uras Kimya → Satıcı</th><th colspan="4">Risk Payı ve Kâr Oranı · Satıcı → Müşteri</th><th colspan="3" id="fyMGrpSatis">Müşteriye Satış Fiyatı · Satıcı → Müşteri</th><th>Marj</th></tr>
+                                    <tr><th title="SAP stok kodu (değişmez)">Stok Kodu</th><th title="Ortak ürün adı">Ürün Adı</th><th>Ambalaj</th><th>Ürün Grubu</th><th class="s">Satıcı Alış Fiyatı ($)</th><th class="s">Satıcı Alış Fiyatı (₺)</th><th class="s" title="Kaleme özel risk payı; boş = müşterinin toplu risk payı">Risk Payı %</th><th class="s">Kalem Oranı %</th><th class="s">Uygulanan Oran</th><th>Kaynak</th><th class="s">Müşteriye Satış Fiyatı ($)</th><th class="s">Müşteriye Satış Fiyatı (€)</th><th class="s">Müşteriye Satış Fiyatı (₺)</th><th class="s">Uçtan Uca Marj</th></tr>
                                 </thead>
                                 <tbody></tbody>
-                                <tfoot><tr><td colspan="3">Toplam / Ortalama</td><td class="s" id="fyMTopAlis"></td><td class="s" id="fyMTopAlisTl"></td><td></td><td></td><td class="s" id="fyMOrtOran"></td><td></td><td class="s" id="fyMTopSatis"></td><td class="s" id="fyMTopEur"></td><td class="s" id="fyMTopTl"></td><td class="s" id="fyMOrtMarj"></td></tr></tfoot>
+                                <tfoot><tr><td colspan="4">Toplam / Ortalama</td><td class="s" id="fyMTopAlis"></td><td class="s" id="fyMTopAlisTl"></td><td></td><td></td><td class="s" id="fyMOrtOran"></td><td></td><td class="s" id="fyMTopSatis"></td><td class="s" id="fyMTopEur"></td><td class="s" id="fyMTopTl"></td><td class="s" id="fyMOrtMarj"></td></tr></tfoot>
                             </table>
                         </section>
                     </div>
@@ -269,8 +315,6 @@
             <div class="na-kart-g">
                 <div class="fy-sec mb-0">
                     <div><label>Yetkili Satıcı</label><select class="form-select" id="fyOrtSatici"></select></div>
-                    <div class="ara"><label>Müşteri Ara</label><input class="form-control" id="fyOrtAra" placeholder="Cari kodu, müşteri, temsilci, ülke…"></div>
-                    <div><label>Cari Sınıfı</label><select class="form-select" id="fyOrtSinif"><option value="">Tümü</option></select></div>
                     <div><label>Fiyat Tanımı</label><select class="form-select" id="fyOrtTanim"><option value="var">Tanımlı</option><option value="">Tüm Müşteriler</option><option value="yok">Tanımsız</option></select></div>
                     <div class="fy-ikili"><div><label>Fiyat</label><select class="form-select" id="fyOrtPb"><option value="USD">$</option><option value="EUR">€</option><option value="TL">₺</option></select></div><div><label>&nbsp;</label><button type="button" class="btn btn-light btn-sm w-100 fy-excel" id="fyOrtExcel"><i class="fas fa-file-excel me-1"></i>Excel</button></div></div>
                 </div>
@@ -286,10 +330,6 @@
                 <div class="fy-sec mb-0">
                     <div class="fy-esik"><label>Kâr Oranı Koşulu</label><div><select class="form-select" id="fySorOlcu" title="Hangi oran: uçtan uca marj (maliyet → müşteri) ya da müşteri oranı (satıcı → müşteri)"><option value="musteri">Müşteri Oranı (Satıcı → Müşteri)</option><option value="marj">Uçtan Uca Marj (Maliyet → Müşteri)</option></select><select class="form-select" id="fySorYon"><option value="alt">Altında</option><option value="ust">Üstünde</option></select><span>%</span><input type="number" step="0.5" class="form-control" id="fySorEsik" value="10" placeholder="Tümü" title="Boş bırakılırsa bütün fiyatlar listelenir"></div></div>
                     <div><label>Yetkili Satıcı</label><select class="form-select" id="fySorSatici"></select></div>
-                    <div><label>Ürün Ara</label><input class="form-control" id="fySorUrun" placeholder="Kod, ürün, seri…"></div>
-                    <div><label>Ürün Grubu</label><select class="form-select" id="fySorGrup"><option value="">Tümü</option></select></div>
-                    <div><label>Müşteri Ara</label><input class="form-control" id="fySorMusteri" placeholder="Cari kodu, müşteri…"></div>
-                    <div><label>Cari Sınıfı</label><select class="form-select" id="fySorSinif"><option value="">Tümü</option></select></div>
                     <div class="fy-kutular"><label class="form-check"><input type="checkbox" class="form-check-input" id="fySorTanimli" checked><span>Yalnız Fiyat Tanımlı Müşteriler</span></label><label class="form-check" title="Yalnız son 12 ayda o müşteriye o üründen fatura kesilmiş fiyatlar (Konsolide Satış Raporu verisi)"><input type="checkbox" class="form-check-input" id="fySorSatisli"><span>Yalnız Satışı Olanlar</span></label></div>
                     <div><label>&nbsp;</label><button type="button" class="btn btn-light btn-sm w-100 fy-excel" id="fySorExcel"><i class="fas fa-file-excel me-1"></i>Excel</button></div>
                 </div>
@@ -304,13 +344,37 @@
             <div class="na-kart-g">
                 <div class="fy-sec mb-0">
                     <div hidden><label>Yetkili Satıcı</label><select class="form-select" id="fyUkSatici"></select></div>
-                    <div class="ara"><label>Ürün Ara</label><input class="form-control" id="fyUkAra" placeholder="Kod, ürün adı, seri…"></div>
-                    <div><label>Ürün Grubu</label><select class="form-select" id="fyUkGrup"><option value="">Tümü</option></select></div>
                     <div><label>En Az Fiyat Farkı %</label><input type="number" step="1" min="0" class="form-control" id="fyUkFark" placeholder="Tümü" title="Müşteriler arası fiyat farkı bu oranın altında kalan ürünler gizlenir"></div>
                     <div><label>&nbsp;</label><button type="button" class="btn btn-light btn-sm w-100 fy-excel" id="fyUkExcel"><i class="fas fa-file-excel me-1"></i>Excel</button></div>
                 </div>
             </div>
             <section class="fy-kap"><table class="na-tablo fy-matris fy-liste" id="fyUkTablo" data-dinamik="kapali"><thead></thead><tbody></tbody><tfoot></tfoot></table></section>
+        </div>
+    </div>
+
+    @* ============================ 8 Ara 2026 — ÜRÜN EKSTRESİ ============================
+       Seçili ürünün kesilen satış faturası kalemleri (Konsolide Satış Raporu verisi) tarih sırasıyla; dönem sekme şeridindeki Hızlı Dönem'den, süzgeçler ortak çubuktan. *@
+    <div class="na-panel" data-p="ekstre">
+        <div class="na-kart">
+            <div class="na-kart-b fy-bas"><span><i class="fas fa-receipt me-1"></i>Ürün Ekstresi</span>
+                <span class="fy-ek-sec"><button type="button" class="btn btn-light btn-sm" id="fyEkOnce" title="Önceki Ürün"><i class="fas fa-chevron-left"></i></button><select class="form-select" id="fyEkUrun" title="Ekstresi gösterilecek ürün: ürün adı seçilir, bütün ambalajların (stok kodlarının) hareketleri birlikte gelir"></select><button type="button" class="btn btn-light btn-sm" id="fyEkSonra" title="Sonraki Ürün"><i class="fas fa-chevron-right"></i></button></span>
+                <span class="fy-ek-amb" id="fyEkAmb"></span><span class="not" id="fyEkNot"></span>
+                <span class="fy-bas-sag"><button type="button" class="btn btn-light btn-sm fy-ut-ac" title="Ortak ürün tanımı: stok kodu → ürün adı + ambalaj"><i class="fas fa-diagram-project me-1"></i>Ürün Tanımları</button><button type="button" class="btn btn-light btn-sm" id="fyEkExcel"><i class="fas fa-file-excel me-1"></i>Excel</button></span></div>
+            <div class="na-kart-g"><div class="na-kpi" id="fyEkOzet" data-dinamik="kapali"></div></div>
+            <section class="fy-kap"><table class="na-tablo fy-matris fy-liste" id="fyEkTablo" data-dinamik="kapali"><thead></thead><tbody></tbody><tfoot></tfoot></table></section>
+        </div>
+    </div>
+
+    @* ============================ 8 Ara 2026 — AMBALAJ MALİYETLERİ ============================
+       Kullanıcı: "ambalaj maliyetleri için bir sekme ekleyelim, hatta bu maliyetler net maliyetler olsun ambalaj faturalarından çekelim ambalaj stoğunun ortalama maliyetini alırız
+       tıkladığımızda detay görürüz". Kaynak: Konsolide Stok Raporu'ndaki Ambalaj Malzemesi stok kartları ve faturalı giriş kayıtları (Data/FiyatUrunTanim.cs AmbalajPaketi);
+       tutarlar KDV hariç. Sekme yalnız gösterir: fiyatlamadaki Toplam Maliyet'in ambalaj bileşeni (son fatura, KDV dahil) değişmez. *@
+    <div class="na-panel" data-p="ambalaj">
+        <div class="na-kart">
+            <div class="na-kart-b fy-bas"><span><i class="fas fa-box-open me-1"></i>Ambalaj Maliyetleri · Net (KDV Hariç) Stok Ortalaması</span><span class="not" id="fyAmNot"></span>
+                <span class="fy-bas-sag"><button type="button" class="btn btn-light btn-sm fy-ut-ac" title="Ortak ürün tanımı: stok kodu → ürün adı + ambalaj"><i class="fas fa-diagram-project me-1"></i>Ürün Tanımları</button><button type="button" class="btn btn-light btn-sm" id="fyAmExcel"><i class="fas fa-file-excel me-1"></i>Excel</button></span></div>
+            <div class="na-kart-g"><div class="na-kpi" id="fyAmOzet" data-dinamik="kapali"></div></div>
+            <section class="fy-kap"><table class="na-tablo fy-matris fy-liste" id="fyAmTablo" data-dinamik="kapali"><thead></thead><tbody></tbody><tfoot></tfoot></table></section>
         </div>
     </div>
 
@@ -344,11 +408,9 @@
             <div class="na-kart-b"><span><i class="fas fa-triangle-exclamation me-1"></i>Satış Uyarıları · Minimum Kâr Oranının Altındaki Satışlar</span><span class="not" id="fyUyNot"></span></div>
             <div class="na-kart-g">
                 <div class="fy-sec mb-0">
-                    <div><label>Şirket</label><select class="form-select" id="fyUySirket"><option value="">Tüm Şirketler</option></select></div>
+                    <div><label title="Faturayı kesen şirket; minimum kâr oranı bu şirkete göre girilir. Müşterinin cari kartındaki şirket üstteki süzgeç çubuğundadır.">Satan Şirket</label><select class="form-select" id="fyUySirket"><option value="">Tüm Şirketler</option></select></div>
                     <div><label>Minimum Kâr Oranı %</label><input type="number" step="0.5" class="form-control" id="fyUyMin" title="Seçili şirketin minimum kâr oranı (maliyet üzerinden). Tüm Şirketler seçiliyken girilen değer, kendi değeri olmayan şirketlere uygulanır. Bu tarayıcıda saklanır."></div>
-                    <div><label>Dönem</label><select class="form-select" id="fyUyDonem"><option value="yil">Bu Yıl</option><option value="ay">Bu Ay</option><option value="son3">Son 3 Ay</option><option value="son12">Son 12 Ay</option><option value="tumu">Tümü</option></select></div>
                     <div><label>Pazar</label><select class="form-select" id="fyUyPazar"><option value="">Tümü</option><option>Yurtiçi</option><option>Yurtdışı</option></select></div>
-                    <div><label>Ara</label><input class="form-control" id="fyUyAra" placeholder="Belge, müşteri, ürün, temsilci…"></div>
                     <div><label>&nbsp;</label><button type="button" class="btn btn-light btn-sm w-100 fy-excel" id="fyUyExcel"><i class="fas fa-file-excel me-1"></i>Excel</button></div>
                 </div>
                 <div class="fy-minler" id="fyUyMinler" title="Şirketlerin minimum kâr oranları"></div>
@@ -374,5 +436,9 @@
 @section Scripts {
 @* v sürümü betik her değiştiğinde artırılır; aksi halde tarayıcı eski betiği önbellekten yükler ve yeni görünümle uyuşmayıp "Veri yüklenemedi" verir *@
 <script src="/js/tablo-excel.js?v=16"></script>
-<script src="/js/fiyat-yonetimi.js?v=21"></script>
+<script src="/js/suzgec-cubuk.js?v=2"></script>
+<div class="fy-perde" id="fyFatPen" hidden><section class="fy-pen" role="dialog" aria-modal="true"><div class="ust"><span class="ad" id="fyFatAd"></span><a class="dg" id="fyFatAc" href="#" target="_blank" rel="noopener"><i class="fas fa-up-right-from-square me-1"></i>Yeni Sekmede Aç</a><button type="button" id="fyFatKapat" title="Kapat"><i class="fas fa-xmark"></i></button></div><iframe id="fyFatIframe" title="Fatura İncelemesi" src="about:blank"></iframe></section></div>
+@* 8 Ara 2026 — ortak pencere: Ürün Tanımları (stok kodu → ortak ürün + ambalaj) ve Ambalaj Maliyet Detayı. Gövde <section> (kabuk div:has(table) yüksekliğini eziyor). *@
+<div class="fy-perde" id="fyOzPen" hidden><section class="fy-pen oz" role="dialog" aria-modal="true"><div class="ust"><span class="ad" id="fyOzAd"></span><span class="ara" id="fyOzUst"></span><button type="button" id="fyOzKapat" title="Kapat"><i class="fas fa-xmark"></i></button></div><section class="govde" id="fyOzGovde"></section><div class="alt"><span class="n" id="fyOzNot"></span><span id="fyOzDgm"></span></div></section></div>
+<script src="/js/fiyat-yonetimi.js?v=25"></script>
 }

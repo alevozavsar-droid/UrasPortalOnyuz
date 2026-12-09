@@ -71,6 +71,8 @@ body.km-genis .page-container, body.km-genis .sidebar.expanded ~ .page-container
 .km-genis-dugme { flex: 0 0 auto; align-self: center; margin: 4px 8px 4px 6px; display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-subtle); color: var(--text-primary); font: inherit; font-weight: 600; font-size: 12px; white-space: nowrap; cursor: pointer; }
 .km-genis-dugme:hover { background: var(--metro-primary-light); border-color: #bfdbfe; color: var(--metro-primary-dark); }
 body.km-genis .km-genis-dugme { background: var(--metro-primary); border-color: var(--metro-primary); color: #fff; }
+/* 8 Ara 2026: ortak Temizle dugmesi (rapor-temizle.js) — Menuleri gizle ile ayni bicim, genis gorunumde renk degistirmez */
+.km-genis-dugme.km-temizle { margin-right: 0; } body.km-genis .km-genis-dugme.km-temizle { background: var(--bg-subtle); border-color: var(--border-color); color: var(--text-primary); }
 
 /* ================= KOMPAKT RAPOR GÖRÜNÜMÜ =================
    Raporlar kabukta her zaman çerçeve (sekme / modül sayfası) içinde açılır. Çerçevedeki sayfalarda

@@ -1,0 +1,103 @@
+@{
+    ViewData["Title"] = "Stok Sayım Raporu";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    bool yetkili = (bool)(ViewBag.Yetkili ?? false);
+    bool onayci = (bool)(ViewBag.Onayci ?? false);
+    string sekme = (string)ViewBag.Sekme ?? "";
+}
+@* ============================================================
+   STOK SAYIM RAPORU — 8 Ara 2026 (kullanıcının "Stok Sayım Raporu · Konsolide Stok Raporu Entegrasyonu" geliştirme talebi, 4 sayfa PDF).
+   Kör sayım + ambalaj bazlı toplam net KG + alan doğrulama + yeni ürün + yönetici sekmeleri. Veri ve kurallar: Data/StokSayimBelge.cs · uçlar: Controllers/StokSayimController.cs · ekran: wwwroot/js/stok-sayim.js
+   Tasarım Konsolide Stok Raporu ile aynı (kök #sr, konsolide-rapor.css + stok-rapor.css + rapor-sade.css); bu ekrana özgü stiller stok-sayim.css.
+   Personel (yetkili değil) yalnız "Sayım" sekmesini görür; sistem miktarı sunucudan gelmez.
+   Adres: /StokSayim · ?sekme=sayim|ozet|plan|aktif|depo|sayilmamis|eklenen|fark|tekrar|onay|sap|gecmis
+   9 Ara 2026 (IT Geliştirme Talebi Rev. 02): üç aşamalı onay (Sevkiyat → Muhasebe → Üretim Direktörü), belge bazlı Sayım Geçmişi, belge / fatura / sayım girişi pencereleri (#ssPen).
+   ============================================================ *@
+@section Styles {
+    <link rel="stylesheet" href="/css/suzgec-cubuk.css?v=2" />
+    <link rel="stylesheet" href="/css/konsolide-rapor.css?v=1" />
+    <link rel="stylesheet" href="/css/stok-rapor.css?v=17" />
+    <link rel="stylesheet" href="/css/rapor-sade.css?v=2" />
+    <link rel="stylesheet" href="/css/stok-sayim.css?v=11" />
+}
+
+<div class="container-fluid py-2 tema-sade ss" id="sr" data-rapor="sayim" data-sekme="@sekme" data-yetkili="@(yetkili ? "1" : "")" data-onayci="@(onayci ? "1" : "")">
+    <div class="st-bant">
+        <div class="st-bant-sol">
+            <span class="st-ikon"><i class="fas fa-clipboard-check"></i></span>
+            <div><div class="st-ad">Stok Sayım Raporu</div><div class="st-alt">Kör Sayım · Konsolide Stok Raporu'ndan Otomatik Liste · Ambalaj Bazlı Net KG<span class="st-nokta">•</span><span id="ssKim"></span></div></div>
+        </div>
+        <div class="st-bant-sag">
+            <span class="ss-mesaj" id="ssMesaj"></span><span class="ss-islem" id="ssIslem"></span>
+            <a class="st-dgm" href="/StokSayim/Terminal" target="_blank" rel="noopener" id="ssTerminal" title="El Terminali İle Sayım Sayfası (Barkod Okutarak)"><i class="fas fa-mobile-screen-button"></i>El Terminali</a>
+            <a class="st-dgm" href="/StokRaporu" id="ssStok" title="Konsolide Stok Raporu"><i class="fas fa-boxes-stacked"></i>Konsolide Stok Raporu</a>
+            <button type="button" class="st-dgm" id="ssExcel" title="Ekrandaki tabloyu göründüğü gibi Excel'e aktar (.xlsx)"><i class="fas fa-file-excel"></i>Excel</button>
+            <button type="button" class="st-dgm ana" id="ssGetir" title="Veriyi yeniden getir"><i class="fas fa-rotate"></i>Getir</button>
+        </div>
+    </div>
+
+    <div class="ss-kpi" id="ssKpi" data-dinamik="kapali" hidden></div>
+
+    <div class="sr-kart">
+        <div class="sr-sekme cok" id="ssSekmeler" data-dinamik="kapali">
+            <button type="button" data-p="sayim">Sayım</button>
+            @if (yetkili)
+            {
+                <span class="cizgi"></span>
+                <button type="button" data-p="ozet">Yönetim Özeti</button>
+                <button type="button" data-p="plan">Sayım Planlama</button>
+                <button type="button" data-p="aktif">Aktif Sayımlar</button>
+                <button type="button" data-p="depo">Depo Bazlı Sayım Takibi</button>
+                <button type="button" data-p="sayilmamis">Sayılmamış Ürünler</button>
+                <button type="button" data-p="eklenen">Sonradan Eklenen Ürünler</button>
+                <button type="button" data-p="fark">Fark Analizi</button>
+                <button type="button" data-p="tekrar">Tekrar Sayım</button>
+                <button type="button" data-p="onay">Onay Bekleyenler</button>
+                <button type="button" data-p="sap">SAP İşlemleri</button>
+                <button type="button" data-p="gecmis">Sayım Geçmişi</button>
+            }
+            else if (onayci)
+            {
+                @* onay yetkilisi (Sevkiyat · Muhasebe · Üretim Direktörü): yalnız onay bekleyen ve geçmiş sayımlar *@
+                <span class="cizgi"></span>
+                <button type="button" data-p="onay">Onay Bekleyenler</button>
+                <button type="button" data-p="gecmis">Sayım Geçmişi</button>
+            }
+        </div>
+
+        @* ---- Sayım (personel ekranı): solda görülebilen bütün açık sayımların satırları tek tabloda (ekranı doldurur), sağda sabit genişlikte sayım kartı ---- *@
+        <div class="ss-sayim" id="ssSayim" hidden>
+            <div id="ssSaySuz"></div>
+                <div class="ss-serit"><div class="ss-ilerleme" id="ssIlerleme"></div><label class="ss-anahtar"><input type="checkbox" id="ssYalniz" /> Yalnız Sayılmamışlar</label><button type="button" class="sr-dgm" id="ssEkle" title="Listede Olmayan Ürünü Sayıma Ekle"><i class="fas fa-plus"></i>Ürün Ekle</button><button type="button" class="sr-dgm ana" id="ssTamamla" title="Bütün Satırları Sayılmış Sayımları Onaya Gönder"><i class="fas fa-flag-checkered"></i>Sayımı Tamamla</button></div>
+            <div class="ss-govde">
+            <div class="ss-sol">
+                <section class="sr-kap ss-liste" id="ssListe"><table class="sr-tablo ss-lt" id="ssListeT" data-dinamik="kapali"><thead></thead><tbody></tbody><tfoot></tfoot></table></section>
+            </div>
+            <div class="ss-kartkap" id="ssKart" data-temizle="yok"></div>
+            </div>
+        </div>
+
+        @* ---- Sayım Planlama (yetkili) ---- *@
+        <div class="ss-plan" id="ssPlan" data-temizle="yok" hidden></div>
+
+        @* ---- tablo sekmeleri ---- *@
+        <div id="ssTabloKart" hidden>
+            <div id="ssSuzgec"></div>
+            <div class="ss-gecis" id="ssGecis" hidden><button type="button" data-alt="alis">Son Sayımdan Sonraki Alış Faturaları</button><button type="button" data-alt="tespit">Sayımda Tespit Edilen Ürünler</button></div>
+            <section class="sr-kap" id="ssKap"><table class="sr-tablo ss-t" id="ssTablo" data-dinamik="kapali"><thead></thead><tbody></tbody><tfoot></tfoot></table></section>
+        </div>
+    </div>
+
+    @* ---- pencere: sayım belgesi detayı · alış faturası · sayım girişi (Sayılmamış Ürünler'de satıra tıklayınca). Gövde <section>: kabuk, tablo içeren div'in yüksekliğini eziyor ---- *@
+    <div class="gc-perde ss-perde" id="ssPen" hidden><div class="gc-pencere ss-pencere" role="dialog" aria-modal="true">
+        <div class="gc-ust"><span class="st-ikon"><i class="fas fa-clipboard-list"></i></span><div class="gc-baslik"><div class="ad" id="ssPenAd"></div><div class="alt" id="ssPenAlt"></div></div>
+            <div class="gc-sag"><span class="ss-hata" id="ssPenHata"></span><span class="ss-islem" id="ssPenIslem"></span><button type="button" class="gc-kapat" id="ssPenKapat" title="Kapat (Esc)"><i class="fas fa-xmark"></i></button></div></div>
+        <section class="ss-pg" id="ssPenG" data-temizle="yok"></section>
+    </div></div>
+</div>
+
+@section Scripts {
+    <script src="/js/suzgec-cubuk.js?v=2"></script>
+    <script src="/js/tablo-excel.js?v=16"></script>
+    <script src="/js/stok-sayim.js?v=11"></script>
+}

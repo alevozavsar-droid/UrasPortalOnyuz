@@ -1,0 +1,49 @@
+@{
+    Layout = null;
+    bool yetkili = (bool)(ViewBag.Yetkili ?? false);
+}
+@* ============================================================
+   STOK SAYIM · EL TERMİNALİ — 9 Ara 2026 (kullanıcı: "Stok Sayım Raporu el terminali ile de sayılabilsin").
+   Portal kabuğu olmayan, küçük dokunmatik ekrana göre tek sütun sayım sayfası: barkod okut (ya da stok kodu / lot yaz) → ürün kartı açılır → ambalaj · net KG · adet gir → Kaydet → sıradaki okutma.
+   Veri ve uçlar Stok Sayım Raporu ile aynı (/StokSayim/Veri · Say · BarkodKaydet · Kartlar); KÖR SAYIM aynen: bu sayfa yalnız personel görünümünü (sayimlar) kullanır, sistem miktarı gelmez.
+   Stok verisinde barkod alanı olmadığı için okutulan değer stok koduyla, lot / parti koduyla ya da barkod eşlemesiyle aranır; tanınmayan barkod ilk okutmada bir ürüne eşlenir.
+   Ekran: wwwroot/js/stok-sayim-terminal.js · wwwroot/css/stok-sayim-terminal.css · adres /StokSayim/Terminal
+   ============================================================ *@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0" />
+    <title>Stok Sayım · El Terminali</title>
+    <link rel="icon" href="~/images/HOLDING.png" type="image/png" />
+    <link rel="stylesheet" href="/css/stok-sayim-terminal.css?v=1" />
+</head>
+<body>
+    <div id="st" data-yetkili="@(yetkili ? "1" : "")">
+        <header class="t-ust">
+            <div class="t-ad">Stok Sayım<small>El Terminali<span id="tKim"></span></small></div>
+            <a class="t-ub" href="/StokSayim" title="Stok Sayım Raporu">Rapor</a>
+            <button type="button" class="t-ub" id="tYenile" title="Veriyi Yeniden Getir">Yenile</button>
+        </header>
+
+        @* ---- liste ekranı: depo · okutma kutusu · sayım listesi ---- *@
+        <main id="tListeEkran">
+            <select id="tDepo" title="Şirket · Depo"></select>
+            <div class="t-ilerleme" id="tIlerleme"></div>
+            <div class="t-oku">
+                <input type="text" id="tOku" placeholder="Barkod Okutun" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" />
+                <button type="button" id="tKlavye" title="Ekran Klavyesi">Klavye</button>
+                <button type="button" id="tBul">Bul</button>
+            </div>
+            <div class="t-mesaj" id="tMesaj"></div>
+            <div id="tSecim" hidden></div>
+            <label class="t-anahtar"><input type="checkbox" id="tYalniz" checked /> Yalnız Sayılmamışlar</label>
+            <div id="tListe"></div>
+        </main>
+
+        @* ---- sayım kartı ---- *@
+        <main id="tKartEkran" hidden></main>
+    </div>
+    <script src="/js/stok-sayim-terminal.js?v=1"></script>
+</body>
+</html>

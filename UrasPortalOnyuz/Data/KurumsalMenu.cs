@@ -350,7 +350,7 @@ namespace WebApplication3.Data
                     G("malzeme-ana-verileri", "Malzeme Ana Verileri", R("Kalem Ana Verileri")),
                     G("mal-kabul-iade", "Mal Kabul ve İade", R("Satınalma Mal Girişi"), R("Satınalma Mal Girişi Oluştur"), R("Satınalma İade İrsaliyesi"), R("İade Edilen Malzeme Raporu")),
                     G("malzeme-hareketleri", "Malzeme Hareketleri", R("Malzeme Ekstre Raporu"), R("Ürün Ekstre Raporu")),
-                    G("stok-envanter", "Stok ve Envanter", R("Konsolide Stok Raporu", "StokRaporu", "Index"), R("Envanter Raporu"), R("Depo Bazlı Stok Raporu"), R("Stok Analiz Raporu"))),
+                    G("stok-envanter", "Stok ve Envanter", R("Konsolide Stok Raporu", "StokRaporu", "Index"), R("Stok Sayım Raporu", "StokSayim", "Index"), R("Envanter Raporu"), R("Depo Bazlı Stok Raporu"), R("Stok Analiz Raporu"))),
                     "\"Satınalma Mal Girişi\" kaynak listede iki ayrı ekran olduğu için iki kayıt da korunmuştur.")),
 
                 M("uretim-kalite", "Üretim ve Kalite", "uretim",

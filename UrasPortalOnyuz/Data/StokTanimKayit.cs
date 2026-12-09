@@ -88,7 +88,45 @@ namespace WebApplication3.Data
             public DateTime Zaman { get; set; }
         }
 
-        class Depo_ { public List<Urun> Urunler { get; set; } = new List<Urun>(); public List<Esik> Esikler { get; set; } = new List<Esik>(); }
+        /// <summary>8 Ara 2026 — KRİTİK STOK KURALI (kullanıcı: "tedarikçi ülkelerine göre termin süresi girelim; termin süresi ve aylık tüketime göre kritik stok"): tedarik ülkesi başına bir kural.
+        /// Yontem "Termin": kritik stok = aylık ortalama tüketim × (termin günü / 30) × katsayı · "Katsayi": kritik stok = aylık ortalama tüketim × katsayı (ör. iç piyasa 1,5).
+        /// Aylık ortalama = son TuketimAy ayın fiili tüketim ortalaması. Sipariş düzeni: SiparisAdet sipariş, SiparisAralikAy ay arayla, toplam KapsamAy aylık tüketim.
+        /// Kart bazında elle girilen eşik (Esik) her zaman kuralın önündedir.</summary>
+        public class Kural
+        {
+            public string Ulke { get; set; }
+            public string Yontem { get; set; }
+            public int? TerminGun { get; set; }
+            public int TuketimAy { get; set; } = 3;
+            public decimal Katsayi { get; set; } = 1m;
+            public int? SiparisAdet { get; set; }
+            public decimal? SiparisAralikAy { get; set; }
+            public decimal? KapsamAy { get; set; }
+            /// <summary>Gerçekleşen (sipariş → depo girişi) ortalama termin varsa girilen terminin yerine o kullanılır.</summary>
+            public bool GerceklesenKullan { get; set; }
+            public string Giren { get; set; }
+            public DateTime Zaman { get; set; }
+        }
+        /// <summary>Tedarikçi → tedarik ülkesi (kuralın hangi ürünlere uygulanacağını belirler).</summary>
+        public class TedUlke { public string Tedarikci { get; set; } public string Ulke { get; set; } }
+        public class KuralIstek { public List<Kural> Kurallar { get; set; } public List<TedUlke> Ulkeler { get; set; } }
+        public static readonly string[] KuralYontemleri = { "Termin", "Katsayi" };
+
+        /// <summary>9 Ara 2026 — STOK KARTI TEDARİK TANIMI (kullanıcı: "tedarikçi detaylarını girmeliyim, kritik stok … otomatik hangi formül ile hesaplanacak söylemeliyim, TR'de satışı var mı yok mu,
+        /// tüm detayları bu kısımda tıkladığımda açılıp girebilmeliyim"). Stok kodu başına tek kayıt (bütün şirket ve depolarda geçerli):
+        /// TrSatis "Var" / "Yok" / "" (girilmedi) · Yontem "" = tedarik ülkesi kuralı, "Termin" ya da "Katsayi" = ürüne özel formül (parametreleri bu kayıttan) ·
+        /// Tedarikciler: ad, ülke, termin günü, minimum sipariş, iletişim, not; Ana = kritik stok hesabında kullanılan tedarikçi (ülkesi ve termini kuralın önündedir).</summary>
+        public class TedarikciBilgi { public string Ad { get; set; } public string Ulke { get; set; } public int? TerminGun { get; set; } public decimal? MinSiparis { get; set; } public string Iletisim { get; set; } public string Not { get; set; } public bool Ana { get; set; } }
+        public class Tedarik
+        {
+            public string Kod { get; set; } public string TrSatis { get; set; } public string Yontem { get; set; }
+            public int? TerminGun { get; set; } public int? TuketimAy { get; set; } public decimal? Katsayi { get; set; } public int? SiparisAdet { get; set; } public decimal? SiparisAralikAy { get; set; } public decimal? KapsamAy { get; set; }
+            public List<TedarikciBilgi> Tedarikciler { get; set; } = new List<TedarikciBilgi>(); public string Not { get; set; } public string Giren { get; set; } public DateTime Zaman { get; set; }
+        }
+        /// <summary>Stok kartı penceresinin kaydı: ürünün tedarik tanımı + (varsa) o stok kartının elle eşikleri.</summary>
+        public class KartIstek { public Tedarik Tedarik { get; set; } public Esik Esik { get; set; } }
+
+        class Depo_ { public List<Urun> Urunler { get; set; } = new List<Urun>(); public List<Esik> Esikler { get; set; } = new List<Esik>(); public List<Kural> Kurallar { get; set; } = new List<Kural>(); public List<TedUlke> TedarikciUlkeleri { get; set; } = new List<TedUlke>(); public List<Tedarik> Tedarikler { get; set; } = new List<Tedarik>(); }
 
         static readonly object Kilit = new object();
         static Depo_ _d;
@@ -101,7 +139,7 @@ namespace WebApplication3.Data
             _d = new Depo_();
             try { var f = Dosya; if (f != null && File.Exists(f)) _d = JsonSerializer.Deserialize<Depo_>(File.ReadAllText(f), Secenek) ?? new Depo_(); }
             catch (Exception ex) { Console.WriteLine($"[Kalıcı] Stok tanım kayıtları okunamadı: {ex.Message}"); }
-            _d.Urunler ??= new List<Urun>(); _d.Esikler ??= new List<Esik>();
+            _d.Urunler ??= new List<Urun>(); _d.Esikler ??= new List<Esik>(); _d.Kurallar ??= new List<Kural>(); _d.TedarikciUlkeleri ??= new List<TedUlke>(); _d.Tedarikler ??= new List<Tedarik>();
             return _d;
         }
 
@@ -114,6 +152,74 @@ namespace WebApplication3.Data
 
         public static List<Urun> Urunler() { lock (Kilit) return Yukle().Urunler.ToList(); }
         public static List<Esik> Esikler() { lock (Kilit) return Yukle().Esikler.ToList(); }
+        public static List<Kural> Kurallar() { lock (Kilit) return Yukle().Kurallar.ToList(); }
+        public static List<TedUlke> TedarikciUlkeleri() { lock (Kilit) return Yukle().TedarikciUlkeleri.ToList(); }
+        public static List<Tedarik> Tedarikler() { lock (Kilit) return Yukle().Tedarikler.ToList(); }
+
+        /// <summary>Stok kartı penceresi: ürünün tedarik tanımını (stok kodu başına) ve o kartın elle eşiklerini birlikte kaydeder. Tanımın bütün alanları boşsa kayıt silinir. Dönen değer: hata iletisi ya da null.</summary>
+        public static string KartKaydet(KartIstek g, string kisi)
+        {
+            var t = g?.Tedarik; if (t == null) return "Kayıt okunamadı.";
+            string kod = Kirp(t.Kod, 40); if (kod == "") return "Stok kodu boş.";
+            string tr = Kirp(t.TrSatis, 10); if (tr != "" && tr != "Var" && tr != "Yok") return "Türkiye'de satışı: Var ya da Yok seçilmeli.";
+            string yontem = Kirp(t.Yontem, 10); if (yontem != "" && !KuralYontemleri.Contains(yontem)) return "Hesap yöntemi tanınmadı.";
+            if (t.TerminGun.HasValue && (t.TerminGun < 0 || t.TerminGun > 3650)) return "Termin süresi 0 ile 3650 gün arasında olmalı.";
+            if (t.TuketimAy.HasValue && (t.TuketimAy < 1 || t.TuketimAy > 24)) return "Tüketim ortalaması 1 ile 24 ay arasında olmalı.";
+            if (t.Katsayi.HasValue && (t.Katsayi <= 0 || t.Katsayi > 100)) return "Katsayı 0'dan büyük olmalı.";
+            if (t.SiparisAdet.HasValue && (t.SiparisAdet < 1 || t.SiparisAdet > 24)) return "Sipariş adedi 1 ile 24 arasında olmalı.";
+            if (t.SiparisAralikAy.HasValue && (t.SiparisAralikAy < 0 || t.SiparisAralikAy > 24)) return "Sipariş aralığı 0 ile 24 ay arasında olmalı.";
+            if (t.KapsamAy.HasValue && (t.KapsamAy <= 0 || t.KapsamAy > 60)) return "Sipariş kapsamı 0'dan büyük olmalı.";
+            var ted = new List<TedarikciBilgi>(); var gorulen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var x in t.Tedarikciler ?? new List<TedarikciBilgi>())
+            {
+                if (x == null) continue; string ad = Kirp(x.Ad, 120); if (ad == "") { if (Kirp(x.Ulke, 60) != "" || x.TerminGun.HasValue || x.MinSiparis.HasValue || Kirp(x.Iletisim, 120) != "" || Kirp(x.Not, 300) != "") return "Tedarikçi adı boş olan satır var."; continue; }
+                if (!gorulen.Add(ad)) return $"{ad} iki kez girildi.";
+                if (x.TerminGun.HasValue && (x.TerminGun < 0 || x.TerminGun > 3650)) return $"{ad}: termin süresi 0 ile 3650 gün arasında olmalı.";
+                if (x.MinSiparis.HasValue && (x.MinSiparis < 0 || x.MinSiparis > 1_000_000_000m)) return $"{ad}: minimum sipariş 0 ya da daha büyük olmalı.";
+                ted.Add(new TedarikciBilgi { Ad = ad, Ulke = Kirp(x.Ulke, 60), TerminGun = x.TerminGun, MinSiparis = x.MinSiparis.HasValue ? Math.Round(x.MinSiparis.Value, 3) : (decimal?)null, Iletisim = Kirp(x.Iletisim, 120), Not = Kirp(x.Not, 300), Ana = x.Ana });
+            }
+            if (ted.Count > 0 && ted.Count(x => x.Ana) != 1) { foreach (var x in ted) x.Ana = false; ted[0].Ana = true; }   // tek ana tedarikçi: işaret yoksa ya da birden çoksa ilk satır
+            if (yontem == "Termin" && !t.TerminGun.HasValue && !ted.Any(x => x.Ana && x.TerminGun.HasValue)) return "Termin süresine göre hesap için termin süresi (üründe ya da ana tedarikçide) girilmeli.";
+            if (g.Esik != null) { var (_, eHata) = EsikKaydet(new[] { g.Esik }, kisi); if (eHata != null) return eHata; }
+            lock (Kilit)
+            {
+                var d = Yukle(); d.Tedarikler.RemoveAll(x => string.Equals(x.Kod, kod, StringComparison.OrdinalIgnoreCase));
+                string not = Kirp(t.Not, 300);
+                if (tr != "" || yontem != "" || ted.Count > 0 || not != "" || t.TerminGun.HasValue || t.TuketimAy.HasValue || t.Katsayi.HasValue || t.SiparisAdet.HasValue || t.SiparisAralikAy.HasValue || t.KapsamAy.HasValue)
+                    d.Tedarikler.Add(new Tedarik { Kod = kod, TrSatis = tr, Yontem = yontem, TerminGun = t.TerminGun, TuketimAy = t.TuketimAy, Katsayi = t.Katsayi.HasValue ? Math.Round(t.Katsayi.Value, 3) : (decimal?)null, SiparisAdet = t.SiparisAdet, SiparisAralikAy = t.SiparisAralikAy, KapsamAy = t.KapsamAy, Tedarikciler = ted, Not = not, Giren = kisi, Zaman = DateTime.Now });
+                Yaz();
+            }
+            return null;
+        }
+
+        /// <summary>Kritik stok kurallarını ve tedarikçi ülkelerini KÜME olarak kaydeder (gönderilen liste öncekinin yerine geçer). Dönen değer: hata iletisi ya da null.</summary>
+        public static string KuralKaydet(KuralIstek g, string kisi)
+        {
+            var kurallar = (g?.Kurallar ?? new List<Kural>()).Where(x => x != null).ToList(); var ulkeler = (g?.Ulkeler ?? new List<TedUlke>()).Where(x => x != null).ToList();
+            var gorulen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var k in kurallar)
+            {
+                k.Ulke = Kirp(k.Ulke, 60); if (k.Ulke == "") return "Kuralın tedarik ülkesi boş olamaz.";
+                if (!gorulen.Add(k.Ulke)) return $"{k.Ulke} için birden çok kural var; ülke başına tek kural girilir.";
+                if (!KuralYontemleri.Contains(k.Yontem)) return $"{k.Ulke}: hesap yöntemi tanınmadı.";
+                if (k.TerminGun.HasValue && (k.TerminGun < 0 || k.TerminGun > 3650)) return $"{k.Ulke}: termin süresi 0 ile 3650 gün arasında olmalı.";
+                if (k.Yontem == "Termin" && !k.TerminGun.HasValue && !k.GerceklesenKullan) return $"{k.Ulke}: termin süresine göre hesap için termin süresi girilmeli.";
+                if (k.TuketimAy < 1 || k.TuketimAy > 24) return $"{k.Ulke}: tüketim ortalaması 1 ile 24 ay arasında olmalı.";
+                if (k.Katsayi <= 0 || k.Katsayi > 100) return $"{k.Ulke}: katsayı 0'dan büyük olmalı.";
+                if (k.SiparisAdet.HasValue && (k.SiparisAdet < 1 || k.SiparisAdet > 24)) return $"{k.Ulke}: sipariş adedi 1 ile 24 arasında olmalı.";
+                if (k.SiparisAralikAy.HasValue && (k.SiparisAralikAy < 0 || k.SiparisAralikAy > 24)) return $"{k.Ulke}: sipariş aralığı 0 ile 24 ay arasında olmalı.";
+                if (k.KapsamAy.HasValue && (k.KapsamAy <= 0 || k.KapsamAy > 60)) return $"{k.Ulke}: sipariş kapsamı 0'dan büyük olmalı.";
+            }
+            var temiz = new List<TedUlke>(); var gorulenT = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var u in ulkeler) { var t = Kirp(u.Tedarikci, 120); var ul = Kirp(u.Ulke, 60); if (t == "" || ul == "" || !gorulenT.Add(t)) continue; temiz.Add(new TedUlke { Tedarikci = t, Ulke = ul }); }
+            lock (Kilit)
+            {
+                var d = Yukle();
+                d.Kurallar = kurallar.Select(k => new Kural { Ulke = k.Ulke, Yontem = k.Yontem, TerminGun = k.TerminGun, TuketimAy = k.TuketimAy, Katsayi = Math.Round(k.Katsayi, 3), SiparisAdet = k.SiparisAdet, SiparisAralikAy = k.SiparisAralikAy, KapsamAy = k.KapsamAy, GerceklesenKullan = k.GerceklesenKullan, Giren = kisi, Zaman = DateTime.Now }).ToList();
+                d.TedarikciUlkeleri = temiz; Yaz();
+            }
+            return null;
+        }
         public static string Anahtar(Urun u) => $"{u.Sirket}|{u.DepoKod}|{u.Kod}|{u.Lot ?? ""}";
 
         static string Kirp(string s, int uzunluk) { s = (s ?? "").Trim(); return s.Length > uzunluk ? s.Substring(0, uzunluk) : s; }

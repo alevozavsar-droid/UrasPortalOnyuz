@@ -399,6 +399,7 @@
         $('#gmYSirket').innerHTML = secenekler(V.sirketler, on.sirket || '', 'Şirket Seçilmedi'); $('#gmYModuller').innerHTML = V.moduller.map(m => `<option value="${esc(m.ad)}"></option>`).join('');
         $('#gmYModul').value = on.modul || ''; $('#gmYUrl').value = on.url || ''; $('#gmYBaslik').value = on.baslik || ''; $('#gmYAciklama').value = on.aciklama || ''; $('#gmYAtanan').innerHTML = atananSecenek(on.atanan || ''); $('#gmYOnayci').innerHTML = atananSecenek('', 'Talebi Oluşturan Onaylar');
         $('#gmYTermin').min = V.bugun; if (on.termin) $('#gmYTermin').value = on.termin; else terminOner(); $('#gmYSonuc').textContent = ''; yeniTur();
+        { const fd = $('#gmYDosya'); if (fd) { fd.value = ''; fd.accept = (V.belgeUzantilari || []).join(','); yeniDosya(); } }
         ac(ynM); setTimeout(() => $('#gmYBaslik').focus(), 350);
     }
     $('#gmYTur').addEventListener('change', yeniTur);
@@ -406,11 +407,22 @@
     $('#gmYTermin').addEventListener('change', () => { terminElle = true; });
     $('#gmYModul').addEventListener('change', () => { const m = V.moduller.find(x => x.ad === $('#gmYModul').value.trim()); if (m) $('#gmYUrl').value = m.url; });
     $('#gmYeniAc').addEventListener('click', () => yeniAc());
+    // 8 Ara 2026 (kullanıcı: "Yeni Talep açarken excel pdf gibi dosyaları yüklemeye izin versin"): seçilen dosyalar talep kaydedilince göreve belge olarak yüklenir
+    // (/GorevMerkezi/BelgeYukle; tür ve 20 MB sınırı sunucuda da denetlenir). Tür / boyut uygun değilse talep açılmadan önce uyarılır.
+    const yeniDosyalar = () => Array.from(($('#gmYDosya') || {}).files || []);
+    const yeniDosyaHata = () => { const uz = V.belgeUzantilari || [], l = yeniDosyalar(); if (l.length > 10) return 'En fazla 10 dosya eklenebilir.'; const t = l.find(f => !uz.includes((/\.[^.]+$/.exec(f.name) || [''])[0].toLowerCase())); if (t) return `${t.name}: bu dosya türü yüklenemez (Excel, PDF, Word, CSV, görsel, metin, e-posta, zip).`; const b = l.find(f => f.size > 20 * 1024 * 1024); return b ? `${b.name}: dosya 20 MB sınırını aşıyor.` : l.some(f => !f.size) ? 'Boş dosya yüklenemez.' : ''; };
+    function yeniDosya() { const l = yeniDosyalar(), e = $('#gmYDosyaAd'); if (!e) return; const h = yeniDosyaHata(); e.className = 'gm-ydosya' + (h ? ' gm-kirmizi' : ''); e.textContent = h || (l.length ? `${l.length} Dosya · ${boyut(l.reduce((t, f) => t + f.size, 0))} · ${l.map(f => f.name).join(' · ')}` : 'Excel · PDF · Word · CSV · Görsel · Metin · E-Posta · Zip · En Çok 20 MB'); }
+    if ($('#gmYDosya')) $('#gmYDosya').addEventListener('change', yeniDosya);
     $('#gmYKaydet').addEventListener('click', async () => {
-        const b = $('#gmYKaydet'); b.disabled = true;
+        const b = $('#gmYKaydet'), dosyalar = yeniDosyalar(), dh = yeniDosyaHata(); if (dh) { $('#gmYSonuc').textContent = dh; return; } b.disabled = true;
         const d = await post({ Islem: 'olustur', Tur: $('#gmYTur').value, Oncelik: $('#gmYOncelik').value, Termin: $('#gmYTermin').value, Sirket: $('#gmYSirket').value, Modul: $('#gmYModul').value.trim(), Url: $('#gmYUrl').value.trim(), Baslik: $('#gmYBaslik').value.trim(), Aciklama: $('#gmYAciklama').value.trim(), Atanan: $('#gmYAtanan').value, Onayci: $('#gmYOnayciKap').hidden ? '' : $('#gmYOnayci').value });
-        b.disabled = false; if (!d.success) { $('#gmYSonuc').textContent = d.message; return; }
-        kapat(ynM); mesaj(true, d.message); await yukle(true); if (LISTE.includes(sekme) || sekme === 'takvim') { if (sekme !== 'takvim') sekmeAc('acan'); } else ciz();
+        if (!d.success) { b.disabled = false; $('#gmYSonuc').textContent = d.message; return; }
+        let m = d.message, ok = true;
+        if (dosyalar.length) {   // talep açıldı: dosyalar yeni göreve yüklenir (görev kimliği talep numarasından: GRV-yyyy-0012 → GM-12)
+            const no = /^GRV-\d{4}-(\d+)/.exec(d.message || ''), y = no ? await belgeYukle('GM-' + Number(no[1]), 'Diğer Destekleyici Belge', dosyalar, $('#gmYSonuc')) : { success: false, message: 'Görev numarası okunamadı.' };
+            ok = y.success; m += ok ? ` · ${dosyalar.length} Dosya Yüklendi` : ` · Dosya Yüklenemedi: ${y.message} (Görevi Açıp Belgeler Bölümünden Yeniden Yükleyin)`;
+        }
+        b.disabled = false; kapat(ynM); mesaj(ok, m); await yukle(true); if (LISTE.includes(sekme) || sekme === 'takvim') { if (sekme !== 'takvim') sekmeAc('acan'); } else ciz();
     });
 
     // ---------------- genel pencere (ek sekmeler kullanır) ----------------
@@ -440,6 +452,7 @@
     function sekmeAc(p) {
         if (!SEKME_AD[p]) p = 'bende'; sekme = p; const liste = LISTE.includes(p), takvim = p === 'takvim';
         $$('#gmSekmeler .mzi-sekme').forEach(b => b.classList.toggle('aktif', b.dataset.p === p)); const ak = $('#gmSekmeler .mzi-sekme.aktif'); if (ak && ak.scrollIntoView) ak.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        const bs = $('#gmBaslik'); if (bs) bs.innerHTML = ak ? ak.innerHTML : '';   /* açık sekmenin adı raporun üstünde yazar */
         $('#gmListe').hidden = !liste && !takvim; $('#gmTabloKap').hidden = takvim; $('#gmTakvim').hidden = !takvim; if (!liste) { SEC.clear(); $('#gmToplu').hidden = true; }
         $$('.gm-panel').forEach(x => { x.hidden = '#' + x.id !== PANEL_KAP[p]; });
         const u = new URL(location.href); u.searchParams.set('sekme', p); history.replaceState(null, '', u);
@@ -493,7 +506,7 @@
     // açılış: ek dosya (gorev-merkezi-ek.js) sekmelerini kaydettikten sonra — sayfa ayrıştırılırken DOMContentLoaded beklenir
     const basla = async () => {
         const q = new URLSearchParams(location.search); await yukle(); if (!V) return;
-        sekmeAc(q.get('sekme') || kok.dataset.sekme || (V.yonetici ? 'ozet' : 'bende'));
+        sekmeAc(q.get('sekme') || kok.dataset.sekme || 'bende');   /* 8 Ara 2026: açılış sekmesi herkes için Bana Atananlar (eskiden yöneticide Yönetim Özeti) */
         const gid = q.get('gorev'), tid = q.get('toplanti');
         if (gid) { const g = V.gorevler.find(x => x.id === gid || x.no === gid); if (g) dtAc(g); else mesaj(false, 'Görev bulunamadı ya da görme yetkiniz yok.'); }
         else if (tid && GM.toplantiAc) GM.toplantiAc(+tid);

@@ -322,5 +322,7 @@
     </script>
 
     @await RenderSectionAsync("Scripts", required: false)
+    @* 8 Ara 2026 — ortak Temizle: portal sekmesindeki "Temizle" düğmesi bu sayfanın süzgeçlerini de temizler *@
+    <script src="~/js/rapor-temizle.js" asp-append-version="true"></script>
 </body>
 </html>

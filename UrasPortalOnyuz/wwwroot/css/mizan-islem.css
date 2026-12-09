@@ -195,6 +195,10 @@ button.mzi-chip { cursor: pointer; } button.mzi-chip.secili { box-shadow: 0 0 0 
 .mzi-nb { font-weight: 600; } .mzi-nb.b { color: #b91c1c; } .mzi-nb.a { color: #15803d; }
 .mzi-nb i { font-style: normal; font-size: .62rem; font-weight: 800; opacity: .75; margin-left: 1px; }
 .mzi-mv-gor { display: inline-flex; gap: 3px; } .mzi-mv-gor .mzi-chip.secili { box-shadow: 0 0 0 2px #334155; } .mzi-mv-gor .mzi-chip:disabled { opacity: .5; cursor: default; }
+/* Muavin Detayi - Manuel Kayit Kontrolu (8 Ara 2026): sonuc rozeti + gerekce + oneri */
+#mziMvTablo td.mzi-mk { min-width: 210px; } .mzi-mk small { display: block; margin-top: 2px; font-size: .64rem; line-height: 1.3; color: #475569; white-space: normal; }
+.mzi-mk small b { color: #0f172a; } .mzi-mk small.mzi-mk-on { color: #0f172a; font-weight: 600; } div.mzi-mk { margin-top: 4px; padding-top: 4px; border-top: 1px dashed #e2e8f0; }
+#mziMvMSonuc[hidden], #mziMvManuel[hidden] { display: none !important; }
 
 /* Muavin Detayi - Ilgili Kisiye Gonder (8 Ara 2026): gonderim satiri */
 .mzi-mv-gf { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 6px 8px; } .mzi-mv-gf[hidden] { display: none; } .mzi-mv-gf input[type="date"] { height: 28px; font-size: .74rem; padding: 2px 6px; border: 1px solid #cbd5e1; border-radius: 6px; } .mzi-mv-gf #mziMvGfNot { flex: 1 1 220px; min-width: 180px; }

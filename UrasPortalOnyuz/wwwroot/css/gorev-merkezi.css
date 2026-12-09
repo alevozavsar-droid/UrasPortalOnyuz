@@ -1,6 +1,8 @@
 /* Görev, Bildirim ve Talep Yönetim Merkezi (8 Ara 2026) — ortak parçalar mizan-islem.css'ten (.mzi-kart · .mzi-tablo · .mzi-chip · .mzi-asama · .mzi-dgm · .mzi-modal · .mzi-kutu · .mzi-cizgi); burada yalnız bu ekrana özgü olanlar. Sade tema: renk yalnız durumlarda. */
 #gmMesaj { font-size: .74rem; font-weight: 600; max-width: 520px; white-space: normal; text-align: right; } #gmMesaj.ok { color: #15803d; } #gmMesaj.hata { color: #b91c1c; }
 .gm-kim { color: #64748b; font-size: .72rem; font-weight: 600; }
+/* 8 Ara 2026: acik sekmenin adi raporun ustunde yazar */
+.gm-baslik { margin: 2px 2px 6px; font-size: .95rem; font-weight: 800; color: #0f172a; letter-spacing: -.01em; } .gm-baslik:empty { display: none; } .gm-baslik i { color: #64748b; font-size: .85rem; margin-right: 8px !important; }
 .gm-etiket { font-size: .66rem; font-weight: 800; text-transform: uppercase; letter-spacing: .3px; color: #64748b; margin-right: 2px; }
 .gm-kaydir { overflow-x: auto; }
 .gm-kirmizi, .mzi-tablo td small.gm-kirmizi { color: #b91c1c !important; font-weight: 700; }
@@ -162,3 +164,8 @@
 /* Görev Durumu şeridi sade (kullanıcı, 8 Ara 2026: "fazla renkli"): düğmeler nötr; renk yalnız sayısı olan Gecikti / Reddedildi / Revize İstendi sayacında */
 #gmDurumlar .mzi-asama { background: #fff; border-color: #e2e8f0; color: #334155; } #gmDurumlar .mzi-asama:hover { background: #f8fafc; } #gmDurumlar .mzi-asama b { background: #f1f5f9; border-color: #e2e8f0; color: #0f172a; }
 #gmDurumlar .mzi-asama.sifir { color: #94a3b8; } #gmDurumlar .mzi-asama.sifir b { color: #94a3b8; background: #fff; } #gmDurumlar .mzi-asama.kirmizi:not(.sifir) b { color: #b91c1c; background: #fef2f2; border-color: #fecaca; }
+
+/* 8 Ara 2026 - Yeni Talep: dosya ekleme satiri; performans sekmeleri Personel Gorev Tanimlari kimligiyle (Bolum - Gorev - Cati Departman sutunlari) */
+.gm-form .gm-ydosya { font-size: .7rem; font-weight: 500; text-transform: none; letter-spacing: 0; color: #64748b; white-space: normal; } .gm-form .gm-ydosya.gm-kirmizi { color: #b91c1c; font-weight: 700; }
+.gm-form input[type="file"] { padding: 3px 6px; height: 32px; }
+#gmPfTablo td small { display: block; } #gmPfTablo td:nth-child(-n+2) { white-space: normal; } #gmPfTablo th, #gmPfTablo td { padding-left: 3px; padding-right: 3px; }
