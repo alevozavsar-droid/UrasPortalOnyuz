@@ -102,8 +102,10 @@ namespace WebApplication3.Data
                 case "kimlik": { var d = Al<IkPersonelMaster.KimlikIstek>(v); Hata(IkPersonelMaster.KimlikYaz(d, kisi)); break; }   // Personel Dosyası'ndan telefon / e-posta / işe giriş (9 Kas 2026): kişinin tüm dönem kayıtlarına
                 case "odeme": { var d = Al<PoIstek>(v); Hata(PersonelOdemeOrnek.Kaydet(d, kisi, out _)); break; }   // Ödeme Planı gerçekleşen ödeme (9 Kas 2026)
                 case "odemeToplu": { var d = Al<PoTopluIstek>(v); PersonelOdemeOrnek.TopluKaydet(d, kisi, out _); break; }   // "Aynı Tutar Ödendi" toplu giriş / toplu silme
+                case "denetim": { var d = Al<PdIstek>(v); Hata(PersonelDenetimOrnek.Kaydet(d, kisi, out _, k.T)); break; }   // İK Denetim bulgu işaretleri (10 Ara 2026)
                 case "cikis": { var d = Al<PcIstek>(v); Hata(PersonelCikisOrnek.Kaydet(d, kisi, out _, k.T)); break; }   // İşten Çıkış Senaryosu ortak işaretleri (20 Kas 2026)
                 case "finansGonder": { var d = Al<PfIstek>(v); Hata(PersonelFinansOrnek.Gonder(d, kisi, out _)); break; }   // şirket bazında toplu ödeme → Nakit Akış Planlama (9 Kas 2026)
+                case "notTemizle": PersonelMaliyetOrnek.NotlariTemizle(); break;   // 10 Ara 2026: Personel Cari Kartı notları temizlendi ("Ödeme Yapılmıyor" işareti korunur)
                 case "finansGeriAl": { var d = Al<Controllers.PersonelMaliyetController.FinansGeriIstek>(v); PersonelFinansOrnek.GeriAl(d.Donem, kisi); break; }
                 default: throw new InvalidOperationException("bilinmeyen kayıt türü: " + k.Tip);
             }
@@ -121,6 +123,7 @@ namespace WebApplication3.Data
                 var pi = typeof(PmDuzenleme).GetProperty(alan ?? "", BindingFlags.Public | BindingFlags.Instance | BindingFlags.IgnoreCase);
                 if (pi != null && pi.CanWrite && pi.Name != "Degisen" && pi.Name != "Sira") pi.SetValue(d, pi.GetValue(s));
             }
+            if (s.OdemeYapilmiyor.HasValue) d.OdemeYapilmiyor = s.OdemeYapilmiyor;   // 10 Ara 2026: ekran notu "Ödeme Yapılmıyor" işaretsiz gönderir, işaret bu alanla korunur
             return d;
         }
     }

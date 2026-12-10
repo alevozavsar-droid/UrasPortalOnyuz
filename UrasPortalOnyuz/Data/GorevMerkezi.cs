@@ -115,7 +115,7 @@ namespace WebApplication3.Data
         public static readonly string[] BekleNedenleri = { "Belge Bekleniyor", "Bilgi Bekleniyor", "Yönetici Onayı", "Müşteri / Tedarikçi Yanıtı", "Başka Departman", "Diğer" };
         public static readonly string[] BelgeUzantilari = { ".xlsx", ".xls", ".csv", ".pdf", ".doc", ".docx", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".txt", ".msg", ".eml", ".zip" };
         const long BelgeEnCok = 20L * 1024 * 1024;
-        public static readonly string[] Birimler = { "Muhasebe", "Finans", "Satış", "Tedarik Zinciri", "İnsan Kaynakları", "Üretim", "Bilgi Teknolojileri", "Yönetim" };
+        public static readonly string[] Birimler = { "Muhasebe", "Finans", "Satış", "Pazarlama", "Tedarik Zinciri", "İnsan Kaynakları", "Üretim", "Bilgi Teknolojileri", "Yönetim" };
         static string Z(DateTime? t) => t.HasValue ? t.Value.ToString("yyyy-MM-dd HH:mm") : "";
         static string Kirp(string s, int n) { s = (s ?? "").Trim(); return s.Length > n ? s.Substring(0, n) : s; }
         static bool Esit(string a, string b) => string.Equals((a ?? "").Trim(), (b ?? "").Trim(), StringComparison.OrdinalIgnoreCase);

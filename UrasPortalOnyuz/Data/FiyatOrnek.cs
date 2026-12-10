@@ -173,7 +173,7 @@ namespace WebApplication3.Data
             ("Boya Grubu|Emprime", "BOY-EMP", 2.90m, 6.30m), ("Boya Grubu|Dijital", "BOY-DIJ", 5.30m, 11.60m), ("Yardımcı Kimyasallar|Tekstil Yardımcı Kimyasalları", "YRD-TKS", 1.10m, 2.70m), ("Binder Grubu|Tekstil Binderleri", "BND-TKS", 1.70m, 3.00m)
         };
         /// <summary>Kur parametreleri (bellek içi; yönetici değiştirir). Başlangıç: Yapılan Ödemeler'deki örnek kurlar + %3 döviz kâr marjı.</summary>
-        public static readonly FyKur Kur = new FyKur { UsdTl = YapilanOdemelerOrnek.Kurlar["USD"], EurTl = YapilanOdemelerOrnek.Kurlar["EUR"], Marj = 3m, Tarih = DateTime.Today, Guncelleyen = "Ali Veli" };
+        public static readonly FyKur Kur = new FyKur { UsdTl = YapilanOdemelerOrnek.Kurlar["USD"], EurTl = YapilanOdemelerOrnek.Kurlar["EUR"], Marj = 3m, Tarih = DateTime.Today, Guncelleyen = "Alev Özavşar Eren" };
         public static IEnumerable<(string Anahtar, string Ad)> Gruplar => Aileler.Select(a => (a.Anahtar, a.Anahtar.Replace("|", " / ")));
         private static List<FyUrun> UrunleriUret()
         {
@@ -215,7 +215,7 @@ namespace WebApplication3.Data
             lock (Kilit)
             {
                 if (_tohumlandi) return; _tohumlandi = true;
-                var z = DateTime.Today.AddDays(-40).AddHours(10); const string k = "Ali Veli";
+                var z = DateTime.Today.AddDays(-40).AddHours(10); const string k = "Alev Özavşar Eren";
                 FyOran O(string kapsam, string anahtar, decimal oran, int gun = 0) => new FyOran { Kapsam = kapsam, Anahtar = anahtar, Oran = oran, Zaman = z.AddDays(gun), Kullanici = k };
                 _saticilar.Add(new FySatici { Ad = "Selvi Kimya", Sirket = "Selvi Kimya", CariKodu = "120.006", Bolge = "Yurtiçi", Not = "Ana yetkili satıcı; yurtiçi tekstil ve emprime pazarı.", Oranlar = { O("Genel", "", 12), O("Grup", "Boya Grubu|Emprime", 10), O("Grup", "Boya Grubu|Dijital", 15), O("Urun", "BOY-EMP-001", 8, 5), O("Urun", "BOY-DIJ-002", 18, 12) } });
                 _saticilar.Add(new FySatici { Ad = "Alv Kimya", Sirket = "Alv Kimya", CariKodu = "120.005", Bolge = "Yurtiçi", Not = "Grup şirketi; binder ve yardımcı kimyasal ağırlıklı.", Oranlar = { O("Genel", "", 8), O("Grup", "Binder Grubu|Tekstil Binderleri", 6) } });

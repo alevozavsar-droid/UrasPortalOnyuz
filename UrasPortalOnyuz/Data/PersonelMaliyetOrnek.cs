@@ -371,7 +371,7 @@ namespace WebApplication3.Data
                 var k = Array.Find(KiraDestekleri, x => AnahtarEsit(x.Ad, p.AdSoyad));
                 if (k.Ad == null || !verildi.Add(k.Ad)) continue;
                 p.KiraDestegiX = Math.Round(k.Tutar * (k.Pb == "EUR" ? eur : k.Pb == "USD" ? usd : 1m), 2);
-                if ((p.Not ?? "").IndexOf("Kira desteği", StringComparison.OrdinalIgnoreCase) < 0) p.Not = ((p.Not ?? "") + " " + KiraNotu(k.Tutar, k.Pb)).Trim();
+                // 10 Ara 2026: kira desteği bilgisi artık nota yazılmaz (kullanıcı notları temizletti)
             }
         }
         /// <summary>Banka hesabı blokeli kişiler (4 Kas 2026): Cafer İpek ve Nükhet Özavşar; R tutarları elden ödenir.</summary>
@@ -562,6 +562,18 @@ namespace WebApplication3.Data
         private static readonly Dictionary<string, PropertyInfo> BordroOzellik = typeof(PmBordro).GetProperties().ToDictionary(p => p.Name, p => p);
         private static readonly HashSet<string> GunAnahtarlari = new HashSet<string>(TumSutunlar.Where(s => s.Tip == "gun").Select(s => s.Anahtar));
 
+        // 10 Ara 2026 (kullanıcı: "personel cari kartlarındaki notların hepsini kaldır, sütun kalsın içerikleri temizle"):
+        // "Ödeme Yapılmıyor" işareti notta taşınır (muhasebe ödeme kaydı · Ödeme sekmesi) — iç kayıtta KALIR, ekranda nota yazılmaz (kendi sütunu var).
+        static readonly System.Text.RegularExpressions.Regex OdemeYokRe = new System.Text.RegularExpressions.Regex(@"\s*Ödeme Yapılmıyor\.?", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        public static bool OdemeYokNotta(string not) => (not ?? "").IndexOf(ODEME_YOK, StringComparison.OrdinalIgnoreCase) >= 0;
+        /// <summary>Ekranda görünen not: "Ödeme Yapılmıyor" işareti çıkarılmış.</summary>
+        public static string NotGoster(string not) => OdemeYokRe.Replace(not ?? "", "").Trim();
+        /// <summary>Tüm dönemlerde personel notlarını temizler; "Ödeme Yapılmıyor" işareti korunur (kalıcı günlük "notTemizle").</summary>
+        public static void NotlariTemizle()
+        {
+            lock (Kilit) foreach (var l in Donemler.Values) foreach (var p in l) p.Not = OdemeYokNotta(p.Not) ? ODEME_YOK : "";
+        }
+
         /// <summary>Ekrana giden satır: tüm sütun anahtarları (girilen + hesaplanan) + kart alanları + kaynak değerler.</summary>
         public static Dictionary<string, object> Dto(PmPersonel p)
         {
@@ -579,6 +591,7 @@ namespace WebApplication3.Data
                 if (PersonelOzellik.TryGetValue(ad, out var pp)) d[k] = pp.GetValue(p);
                 else if (BordroOzellik.TryGetValue(ad, out var bp)) d[k] = bp.GetValue(h);
             }
+            d["not"] = NotGoster(p.Not);   // işaret kendi sütununda (Ödeme Yapılmıyor)
             return d;
         }
 
@@ -635,7 +648,7 @@ namespace WebApplication3.Data
             p.Doviz = Temiz(d.Doviz); p.DovizTutar = p.Doviz.Length > 0 ? d.DovizTutar : 0; p.Kur = p.Doviz.Length > 0 ? d.Kur : 0;
             if (p.Dovizli) p.XNet = BordroParametre.Yuvarla(p.DovizTutar * p.Kur);   // dövizli maaşta X-Net ₺ karşılığıdır; ekrandan gelen X-Net yok sayılır
             p.Ozel = d.Ozel;   // özel kişi bayrağı: ekran mevcut değeri geri gönderir (yeni kartta açıldığı sekmeye göre)
-            p.Not = Temiz(d.Not);
+            p.Not = Temiz(d.Not);   // 10 Ara 2026: ekran notu işaretsiz gösterir; ekran her kayıtta OdemeYapilmiyor'u da gönderir, işaret aşağıda yeniden yazılır
             if (hesapDegisti) { p.BrutKaynak = null; p.IsverenKaynak = null; }   // kaynak tablo değerleri artık geçerli değil; model hesaplar
             // rapor parametreleri (Personel Cari Kartı sekmesi): yalnız gönderilen alanlar değişir; kaynak brüt / işveren açıkça girilirse model yerine o değer (0 = model hesaplar)
             if (d.BankaBlokeli.HasValue) p.BankaBlokeli = d.BankaBlokeli.Value;
@@ -730,7 +743,7 @@ namespace WebApplication3.Data
             {
                 Sira = sira, SgkIsvereni = sgk, FiiliGorevYeri = yer, AdSoyad = ad, Unvan = unvan, Bolum = bolum, Gorev = gorev, CatiDepartman = cati, OzelDurum = ozel ?? "", IseGiris = Tarih(giris), Ozel = ozelKisi,
                 RNet = r, Yemek = yemek, Yol = yol, FazlaMesai = mesai, XNet = x, YemekX = yemekX, YolX = yolX, FazlaMesaiX = mesaiX, Prim = prim, PrimX = primX, Avans = avans, Icra = icra, Borc = borc, Bes = bes, OzelSigortaKesintisi = ozelSigorta, SendikaKatkisi = sendika, KiraDestegi = kira, DigerEkOdemelerR = digerR, KesintilerToplamiX = kesintiX, SgkDisi = sgkDisi, SgkDetayYok = sgkYok, HazineKaynak = hazine, PrimGun = primGun, NormalGun = normalGun, HaftaSonuGun = haftaSonuGun,
-                BrutKaynak = brut > 0 ? brut : (decimal?)null, IsverenKaynak = isveren > 0 ? isveren : (decimal?)null, Not = odeme ?? "", Durum = durum, AyrilisTarihi = Tarih(ayrilis),
+                BrutKaynak = brut > 0 ? brut : (decimal?)null, IsverenKaynak = isveren > 0 ? isveren : (decimal?)null, Not = OdemeYokNotta(odeme) ? ODEME_YOK : "" /* 10 Ara 2026: kaynak kontrol notları yazılmaz, yalnız "Ödeme Yapılmıyor" işareti */, Durum = durum, AyrilisTarihi = Tarih(ayrilis),
                 DepartmanKodu = dk ?? (BolumKodu.TryGetValue(bolum, out var bk) ? bk : "D00"), DepartmanAciklamasi = da ?? bolum + " Departmanı",
                 SicilNo = sicil ?? ((SgkKisaltma.TryGetValue(sgk, out var ks) ? ks : "PRS") + "-" + sira.ToString("0000")), SgkNo = sgkNo ?? (2600000000000L + sira * 1234567L + 8191L * (sira % 7)).ToString()
             };

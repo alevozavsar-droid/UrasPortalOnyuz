@@ -110,6 +110,7 @@ namespace WebApplication3.Data
             ("AracTakip", "Index", "fas fa-car-side", "Araç Takip Raporu (Filo Özeti)", null),
             ("Zimmet", "Index", "fas fa-laptop", "Zimmet Raporu", null),
             ("PersonelDosya", "Index", "fas fa-id-card", "Personel Dosyası", null),
+            ("PersonelGorevDosya", "Index", "fas fa-folder-open", "Personel Görev Dosyası", null),   // 9 Ara 2026: kişi başına yüklenen görev dosyası (Excel), sayfalar sekme sekme (Data/GorevMerkeziDosya.cs)
             ("Rapor108", "Index", "fas-cart-plus", "Teslimat", null),
             ("Rapor109", "Index", "fas fa-file-invoice-dollar", "Satış Faturası", null),
             ("Rapor110", "Index", "fas fa-undo text-danger", "İade İrsaliyesi", null),

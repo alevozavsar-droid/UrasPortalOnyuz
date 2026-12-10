@@ -1,0 +1,40 @@
+/* PERSONEL GÖREV DOSYASI (/PersonelGorevDosya) — 9 Ara 2026. Ortak sınıflar: mizan-islem.css (mzi-…) + gorev-merkezi.css (gm-ust, gm-serit, gm-cizgili). Sade tema: grafit vurgu, renk yalnız durumda. */
+#pgd { display: flex; flex-direction: column; gap: 6px; }
+#pgd .gm-ust { display: flex; align-items: center; gap: 10px; min-height: 32px; }
+#pgd .gm-ust .mzi-serit-sag { display: flex; align-items: center; }
+#pgd .pgd-sec { height: 28px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0 8px; font-size: .76rem; font-weight: 600; color: #0f172a; background: #fff; max-width: 260px; }
+#pgdMesaj { font-size: .74rem; font-weight: 600; } #pgdMesaj.ok { color: #15803d; } #pgdMesaj.hata { color: #b91c1c; }
+#pgd .gm-serit { border-bottom: 2px solid #e2e8f0; }
+#pgd .gm-serit .mzi-sekmeler { flex: none; width: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+#pgd .gm-serit .mzi-sekme { padding: 6px 11px; font-size: .78rem; font-weight: 700; margin-bottom: -2px; white-space: nowrap; flex: none; }
+#pgd .gm-serit .mzi-sekme.aktif { color: #0f172a; border-bottom-color: #0f172a; }
+#pgd .gm-serit .pgd-kim { display: inline-flex; align-items: center; padding: 0 10px 0 4px; font-size: .76rem; font-weight: 800; color: #334155; white-space: nowrap; flex: none; }
+
+/* sayfa görünümü: bölümler yan yana sığdıkça dizilir; dar (anahtar · değer, iki sütunlu) bölümler piksel sabit, geniş tablolar tam satır */
+#pgdGovde { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
+#pgdGovde > section { flex: 0 0 100%; min-width: 0; background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; overflow-x: auto; }
+#pgdGovde > section.dar { flex: 1 1 340px; max-width: 430px; }
+#pgdGovde > section.orta { flex: 1 1 480px; max-width: 660px; }
+#pgdGovde > h6 { flex: 0 0 100%; margin: 4px 0 -2px; font-size: .78rem; font-weight: 800; color: #0f172a; }
+#pgdGovde > .pgd-not { flex: 0 0 100%; background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 8px 12px; }
+#pgdGovde > .pgd-not p { margin: 0; padding: 3px 0; font-size: .76rem; color: #334155; line-height: 1.4; } #pgdGovde > .pgd-not p + p { border-top: 1px solid #f1f5f9; }
+#pgd table.mzi-tablo { width: 100%; margin: 0; } #pgd table.mzi-tablo td, #pgd table.mzi-tablo th { text-align: center; vertical-align: middle; padding: 5px 8px; white-space: normal; }
+#pgd table.mzi-tablo thead th { cursor: pointer; user-select: none; } #pgd table.mzi-tablo thead th .ok { margin-left: 2px; font-size: .6rem; }
+#pgd table.pgd-kv td:first-child { width: 46%; font-weight: 700; color: #475569; background: #f8fafc; } #pgd table.pgd-kv td:last-child { font-weight: 600; color: #0f172a; }
+#pgd tr.pgd-toplam td { font-weight: 800; background: #f8fafc; color: #0f172a; } #pgd tfoot td { font-weight: 800; background: #f8fafc; color: #0f172a; }
+#pgd td.pgd-no { width: 46px; color: #64748b; font-variant-numeric: tabular-nums; } #pgd td.pgd-uzun { min-width: 280px; }
+#pgd tr.pgd-ac { cursor: pointer; } #pgd tr.pgd-ac:hover td { background: #f8fafc; }
+#pgd .pgd-yok { color: #94a3b8; } #pgd a.pgd-bag { color: #334155; text-decoration: underline; word-break: break-all; }
+#pgd .pgd-bas { padding: 6px 10px; font-size: .76rem; font-weight: 800; color: #0f172a; text-align: center; border-bottom: 1px solid #e2e8f0; background: #f8fafc; } #pgdGovde > .pgd-not > .pgd-bas { margin: -8px -12px 6px; border-radius: 10px 10px 0 0; text-align: left; padding-left: 12px; }
+#pgdSuzgec { display: flex; align-items: center; gap: 12px; } #pgd .pgd-kutu { display: inline-flex; align-items: center; gap: 5px; margin: 0; font-size: .76rem; font-weight: 700; color: #334155; white-space: nowrap; cursor: pointer; }
+#pgd tfoot td.pgd-top-ilk { text-align: left; white-space: nowrap; padding-left: 12px; }
+
+/* 10 Ara 2026: İşlem sütunu — Aç · Detay · Yenile her satırda aynı sırada, aynı boyutta; dosya yoksa Aç / Detay pasif (kaybolmaz) */
+#pgd table.mzi-tablo td.pgd-islem { white-space: nowrap; width: 1%; }
+#pgd .pgd-is { width: 74px; text-align: center; margin: 0 2px; padding-left: 0; padding-right: 0; }
+#pgd .pgd-is:disabled { opacity: .4; cursor: not-allowed; }
+#pgd .pgd-sirket { border-bottom: 1px dotted #64748b; cursor: help; font-weight: 600; }
+#pgdDetay table.pgd-kv td:first-child { width: 34%; font-weight: 700; color: #475569; background: #f8fafc; text-align: left; } #pgdDetay table.pgd-kv td:last-child { font-weight: 600; color: #0f172a; text-align: left; }
+#pgdDetay table.mzi-tablo { width: 100%; margin: 0; } #pgdDetay table.mzi-tablo td, #pgdDetay table.mzi-tablo th { padding: 5px 8px; font-size: .76rem; vertical-align: middle; }
+#pgdDetay .pgd-bas { padding: 6px 10px; font-size: .76rem; font-weight: 800; color: #0f172a; border: 1px solid #e2e8f0; border-bottom: 0; background: #f8fafc; border-radius: 8px 8px 0 0; }
+#pgdDetay .pgd-yok { color: #94a3b8; }

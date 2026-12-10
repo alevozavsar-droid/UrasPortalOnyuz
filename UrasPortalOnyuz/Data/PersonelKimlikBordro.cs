@@ -107,20 +107,14 @@ namespace WebApplication3.Data
                 var b = Bul(p);
                 if (b != null)
                 {
-                    p.SicilNo = b.Sicil; p.SgkNo = b.SgkNo;
-                    if (string.IsNullOrWhiteSpace(p.Not) || p.Not.IndexOf("bordro departmanı", StringComparison.OrdinalIgnoreCase) < 0)
-                    {   // bordronun şirkete özel departmanı bilgi olarak nota (panel D-düzeni değişmez)
-                        string bd = $"Resmi bordro departmanı {b.DepartmanKodu} {b.Departman}.";
-                        if ((p.Not ?? "").IndexOf(bd, StringComparison.OrdinalIgnoreCase) < 0) p.Not = ((p.Not ?? "") + " " + bd).Trim();
-                    }
+                    p.SicilNo = b.Sicil; p.SgkNo = b.SgkNo;   // 10 Ara 2026: bordro departmanı artık nota yazılmaz (kullanıcı notları temizletti)
                 }
                 else if (!p.Ozel && !p.SgkDetayYok) eslesmedi.Add($"{p.AdSoyad} ({p.SgkIsvereni})");
                 var y = Array.Find(Yeniler, x => Anahtar(x.Ad) == Anahtar(p.AdSoyad));
                 if (y.Ad != null)
                 {
                     if (string.IsNullOrWhiteSpace(p.Unvan)) p.Unvan = y.Unvan; if (string.IsNullOrWhiteSpace(p.Bolum)) p.Bolum = y.Bolum; if (string.IsNullOrWhiteSpace(p.Gorev)) p.Gorev = y.Gorev; if (string.IsNullOrWhiteSpace(p.CatiDepartman)) p.CatiDepartman = y.Cati;
-                    if (p.IseGiris == null && DateTime.TryParse(y.Giris, out var g)) p.IseGiris = g;
-                    if ((p.Not ?? "").IndexOf("varsayıldı", StringComparison.OrdinalIgnoreCase) < 0) p.Not = ((p.Not ?? "") + " " + y.Not).Trim();
+                    if (p.IseGiris == null && DateTime.TryParse(y.Giris, out var g)) p.IseGiris = g;   // varsayım notu artık nota yazılmaz (10 Ara 2026)
                 }
                 if (string.IsNullOrWhiteSpace(p.DepartmanKodu) && !string.IsNullOrWhiteSpace(p.Bolum)) p.DepartmanKodu = PersonelMaliyetOrnek.DepartmanKoduBul(p.Bolum);
                 if (string.IsNullOrWhiteSpace(p.DepartmanAciklamasi) && !string.IsNullOrWhiteSpace(p.Bolum)) p.DepartmanAciklamasi = p.Bolum + " Departmanı";

@@ -108,7 +108,7 @@ namespace WebApplication3.Controllers
         /// <summary>Personel carisi (335.xxx): kartın üretildiği Konsolide İK Paneli kaydı — kimlik alanları ve kişi kartı bağlantısı (9 Kas 2026); diğer tiplerde null.</summary>
         private static object PersonelDto(PmPersonel p) => p == null ? null : new
         {
-            p.Sira, p.Unvan, p.Bolum, p.Gorev, p.CatiDepartman, p.DepartmanKodu, p.DepartmanAciklamasi, p.OzelDurum, p.FiiliGorevYeri, p.SgkIsvereni, iseGiris = Trh(p.IseGiris), kidemYil = p.KidemYil, p.Durum, ayrilis = Trh(p.AyrilisTarihi), p.SicilNo, p.SgkNo, p.TcKimlik, p.Ozel, not = p.Not,
+            p.Sira, p.Unvan, p.Bolum, p.Gorev, p.CatiDepartman, p.DepartmanKodu, p.DepartmanAciklamasi, p.OzelDurum, p.FiiliGorevYeri, p.SgkIsvereni, iseGiris = Trh(p.IseGiris), kidemYil = p.KidemYil, p.Durum, ayrilis = Trh(p.AyrilisTarihi), p.SicilNo, p.SgkNo, p.TcKimlik, p.Ozel, not = PersonelMaliyetOrnek.NotGoster(p.Not),
             baglanti = IkPersonelMaster.PanelBaglanti(p), donem = PersonelMaliyetOrnek.DonemAd(PersonelMaliyetOrnek.EnYeniDonem)
         };
         /// <summary>Cari risk özeti (müşteri / tedarikçi): bakiye, vadesi geçmiş / gelecek, içerideki çek / senet, riskli çek, toplam risk, otomatik durum (30 gün kuralı) ve vadesi geçmiş kalem listesi.</summary>

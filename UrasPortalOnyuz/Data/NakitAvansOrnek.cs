@@ -240,7 +240,7 @@ namespace WebApplication3.Data
         // ---------- Personel (İK master taklidi) ----------
         public static readonly List<NaKisi> Personel = new List<NaKisi>
         {
-            K("P1001", "Ali Veli", "Uras Kimya", "Bilgi Teknolojileri", "IT Uzmanı", "CC10 - Bilgi Teknolojileri", "it02", "Talep Sahibi"),
+            K("P1001", "Alev Özavşar Eren", "Uras Kimya", "Bilgi Teknolojileri", "IT Uzmanı", "CC10 - Bilgi Teknolojileri", "it02", "Talep Sahibi"),
             K("P1002", "Kerem Aksoy", "Uras Kimya", "Bilgi Teknolojileri", "IT Müdürü", "CC10 - Bilgi Teknolojileri", "fns2", "Yönetici"),
             K("P1003", "Nazlı Erdem", "Uras Kimya", "Muhasebe", "Muhasebe Uzmanı", "CC21 - Muhasebe", "muh36", "Muhasebe"),
             K("P1004", "Tolga Yaman", "Selvi Kimya", "Satış", "Satış Temsilcisi", "CC30 - Satış", "sat5", "Talep Sahibi"),
@@ -601,22 +601,22 @@ namespace WebApplication3.Data
             a1.Yansitma.Durum = "Yansıtıldı"; a1.Yansitma.BelgeNo = "IC-5201";
             Hareket(a1, bugun.AddDays(-22).AddHours(16), "Grup içi yansıtma tamamlandı (Uras Holding → URS Makina, IC-5201)", "ERP");
 
-            // 2) Giriş yapan kullanıcı (Ali Veli): açık avans, kısmi mahsup, kontrol bekleyen belge
-            var a2 = T("Ali Veli", "Ali Veli", 18500, "TL", "Sunucu odası iklimlendirme yedek parça", "Klima kompresörü ve montaj sarfları; servis firması nakit çalışıyor.", "03 - Bakım / Onarım", "Faturalı", new[] { "E-Fatura" }, "Normal", 12, -10, 5);
+            // 2) Giriş yapan kullanıcı (Alev Özavşar Eren): açık avans, kısmi mahsup, kontrol bekleyen belge
+            var a2 = T("Alev Özavşar Eren", "Alev Özavşar Eren", 18500, "TL", "Sunucu odası iklimlendirme yedek parça", "Klima kompresörü ve montaj sarfları; servis firması nakit çalışıyor.", "03 - Bakım / Onarım", "Faturalı", new[] { "E-Fatura" }, "Normal", 12, -10, 5);
             OnaylaHepsi(a2, 2, 5);
             Odeme(a2, 18500, 10);
             Harcama(a2, "EF-2026-8811", "Soğuk Teknik Ltd.", "E-Fatura", 12400, 8, true);
             Harcama(a2, "EF-2026-8830", "Soğuk Teknik Ltd.", "E-Fatura", 2800, 3, false);
 
-            // 3) Ali Veli: gecikmiş açık avans (kapatma tarihi geçti)
-            var a3 = T("Ali Veli", "Ali Veli", 6000, "TL", "Fuar stant sarf malzemesi", "Kimya fuarı stant kurulumu için küçük alımlar.", "12 - Operasyonel Gider", "Kısmen Faturalı", new[] { "Perakende Fiş", "Makbuz" }, "Normal", 40, -38, -12);
+            // 3) Alev Özavşar Eren: gecikmiş açık avans (kapatma tarihi geçti)
+            var a3 = T("Alev Özavşar Eren", "Alev Özavşar Eren", 6000, "TL", "Fuar stant sarf malzemesi", "Kimya fuarı stant kurulumu için küçük alımlar.", "12 - Operasyonel Gider", "Kısmen Faturalı", new[] { "Perakende Fiş", "Makbuz" }, "Normal", 40, -38, -12);
             OnaylaHepsi(a3, 2, 3);
             Odeme(a3, 6000, 38);
             Harcama(a3, "PF-311", "Kırtasiye Dünyası", "Perakende Fiş", 1350, 36, true);
 
-            // 4) Ali Veli: üst yönetim onayı bekliyor (35.000 → parametre eşiği 25.000 üstü)
-            var a4 = T("Ali Veli", "Mert Doğan", 35000, "TL", "Üretim hattı acil rulman ve kayış alımı", "Hat 2 duruşu; tedarikçi peşin çalışıyor, onay sonrası aynı gün teslim gerekiyor.", "11 - Acil Satın Alma", "Faturalı", new[] { "Fatura" }, "Çok Acil", 1, 1, 10);
-            a4.Ekler.Add(new NaEk { Ad = "proforma-rulman.pdf", Tur = "Proforma", Boyut = "146 KB", Tarih = a4.Tarih, Yukleyen = "Ali Veli" });
+            // 4) Alev Özavşar Eren: üst yönetim onayı bekliyor (35.000 → parametre eşiği 25.000 üstü)
+            var a4 = T("Alev Özavşar Eren", "Mert Doğan", 35000, "TL", "Üretim hattı acil rulman ve kayış alımı", "Hat 2 duruşu; tedarikçi peşin çalışıyor, onay sonrası aynı gün teslim gerekiyor.", "11 - Acil Satın Alma", "Faturalı", new[] { "Fatura" }, "Çok Acil", 1, 1, 10);
+            a4.Ekler.Add(new NaEk { Ad = "proforma-rulman.pdf", Tur = "Proforma", Boyut = "146 KB", Tarih = a4.Tarih, Yukleyen = "Alev Özavşar Eren" });
             OnaylaHepsi(a4, 1, 3);
 
             // 5) Tolga Yaman (Selvi): finans uygunluk bekliyor, ödeme bekleyen listesine düşecek
@@ -632,19 +632,19 @@ namespace WebApplication3.Data
             OnaylaHepsi(a7, 2, 4);
             Odeme(a7, 15000, 6, false);
 
-            // 8) Canan Su (Alv Kimya), masraf Uras Kimya'ya değil kendi şirketine; talebi Ali Veli açtı → grup içi yansıtma bekliyor
-            var a8 = T("Ali Veli", "Canan Su", 4200, "TL", "Ofis taşınma nakliye ve hamaliye", "Alv Kimya ofis kat değişikliği; nakliyeci nakit istiyor.", "05 - Nakliye / Lojistik", "Faturasız", new[] { "Makbuz" }, "Normal", 15, -13, -2);
+            // 8) Canan Su (Alv Kimya), masraf Uras Kimya'ya değil kendi şirketine; talebi Alev Özavşar Eren açtı → grup içi yansıtma bekliyor
+            var a8 = T("Alev Özavşar Eren", "Canan Su", 4200, "TL", "Ofis taşınma nakliye ve hamaliye", "Alv Kimya ofis kat değişikliği; nakliyeci nakit istiyor.", "05 - Nakliye / Lojistik", "Faturasız", new[] { "Makbuz" }, "Normal", 15, -13, -2);
             OnaylaHepsi(a8, 2, 5);
             Odeme(a8, 4200, 13);
             Harcama(a8, "MKB-77", "Yıldız Nakliyat", "Makbuz", 4200, 12, true);
             OtomatikKapanis(a8, bugun.AddDays(-12).AddHours(12));
 
             // 9) Reddedilen talep
-            var a9 = T("Ali Veli", "Ali Veli", 15000, "TL", "Kişisel dizüstü bilgisayar yenileme", "Mevcut cihaz yavaş.", "01 - İdari Alım", "Faturalı", new[] { "E-Fatura" }, "Normal", 20, -18, 10);
+            var a9 = T("Alev Özavşar Eren", "Alev Özavşar Eren", 15000, "TL", "Kişisel dizüstü bilgisayar yenileme", "Mevcut cihaz yavaş.", "01 - İdari Alım", "Faturalı", new[] { "E-Fatura" }, "Normal", 20, -18, 10);
             { var adim = a9.Onaylar.First(x => x.Durum == "Onay Bekliyor"); adim.Durum = "Reddedildi"; adim.Tarih = a9.Tarih.AddHours(3); adim.Not = "Demirbaş alımı avansla değil satınalma talebiyle yapılmalı."; foreach (var o in a9.Onaylar.Where(o => o.Durum == "Pasif")) o.Durum = "İptal"; Hareket(a9, adim.Tarih.Value, "Yönetici Onayı — reddedildi (" + adim.Not + ")", adim.Kisi); }
 
             // 10) Revizyon bekleyen
-            var a10 = T("Ali Veli", "Ali Veli", 40000, "TL", "Yedekleme ünitesi disk alımı", "NAS için 4 adet kurumsal disk.", "02 - Teknik Malzeme", "Faturalı", new[] { "E-Fatura" }, "Normal", 2, 3, 20);
+            var a10 = T("Alev Özavşar Eren", "Alev Özavşar Eren", 40000, "TL", "Yedekleme ünitesi disk alımı", "NAS için 4 adet kurumsal disk.", "02 - Teknik Malzeme", "Faturalı", new[] { "E-Fatura" }, "Normal", 2, 3, 20);
             { var adim = a10.Onaylar.First(x => x.Durum == "Onay Bekliyor"); adim.Durum = "Revizyon"; adim.Tarih = a10.Tarih.AddHours(2); adim.Not = "Kapasite 2 kat artırılsın; tutarı güncelleyin."; Hareket(a10, adim.Tarih.Value, "Yönetici Onayı — revizyona gönderildi (" + adim.Not + ")", adim.Kisi); }
 
             // 11) Bugün kapanması gereken açık avans

@@ -42,6 +42,8 @@
         const kars = (a, b) => typeof a === 'number' && typeof b === 'number' ? a - b : typeof a === 'number' ? -1 : typeof b === 'number' ? 1 : String(a).localeCompare(String(b), 'tr');
         satirlar.sort((a, b) => (yn ? kars(sirDeger(a.cells[i]), sirDeger(b.cells[i])) * yn : 0) || a.dataset.n - b.dataset.n);
         satirlar.forEach(r => tb.appendChild(r));
+        // sıra numarası sütunu (gm-no): sıralama değişince numaralar yine 1, 2, 3 … diye yukarıdan aşağı yazılır
+        satirlar.forEach((r, n) => { const c = r.querySelector('td.gm-no'); if (c) c.textContent = n + 1; });
     });
     const cikti = (sel, ad) => `<span class="mzi-gorunum"><button type="button" class="mzi-dgm" data-xl="${sel}" data-ad="${esc(ad)}"><i class="fas fa-file-excel me-1"></i>Excel</button><button type="button" class="mzi-dgm" data-pdf="${sel}" data-ad="${esc(ad)}"><i class="fas fa-file-pdf me-1"></i>PDF</button></span>`;
     const dosyaAd = s => String(s).replace(/ı/g, 'i').replace(/İ/g, 'I').replace(/ş/g, 's').replace(/Ş/g, 'S').replace(/ğ/g, 'g').replace(/Ğ/g, 'G').replace(/ü/g, 'u').replace(/Ü/g, 'U').replace(/ö/g, 'o').replace(/Ö/g, 'O').replace(/ç/g, 'c').replace(/Ç/g, 'C').replace(/[^A-Za-z0-9]+/g, '_');
@@ -86,7 +88,7 @@
         const sat = Array.from(m.entries()).map(([k, gl]) => ({ k, ad: OZ.kr === 'donem' ? ayAd(k) : k, o: olc(gl, OZ.kr === 'personel' ? GM.agirlikBul(k) : null) })).sort((x, y) => OZ.kr === 'donem' ? y.k.localeCompare(x.k) : y.o.n - x.o.n || x.ad.localeCompare(y.ad, 'tr'));
         const hucreler = x => `<td>${x.n}</td><td>${x.sabitN}</td><td>${x.ekN}</td><td>${x.acik}</td><td${x.gecAcik ? ' class="gm-kirmizi"' : ''}>${x.gecAcik}</td><td>${x.onayBek}</td><td>${x.revizeBek}</td><td>${x.tamam}</td>${td(x.tamamOran, yuzde(x.tamamOran))}${td(x.zamaninda, yuzde(x.zamaninda))}<td${x.yasalGec ? ' class="gm-kirmizi"' : ''}>${x.yasalGec}</td>${td(x.puan, x.puan == null ? '—' : `<span class="gm-puan ${puanRenk(x.puan)}">${x.puan.toLocaleString('tr-TR')}</span>`)}`;
         const krAd = (KR.find(x => x[0] === OZ.kr) || KR[0])[1], hat = v.ek.hatirlatmalar || [];
-        $('#gmOzet').innerHTML = `<div class="mzi-kart"><div class="mzi-surec gm-secim"><span class="gm-etiket">Dönem</span>${donemDgm(OZ.dn, 'ozdn')}<span class="ayrac"></span><span class="gm-etiket">Karşılaştırma</span>${dgmler(KR, OZ.kr, 'ozkr')}${cikti('#gmOzTablo', 'Yönetim Özeti')}</div></div>
+        $('#gmOzet').innerHTML = `<div class="mzi-kart"><div class="mzi-surec gm-secim"><span class="gm-suz"><span class="gm-etiket">Dönem</span>${donemDgm(OZ.dn, 'ozdn')}<span class="ayrac"></span><span class="gm-etiket">Karşılaştırma</span>${dgmler(KR, OZ.kr, 'ozkr')}${cikti('#gmOzTablo', 'Yönetim Özeti')}</span></div></div>
             <div class="gm-kpi">${OZK.map((k, i) => `<div data-kpi="${i}" style="--k:${k[3]}" title="${esc(k[0])} · Listeyi Aç"><div class="l">${k[0]}</div><div class="v">${k[1]}</div><div class="s">${k[2]}</div></div>`).join('')}</div>
             <div class="gm-iki"><div class="mzi-kart">${tablo('gmOzTablo', [krAd, 'Toplam Görev', 'Sabit', 'Ek', 'Açık', 'Geciken', 'Onay Bekleyen', 'Revize Bekleyen', 'Tamamlanan', 'Tamamlanma Oranı', 'Zamanında Tamamlama', 'Yasal Gecikme', 'Performans Puanı'],
                 sat.map(s => `<tr class="gm-tikla" data-kr="${esc(s.k)}" title="Görevleri Aç"><td class="sol"><b>${esc(s.ad)}</b></td>${hucreler(s.o)}</tr>`).join(''), `<td class="sol">Toplam · ${sat.length} ${krAd}</td>${hucreler(o)}`)}</div>
@@ -123,7 +125,8 @@
         perfListe().forEach(g => { const k = anahtar(g); if (!m.has(k)) m.set(k, []); m.get(k).push(g); });
         if (!dep) {
             sat = kisiler.map(x => ({ k: x.ad, x, gl: m.get(x.ad) || [], bolumler: x.birim ? [x.birim] : [], catilar: x.cati ? [x.cati] : [] }));
-            m.forEach((gl, k) => { if (!kisiler.some(x => x.ad === k)) { const birim = V().birimler.includes(k); sat.push({ k, x: { ad: k, unvan: '', birim: birim ? k : '', poz: '', cati: '', sr: [], dis: true, birimSatir: birim }, gl, bolumler: birim ? [k] : [], catilar: [] }); } });
+            // 9 Ara 2026 (kullanıcı: "hem departman yazıyor Muhasebe, sonra şahıs isimleri"): personel tablosunda YALNIZ kişiler; birime atanmış, kimsenin üstlenmediği görevler burada satır olmaz (Departman Performans Analizi'nde görünür)
+            m.forEach((gl, k) => { if (!kisiler.some(x => x.ad === k)) { const birim = V().birimler.includes(k); if (birim) return; sat.push({ k, x: { ad: k, unvan: '', birim: birim ? k : '', poz: '', cati: '', sr: [], dis: true, birimSatir: birim }, gl, bolumler: birim ? [k] : [], catilar: [] }); } });
         } else {
             const cati = PF.kr === 'cati', g2 = new Map();
             kisiler.forEach(x => { const k = cati ? (x.cati || CATISIZ) : (x.birim || BOLUMSUZ); if (!g2.has(k)) g2.set(k, []); g2.get(k).push(x); });
@@ -157,7 +160,7 @@
             const alanlar = pfAlanlar(), secenekF = k => { const a = alanlar.find(z => z.k === k), m = new Map(); pfSatirlar().filter(s => pfUyar(s, k)).forEach(s => a.v(s).forEach(d => m.set(d, (m.get(d) || 0) + 1))); return [...m.entries()].sort((p, q) => p[0].localeCompare(q[0], 'tr')).map(([d, n]) => ({ v: d, n })); };
             if (window.SuzgecCubuk) PF.sz = window.SuzgecCubuk.kur({ kap: $('#gmPfSuzgec'), alanlar, hizli: dep ? alanlar.map(a => a.k) : ['unvan', 'departman', 'pozisyon', 'cati'], gruplar: dep ? [] : [{ ad: 'Sorumluluk', alanlar: ['sirket', 'is'] }], secenekler: secenekF, F: PF.F, araYer: dep ? 'Bölüm, Çatı Departman Ara…' : 'Ad, Unvan, Bölüm, Görev Ara…', degisti: () => pfGovde() });
         }
-        $('#gmPfUst').innerHTML = `<span class="gm-etiket">Dönem</span>${donemDgm(PF.dn, 'pfdn')}<span class="ayrac"></span>${dep ? `<span class="gm-etiket">Kırılım</span>${dgmler([['bolum', 'Bölüm'], ['cati', 'Çatı Departman']], PF.kr, 'pfkr')}<span class="ayrac"></span>` : ''}<select id="gmPfSirket">${secenek(v.sirketler, PF.sirket, 'Tüm Şirketler')}</select>${yon() ? '<button type="button" class="mzi-dgm" id="gmPfAgirlik"><i class="fas fa-scale-balanced me-1"></i>Puan Ağırlıkları</button>' : ''}${cikti('#gmPfTablo', dep ? 'Departman Performans Analizi' : 'Personel Performans Analizi')}`;
+        $('#gmPfUst').innerHTML = `<span class="gm-suz"><span class="gm-etiket">Dönem</span>${donemDgm(PF.dn, 'pfdn')}<span class="ayrac"></span>${dep ? `<span class="gm-etiket">Kırılım</span>${dgmler([['bolum', 'Bölüm'], ['cati', 'Çatı Departman']], PF.kr, 'pfkr')}<span class="ayrac"></span>` : ''}<select id="gmPfSirket">${secenek(v.sirketler, PF.sirket, 'Tüm Şirketler')}</select>${yon() ? '<button type="button" class="mzi-dgm" id="gmPfAgirlik"><i class="fas fa-scale-balanced me-1"></i>Puan Ağırlıkları</button>' : ''}${cikti('#gmPfTablo', dep ? 'Departman Performans Analizi' : 'Personel Performans Analizi')}</span>`;
         if (PF.sz && PF.sz.yaz) PF.sz.yaz();
         pfGovde();
     }
@@ -185,9 +188,9 @@
                 <div class="gm-trend">${egilim.map(x => `<div title="${x.n} Görev">${x.puan == null ? '' : `<b>${Math.round(x.puan)}</b><i class="${puanRenk(x.puan)}" style="height:${Math.max(2, Math.round(x.puan * .64))}px"></i>`}</div>`).join('')}</div><div class="gm-trend-ad">${aylar.map(ay => `<span>${AYLAR[+ay.slice(5) - 1].slice(0, 3)} ${ay.slice(2, 4)}</span>`).join('')}</div>
                 <div class="mzi-bolum">Geciken · Geç Tamamlanan · Yasal Süresi Geçen Görevler</div>
                 ${tablo('gmKrGec', ['Talep No', 'Konu', 'Şirket', 'Termin', 'Yasal Son Tarih', 'Durum', 'Gecikme Süresi'], gec.map(g => `<tr class="gm-tikla" data-kg="${esc(g.id)}"><td><b class="mzi-link">${esc(g.no)}</b></td><td class="sol">${esc(kisalt(g.baslik, 90))}</td><td>${esc(g.sirket || '—')}</td><td>${tarih(g.termin)}</td><td${g.yasalGecikti ? ' class="gm-kirmizi"' : ''}>${tarih(g.yasalSon)}</td><td>${chip(durumAd(g.durum), durumRenk(g.durum))}</td>${td(g.gecikmeSaat || 0, g.gecikmeSaat ? sure(g.gecikmeSaat) : '—')}</tr>`).join(''),
-                    `<td class="sol">Toplam · ${gec.length} Görev</td><td></td><td></td><td></td><td>${gec.filter(g => g.yasalGecikti).length} Yasal Gecikme</td><td></td><td>${sure(gec.reduce((t, g) => t + (g.gecikmeSaat || 0), 0) || null)}</td>`)}`,
+                    `<td class="sol">Toplam · ${gec.length} Görev</td><td></td><td></td><td></td><td>${gec.filter(g => g.yasalGecikti).length} Yasal Gecikme</td><td></td><td>${sure(gec.reduce((t, g) => t + (g.gecikmeSaat || 0), 0) || null)}</td>`)}${gdSayfaHtml(ad, 'Performans')}`,
             dgm: `<button type="button" class="mzi-dgm" data-xl="#gmKrTablo" data-ad="Performans Karnesi ${esc(ad)}"><i class="fas fa-file-excel me-1"></i>Excel</button><button type="button" class="mzi-dgm" data-pdf="#gmKrTablo" data-ad="Performans Karnesi ${esc(ad)}"><i class="fas fa-file-pdf me-1"></i>PDF</button>`,
-            tikla: e => { const tr = e.target.closest('tr[data-kg]'); if (tr) GM.dtAc(tr.dataset.kg); }
+            tikla: e => { const gd = e.target.closest('.gm-gd-ac'); if (gd) { gdAc(ad, gd.dataset.gd); return; } const tr = e.target.closest('tr[data-kg]'); if (tr) GM.dtAc(tr.dataset.kg); }
         });
     }
     // ---- puan ağırlıkları: Genel + pozisyona göre (boş bırakılan pozisyon Genel ağırlıkları kullanır); her satırın toplamı %100
@@ -287,7 +290,8 @@
             `<td class="sol">Toplam · ${l.length} Toplantı</td><td></td><td>${new Set(l.map(t => t.sirket).filter(Boolean)).size} Şirket</td><td></td><td>${l.reduce((n, t) => n + t.katilimcilar.length, 0)} Davet</td><td>${l.reduce((n, t) => n + (t.gercekSureDk || t.sureDk), 0)} Dk</td><td></td><td>${l.filter(t => t.tekrar !== 'Yok').length} Yinelenen</td><td>${l.filter(t => t.gecti).length} Kapatılmadı</td><td>${l.reduce((n, t) => n + t.kararlar.length, 0)} Karar</td><td>${l.reduce((n, t) => n + t.belgeler.filter(x => !x.eski).length, 0)} Belge</td><td></td>`);
     }
     function toplantiCiz() {
-        panelCiz($('#gmToplanti'), `<span class="gm-etiket">Görünüm</span>${dgmler([['yaklasan', 'Planlanan Toplantılar'], ['gecmis', 'Geçmiş Toplantılar · Arşiv'], ['karar', 'Karar Takibi']], TP.g, 'tpg')}<span class="ayrac"></span><input type="text" id="gmTpAra" placeholder="Konu, Katılımcı, Karar Ara…" value="${esc(TP.ara)}" /><button type="button" class="mzi-dgm koyu" id="gmTpEkle"><i class="fas fa-plus me-1"></i>Yeni Toplantı</button>${cikti('#gmTpTablo', 'Toplantı Yönetimi')}`, tpGovde());
+        // 9 Ara 2026 Tahsilat düzeni: gm-alt = alt sekmeler (sekme şeridinin altında), gm-suz = süzgeç / arama / düğmeler (başlığın altında). "Yeni Toplantı" düğmesi sayfa başlığında (tekrarı kaldırıldı).
+        panelCiz($('#gmToplanti'), `<span class="gm-alt">${dgmler([['yaklasan', 'Planlanan Toplantılar'], ['gecmis', 'Geçmiş Toplantılar · Arşiv'], ['karar', 'Karar Takibi']], TP.g, 'tpg')}</span><span class="gm-suz"><input type="text" id="gmTpAra" placeholder="Konu, Katılımcı, Karar Ara…" value="${esc(TP.ara)}" />${cikti('#gmTpTablo', 'Toplantı Yönetimi')}</span>`, tpGovde());
     }
     $('#gmToplanti').addEventListener('click', e => {
         const t = e.target, g = t.closest('[data-tpg]'), kg = t.closest('[data-kg]'), tr = t.closest('tr[data-tid]');
@@ -389,7 +393,7 @@
         }).join('');
         return `<div class="mzi-surec"><span class="gm-tk-lejant" style="margin-left:0">${NOKTA.map(r => `<span><i class="gm-r-${r[0]}"></i>${r[1]}</span>`).join('')}<span>— Dönemi Gelmedi</span><span>· Kayıt Yok</span></span></div>`
             + tablo('gmSbTablo', ['Sabit Görev', 'Şirket', 'Periyot'].concat(aylar.map(ay => `${AYLAR[+ay.slice(5) - 1].slice(0, 3)} ${ay.slice(2, 4)}`), ['Tamamlanan']), govde,
-                `<td class="sol">Toplam · ${sat.length} Görev Satırı</td><td>${new Set(sat.map(x => x.k.sirket)).size} Şirket</td><td></td>${alt.map(a => `<td class="ay">${a[1] ? `${a[0]}/${a[1]}` : '—'}</td>`).join('')}<td>${gtop ? `${gtm} / ${gtop}` : '—'}</td>`, 'gm-izgara').replace(/<th>([A-Za-zÇĞİÖŞÜçğıöşü]{3} \d{2})<\/th>/g, '<th class="ay">$1</th>');
+                `<td class="sol">Toplam · ${sat.length} Görev Satırı</td><td>${new Set(sat.map(x => x.k.sirket)).size} Şirket</td><td>${new Set(sat.map(x => x.s.periyot)).size} Periyot</td>${alt.map(a => `<td class="ay">${a[1] ? `${a[0]}/${a[1]}` : '—'}</td>`).join('')}<td>${gtop ? `${gtm} / ${gtop}` : '—'}</td>`, 'gm-izgara').replace(/<th>([A-Za-zÇĞİÖŞÜçğıöşü]{3} \d{2})<\/th>/g, '<th class="ay">$1</th>');
     }
     function sbKutuphane() {
         const v = V(), l = sbListe(), acik = id => v.gorevler.filter(g => g.sabitId === id && g.acik).length;
@@ -397,7 +401,7 @@
             const kp = s.kapsam.filter(k => k.aktif), kisi = Array.from(new Set(kp.map(k => `${k.sorumlu || s.departman}${k.onaylayan ? ' → ' + k.onaylayan : ''}`)));
             return `<tr data-sid="${s.id}"${s.aktif ? '' : ' class="gm-pasif"'}><td>${esc(s.grup)}</td><td class="sol"><b class="mzi-link gm-sb-ac">${esc(s.ad)}</b></td><td>${esc(s.departman)}</td><td>${esc(s.periyot)}${s.periyotNot ? `<small>${esc(s.periyotNot)}</small>` : ''}</td><td>${terminYazi(s)}</td><td>${yasalYazi(s)}</td><td>${esc(s.tip)}</td><td class="wrap">${s.zorunluBelgeler.map(esc).join(' · ') || '—'}</td>
                 ${td(kp.length, kp.length ? `${kp.length} / ${v.sirketler.length} Şirket<small>${kp.map(k => esc(k.sirket)).join(' · ')}</small>` : chip('Kapsamda Şirket Yok', ''), 'wrap')}<td class="wrap">${kisi.map(esc).join('<br>') || '—'}</td><td>${acik(s.id) || '—'}</td><td>${chip(s.aktif ? 'Aktif' : 'Pasif', s.aktif ? 'yesil' : '')}</td><td class="islem"><button type="button" class="mzi-dgm gm-sb-ac">${yon() ? 'Düzenle · Kapsam' : 'Aç'}</button></td></tr>`;
-        }).join(''), `<td class="sol">Toplam · ${l.length} Sabit Görev</td><td>${new Set(l.map(s => s.grup)).size} Grup</td><td></td><td></td><td></td><td>${l.filter(s => s.yasalOfset).length} Yasal Süreli</td><td></td><td></td><td>${l.filter(s => s.kapsam.some(k => k.aktif)).length} Kapsamda</td><td></td><td>${v.gorevler.filter(g => g.sabitId && g.acik && l.some(s => s.id === g.sabitId)).length}</td><td>${l.filter(s => s.aktif).length} Aktif</td><td></td>`);
+        }).join(''), `<td class="sol">Toplam · ${l.length} Sabit Görev</td><td>${new Set(l.map(s => s.grup)).size} Grup</td><td>${new Set(l.map(s => s.departman)).size} Departman</td><td>${new Set(l.map(s => s.periyot)).size} Periyot</td><td></td><td>${l.filter(s => s.yasalOfset).length} Yasal Süreli</td><td>${new Set(l.map(s => s.tip)).size} Tür</td><td>${l.reduce((n, s) => n + s.zorunluBelgeler.length, 0)} Belge</td><td>${l.filter(s => s.kapsam.some(k => k.aktif)).length} Kapsamda</td><td>${new Set(l.flatMap(s => s.kapsam.filter(k => k.aktif).map(k => k.sorumlu || s.departman))).size} Sorumlu</td><td>${v.gorevler.filter(g => g.sabitId && g.acik && l.some(s => s.id === g.sabitId)).length}</td><td>${l.filter(s => s.aktif).length} Aktif</td><td></td>`);
     }
     const BEYAN_TIP = ['Beyanname', 'Vergi Ödemesi', 'SGK'];
     function sbBeyan() {
@@ -415,7 +419,7 @@
     const kapanisSatir = x => { const s = GM.sabitBul(x), z = GM.zorunlu(x), yuklu = z.filter(b => x.belgeler.some(y => !y.eski && y.dosya && y.etiket === b)).length;
         return `<tr class="gm-tikla" data-kg="${esc(x.id)}"><td class="sol"><b class="mzi-link">${esc(s.ad)}</b><small>${esc(x.no)}</small></td><td>${esc(s.tip)}</td><td>${esc(x.atanan || '—')}</td><td${x.gecikti ? ' class="gm-kirmizi"' : ''}>${tarih(x.termin)}</td><td>${chip(durumAd(x.durum), durumRenk(x.durum))}${x.gecikti ? ' ' + chip('Gecikti', 'kirmizi') : ''}</td>${td(z.length ? yuklu / z.length : '', z.length ? `<span${yuklu < z.length ? ' class="gm-kirmizi"' : ''}>${yuklu} / ${z.length}</span>` : '—')}<td>${esc(x.onayDurumu)}</td><td>${zaman(x.tamamlanma)}</td></tr>`; };
     const KAPANIS_BAS = ['Kontrol', 'Kontrol Türü', 'Sorumlu', 'Termin', 'Durum', 'Zorunlu Belge', 'Onay Durumu', 'Tamamlanma'];
-    const kapanisAlt = l => `<td class="sol">Toplam · ${l.length} Kontrol</td><td></td><td>${new Set(l.map(x => x.atanan)).size} Sorumlu</td><td>${l.filter(x => x.gecikti).length} Geciken</td><td>${l.filter(x => x.acik).length} Açık</td><td></td><td>${l.filter(x => x.durum === 'Onay Bekliyor').length} Onay Bekliyor</td><td>${l.filter(x => x.durum === 'Tamamlandı').length} Tamamlandı</td>`;
+    const kapanisAlt = l => `<td class="sol">Toplam · ${l.length} Kontrol</td><td>${new Set(l.map(x => (GM.sabitBul(x) || {}).tip).filter(Boolean)).size} Tür</td><td>${new Set(l.map(x => x.atanan)).size} Sorumlu</td><td>${l.filter(x => x.gecikti).length} Geciken</td><td>${l.filter(x => x.acik).length} Açık</td><td></td><td>${l.filter(x => x.durum === 'Onay Bekliyor').length} Onay Bekliyor</td><td>${l.filter(x => x.durum === 'Tamamlandı').length} Tamamlandı</td>`;
     // görev penceresinde (Ay Sonu Kapanışı görevi) bağlı kontrol listesi
     function kapanisOzet(g) {
         const s = GM.sabitBul(g); if (!s) return ''; const l = kapanisBagli(g.sirket, g.donem, s.departman, g.id), tm = l.filter(x => x.durum === 'Tamamlandı').length;
@@ -438,7 +442,7 @@
     function sabitCiz() {
         const v = V(), yil = +v.bugun.slice(0, 4), govde = SB.g === 'izgara' ? sbIzgara() : SB.g === 'beyan' ? sbBeyan() : SB.g === 'kapanis' ? sbKapanis() : SB.g === 'tatil' ? sbTatil() : sbKutuphane();
         const ekSecim = SB.g === 'izgara' || SB.g === 'beyan' ? `<span class="ayrac"></span>${dgmler([['son12', 'Son 12 Ay'], [String(yil), String(yil)], [String(yil - 1), String(yil - 1)]], SB.yil, 'sbyil')}` : SB.g === 'kapanis' ? `<input type="month" id="gmSbAy" value="${esc(SB.ay)}" title="Kapanış Dönemi" />` : '';
-        panelCiz($('#gmSabit'), `${dgmler(SB_GOR, SB.g, 'sbg')}<span class="ayrac"></span>${SB.g === 'tatil' ? '' : `<select id="gmSbSirket">${secenek(v.sirketler, SB.sirket, SB.g === 'kapanis' ? 'Şirket Seçin' : 'Tüm Şirketler')}</select><select id="gmSbDep">${secenek(v.birimler, SB.dep, SB.g === 'kapanis' ? 'Muhasebe' : 'Tüm Departmanlar')}</select>`}${SB.g === 'kapanis' || SB.g === 'tatil' ? '' : `<input type="text" id="gmSbAra" placeholder="Görev, Grup, Belge Ara…" value="${esc(SB.ara)}" />`}${ekSecim}${yon() && SB.g === 'kutuphane' ? `<button type="button" class="mzi-dgm koyu" id="gmSbYeni"><i class="fas fa-plus me-1"></i>Yeni Sabit Görev</button><span class="ayrac"></span><span class="gm-etiket">Toplu Kapsam</span><select id="gmSbTopluSr">${secenek(v.sirketler, SB.toplu, 'Şirket Seçin')}</select><button type="button" class="mzi-dgm" id="gmSbTopluAl" title="Listede Görünen Aktif Sabit Görevleri Seçilen Şirket İçin Kapsama Alır">Görünenleri Kapsama Al</button><button type="button" class="mzi-dgm" id="gmSbTopluCik" title="Listede Görünen Sabit Görevleri Seçilen Şirket İçin Kapsamdan Çıkarır · Açık Görevleri İptal Edilir">Görünenleri Kapsamdan Çıkar</button>` : ''}${cikti('#gmSbTablo', (SB_GOR.find(x => x[0] === SB.g) || SB_GOR[0])[1])}`, govde);
+        panelCiz($('#gmSabit'), `<span class="gm-alt">${dgmler(SB_GOR, SB.g, 'sbg')}</span><span class="gm-suz">${SB.g === 'tatil' ? '' : `<select id="gmSbSirket">${secenek(v.sirketler, SB.sirket, SB.g === 'kapanis' ? 'Şirket Seçin' : 'Tüm Şirketler')}</select><select id="gmSbDep">${secenek(v.birimler, SB.dep, SB.g === 'kapanis' ? 'Muhasebe' : 'Tüm Departmanlar')}</select>`}${SB.g === 'kapanis' || SB.g === 'tatil' ? '' : `<input type="text" id="gmSbAra" placeholder="Görev, Grup, Belge Ara…" value="${esc(SB.ara)}" />`}${ekSecim}${yon() && SB.g === 'kutuphane' ? `<button type="button" class="mzi-dgm koyu" id="gmSbYeni"><i class="fas fa-plus me-1"></i>Yeni Sabit Görev</button><span class="ayrac"></span><span class="gm-etiket">Toplu Kapsam</span><select id="gmSbTopluSr">${secenek(v.sirketler, SB.toplu, 'Şirket Seçin')}</select><button type="button" class="mzi-dgm" id="gmSbTopluAl" title="Listede Görünen Aktif Sabit Görevleri Seçilen Şirket İçin Kapsama Alır">Görünenleri Kapsama Al</button><button type="button" class="mzi-dgm" id="gmSbTopluCik" title="Listede Görünen Sabit Görevleri Seçilen Şirket İçin Kapsamdan Çıkarır · Açık Görevleri İptal Edilir">Görünenleri Kapsamdan Çıkar</button>` : ''}${cikti('#gmSbTablo', (SB_GOR.find(x => x[0] === SB.g) || SB_GOR[0])[1])}</span>`, govde);
     }
     $('#gmSabit').addEventListener('click', async e => {
         const t = e.target, g = t.closest('[data-sbg]'), y = t.closest('[data-sbyil]'), ids = t.closest('[data-ids]'), kg = t.closest('[data-kg]'), gid = t.closest('tr[data-gid]'), sb = t.closest('.gm-sb-ac');
@@ -528,6 +532,15 @@
     const PN_ALAN = [{ k: 'unvan', ad: 'Unvan', v: x => [x.unvan || '—'] }, { k: 'departman', ad: 'Bölüm', v: x => [x.birim || '—'] }, { k: 'pozisyon', ad: 'Görev', v: x => [x.poz || '—'] }, { k: 'cati', ad: 'Çatı Departman', v: x => [x.cati || '—'] },
         { k: 'sirket', ad: 'Sorumlu Olduğu Şirket', v: x => bosV(x.sr) }, { k: 'yonetici', ad: 'Bağlı Yönetici', v: x => [x.t.yonetici || '—'] }, { k: 'tanim', ad: 'Görev Tanımı', v: x => [x.tanimli ? 'Tanımlı' : 'Tanımlanmadı'] }];
     const pnUyar = (x, haric) => PN_ALAN.every(a => a.k === haric || !(PN.F[a.k] || []).length || a.v(x).some(v => PN.F[a.k].includes(v))) && (!PN.F.ara || kucuk(`${x.ad} ${x.birim} ${kodBul(x.ad, x.t)} ${x.poz} ${x.cati} ${x.unvan} ${x.t.yonetici || ''} ${x.t.vekil || ''} ${x.sr.join(' ')} ${x.ds.join(' ')}`).includes(kucuk(PN.F.ara)));
+    // 9 Ara 2026 (kullanıcı: "Bölüm, Görev ve Çatı Departman sütunlarındaki bilgiler tıklanabilir olmalı"): hücreye tıklanınca Görev Tanımları Ve Sorumlulukları, o bölüm / görev / çatı departmandaki
+    // personelle süzülü açılır (Sorumlu Personel süzgeci; ekrandaki süzgeç çubuğundan değiştirilir ya da kaldırılır). Görev tanımı olan kişi varsa yalnız onlar seçilir (süzgeç seçenekleriyle tutsun diye).
+    const PN_BAG_AD = { birim: 'Bölüm', poz: 'Görev', cati: 'Çatı Departman' };
+    const pnBag = (alan, deger) => deger ? `<span class="mzi-link gm-tn-f" data-f="${alan}" data-v="${esc(deger)}" title="Görev Tanımları Ve Sorumlulukları · ${PN_BAG_AD[alan]}: ${esc(deger)}">${esc(deger)}</span>` : '—';
+    function itKisilerleAc(kisiler) {
+        const tanimli = kisiler.filter(a => itKisi(a).length), sec = tanimli.length ? tanimli : kisiler;
+        if (PN.sz && PN.sz.kapat) PN.sz.kapat(); IT_ALAN.forEach(a => { IT.F[a.k] = []; }); IT.F.ara = ''; IT.F.personel = sec; IT.durum = ''; TN.g = 'is'; $('#gmTanim').innerHTML = ''; tanimCiz();
+        if (!tanimli.length) mesaj(false, 'Seçilen personel için yüklenmiş görev tanımı yok.');
+    }
     function tanimGovde() {
         const v = V(), ara = kucuk(TN.ara);
         if (TN.g === 'sablon') {
@@ -539,11 +552,11 @@
         }
         const gl = isler(), l = pnTum().filter(x => pnUyar(x)), ayri = f => new Set(l.flatMap(f).filter(Boolean)).size;
         const izin = t => t.izinBas ? `${tarih(t.izinBas)}${t.izinBit ? ' – ' + tarih(t.izinBit) : ''}` : '—', izinde = t => !!t.izinBas && t.izinBas <= v.bugun && (!t.izinBit || t.izinBit >= v.bugun);
-        return tablo('gmTnTablo', ['Adı-Soyadı', 'Unvan', 'Bölüm', 'Görev', 'Çatı Departman', 'Sorumlu Olduğu Şirketler', 'Bağlı Yönetici', 'Vekil Personel', 'İzin', 'Sabit Görev', 'Açık Görev', 'Geciken', 'Görev Tanımı', 'İşlem'], l.map(x => { const k = x.k, t = x.t, a = gl.filter(g => g.acik && g.atanan === k.ad), gt = itKisi(k.ad).length;
-            return `<tr data-kisi="${esc(k.ad)}"><td class="sol"><b class="mzi-link gm-tn-ac">${esc(k.ad)}</b></td><td>${esc(x.unvan || '—')}</td><td>${esc(x.birim || '—')}</td><td>${esc(x.poz || '—')}</td><td>${esc(x.cati || '—')}</td><td class="wrap">${x.sr.map(esc).join(' · ') || '—'}</td><td>${esc(t.yonetici || '—')}</td><td>${esc(t.vekil || '—')}</td><td class="wrap gm-tn-izin">${izin(t)}${izinde(t) ? `<small>${chip('İzinde · Görevler Vekile Gider', 'sari')}</small>` : ''}</td><td>${sabitRol(k.ad).filter(z => z.rol === 'Sorumlu').length || '—'}</td><td>${a.length || '—'}</td><td${a.some(g => g.gecikti) ? ' class="gm-kirmizi"' : ''}>${a.filter(g => g.gecikti).length || '—'}</td>${td(gt, `${chip(x.tanimli ? 'Tanımlı' : 'Tanımlanmadı', x.tanimli ? 'yesil' : '')}${gt ? `<small>${gt} Sorumluluk</small>` : ''}`)}<td class="islem"><button type="button" class="mzi-dgm gm-tn-ac">Sorumluluk Kartı</button></td></tr>`; }).join(''),
-            `<td class="sol">Toplam · ${l.length} Personel</td><td>${ayri(x => [x.unvan])} Unvan</td><td>${ayri(x => [x.birim])} Bölüm</td><td>${ayri(x => [x.poz])} Görev</td><td>${ayri(x => [x.cati])} Çatı Departman</td><td>${ayri(x => x.sr)} Şirket</td><td>${l.filter(x => x.t.yonetici).length} Tanımlı</td><td>${l.filter(x => x.t.vekil).length} Vekilli</td><td>${l.filter(x => izinde(x.t)).length} İzinde</td><td>${l.reduce((n, x) => n + sabitRol(x.ad).filter(z => z.rol === 'Sorumlu').length, 0)}</td><td>${gl.filter(g => g.acik && l.some(x => x.ad === g.atanan)).length}</td><td>${gl.filter(g => g.gecikti && l.some(x => x.ad === g.atanan)).length}</td><td>${l.filter(x => x.tanimli).length} Tanımlı</td><td></td>`, 'gm-sirali gm-pn');
+        return tablo('gmTnTablo', ['No', 'Adı-Soyadı', 'Unvan', 'Bölüm', 'Görev', 'Çatı Departman', 'Sorumlu Olduğu Şirketler', 'Bağlı Yönetici', 'Vekil Personel', 'İzin', 'Sabit Görev', 'Açık Görev', 'Geciken', 'Görev Tanımı', 'İşlem'], l.map((x, sn) => { const k = x.k, t = x.t, a = gl.filter(g => g.acik && g.atanan === k.ad), gt = itKisi(k.ad).length;
+            return `<tr data-kisi="${esc(k.ad)}"><td class="gm-no">${sn + 1}</td><td class="sol"><b class="mzi-link" title="Görev Tanımları Ve Sorumlulukları · ${esc(k.ad)}">${esc(k.ad)}</b></td><td>${esc(x.unvan || '—')}</td><td>${pnBag('birim', x.birim)}</td><td>${pnBag('poz', x.poz)}</td><td>${pnBag('cati', x.cati)}</td><td class="wrap">${x.sr.map(esc).join(' · ') || '—'}</td><td>${esc(t.yonetici || '—')}</td><td>${esc(t.vekil || '—')}</td><td class="wrap gm-tn-izin">${izin(t)}${izinde(t) ? `<small>${chip('İzinde · Görevler Vekile Gider', 'sari')}</small>` : ''}</td><td>${sabitRol(k.ad).filter(z => z.rol === 'Sorumlu').length || '—'}</td><td>${a.length || '—'}</td><td${a.some(g => g.gecikti) ? ' class="gm-kirmizi"' : ''}>${a.filter(g => g.gecikti).length || '—'}</td>${td(gt, `${chip(x.tanimli ? 'Tanımlı' : 'Tanımlanmadı', x.tanimli ? 'yesil' : '')}${gt ? `<small>${gt} Sorumluluk</small>` : ''}`)}<td class="islem"><button type="button" class="mzi-dgm gm-tn-ac">Sorumluluk Kartı</button></td></tr>`; }).join(''),
+            `<td></td><td class="sol">Toplam · ${l.length} Personel</td><td>${ayri(x => [x.unvan])} Unvan</td><td>${ayri(x => [x.birim])} Bölüm</td><td>${ayri(x => [x.poz])} Görev</td><td>${ayri(x => [x.cati])} Çatı Departman</td><td>${ayri(x => x.sr)} Şirket</td><td>${l.filter(x => x.t.yonetici).length} Tanımlı</td><td>${l.filter(x => x.t.vekil).length} Vekilli</td><td>${l.filter(x => izinde(x.t)).length} İzinde</td><td>${l.reduce((n, x) => n + sabitRol(x.ad).filter(z => z.rol === 'Sorumlu').length, 0)}</td><td>${gl.filter(g => g.acik && l.some(x => x.ad === g.atanan)).length}</td><td>${gl.filter(g => g.gecikti && l.some(x => x.ad === g.atanan)).length}</td><td>${l.filter(x => x.tanimli).length} Tanımlı</td><td></td>`, 'gm-sirali gm-pn');
     }
-    function pnCiz() { const g = $('#gmPnGovde'); if (g) g.innerHTML = tanimGovde(); }
+    function pnCiz() { const g = $('#gmPnListeKap'); if (g) g.innerHTML = tanimGovde(); }
     function pnKur() {
         const kap = $('#gmPnSuzgec'); if (!kap) return;
         const secenek = k => { const a = PN_ALAN.find(z => z.k === k), m = new Map(); pnTum().filter(x => pnUyar(x, k)).forEach(x => a.v(x).forEach(d => m.set(d, (m.get(d) || 0) + 1))); return [...m.entries()].sort((p, q) => p[0].localeCompare(q[0], 'tr')).map(([d, n]) => ({ v: d, n })); };
@@ -558,20 +571,40 @@
     const SORUMSUZ = 'Sorumlu Yok';
     const IT_ALAN = [{ k: 'departman', ad: 'Departman', v: x => [x.departman] }, { k: 'grup', ad: 'Görev Grubu', v: x => [x.grup] }, { k: 'personel', ad: 'Sorumlu Personel', v: x => x.sorumlular.length ? x.sorumlular : [SORUMSUZ] },
         { k: 'periyot', ad: 'Periyot', v: x => itPar(x.periyot) }, { k: 'otomasyon', ad: 'Otomasyon Durumu', v: x => [x.otomasyon || '—'] }];
-    const itUyar = (x, haric) => IT_ALAN.every(a => a.k === haric || !(IT.F[a.k] || []).length || a.v(x).some(v => IT.F[a.k].includes(v))) && (!IT.F.ara || kucuk(`${x.no} ${x.departman} ${x.grup} ${x.tanim} ${x.sorumlular.join(' ')} ${x.periyot} ${x.otomasyon}`).includes(kucuk(IT.F.ara)));
+    // 10 Ara 2026 (kullanıcı, Satınalma dosyası: "kendisi + AI rolünün satırları"): Sorumlu Personel süzgecinde seçili kişinin AI rolünün işaretli olduğu satırlar da gelir
+    let itGenis = { anahtar: null, v: null, l: [] };
+    const itSecGenis = () => { const s = IT.F.personel || [], a = s.join('|'); if (itGenis.anahtar !== a || itGenis.v !== itVeri()) itGenis = { anahtar: a, v: itVeri(), l: [...new Set([...s, ...s.filter(p => p !== SORUMSUZ).flatMap(itRoller)])] }; return itGenis.l; };
+    const itUyar = (x, haric) => IT_ALAN.every(a => a.k === haric || !(IT.F[a.k] || []).length || a.v(x).some(v => (a.k === 'personel' ? itSecGenis() : IT.F[a.k]).includes(v))) && (!IT.F.ara || kucuk(`${x.no} ${x.departman} ${x.grup} ${x.tanim} ${x.sorumlular.join(' ')} ${x.periyot} ${x.otomasyon}`).includes(kucuk(IT.F.ara)));
     const itDurumUyar = x => !IT.durum || (IT.durum === SORUMSUZ ? !x.sorumlular.length : (x.otomasyon || '—') === IT.durum);
     const otoRenk = o => o === 'Tam Otomasyon' ? 'yesil' : o === 'Onay Kontrollü Otomasyon' ? 'mavi' : o === 'Kısmi Otomasyon' ? 'sari' : '';
     const itKisi = ad => itVeri().satirlar.filter(x => x.sorumlular.includes(ad));
+    // 9 Ara 2026 (kullanıcı: "ilgili kişiler + AI sütunları gelmeli, filtrelemelere uygun"): AI rolü = personel listesinde olmayan "AI …" adlı sorumluluk sütunu;
+    // kişinin rolü, kendi görevlerinde en çok birlikte işaretlendiği AI sütunudur (eşitlikte ikisi de). Sorumlu Personel süzülüyken yalnız seçili kişiler ile rollerinin sütunları çizilir.
+    const itRolMu = ad => /^AI\s/.test(ad) && !V().kisiler.some(k => k.ad === ad);
+    // 9 Ara 2026 (Muhasebe dosyası: AI Muhasebe Yönetici + AI Muhasebe Uzmanı): rol türü kişinin görevine göre öncelikli — görevi Yönetici / Müdür / Direktör olan
+    // "AI … YÖNETİCİ" rolüne, Uzman olan "AI … UZMANI" rolüne bağlanır; aynı türde birden çok rol varsa en çok birlikte işaretlenen seçilir
+    // 10 Ara 2026 (Satınalma dosyası: kişi sütunları neredeyse boş, 3 AI rolü): rol = kişinin görev adıyla en çok kelimesi örtüşen AI rolü
+    // (Satınalma Kıdemli Uzmanı → AI Satınalma Kıdemli Uzmanı, İthalat Uzmanı → AI İthalat Uzmanı; YÖNETİCİ ~ YÖNETİCİSİ ön ek eşleşmesi); eşitlikte birlikte işaretlenme sayısı
+    const itKelime = s => String(s || '').toLocaleUpperCase('tr-TR').split(/[^A-ZÇĞİÖŞÜ0-9]+/).filter(w => w && w !== 'AI');
+    const itPuan = (rol, gorev) => { const g = itKelime(gorev); return itKelime(rol).filter(w => g.some(x => x.startsWith(w) || w.startsWith(x))).length; };
+const itFazla = (rol, gorev) => { const g = itKelime(gorev); return itKelime(rol).filter(w => !g.some(x => x.startsWith(w) || w.startsWith(x))).length; };   // 10 Ara 2026: rol adında görevde olmayan kelime eşitliği bozar (Kalite Kontrol Uzmanı → AI Kalite Kontrol Uzmanı, Kıdemli değil)
+    function itRoller(ad) {
+        const d = itVeri(), say = new Map(); itKisi(ad).forEach(x => x.sorumlular.filter(itRolMu).forEach(r => say.set(r, (say.get(r) || 0) + 1)));
+        let aday = [...new Set([...say.keys(), ...Object.values(d.kisiler || {}).filter(l => l.includes(ad)).flat().filter(itRolMu)])];
+        const k = V().kisiler.find(z => z.ad === ad), p = aday.map(r => k ? itPuan(r, k.gorev) * 10 - itFazla(r, k.gorev) + itPuan(r, k.unvan) : 0), ep = Math.max(0, ...p);   // görev adı belirler, unvan yalnız eşitliği bozar (Teknik Hizmetler: unvanı "Uzman" olan Teknik Servis Personeli)
+        if (ep) aday = aday.filter((_, i) => p[i] === ep);
+        const en = Math.max(0, ...aday.map(r => say.get(r) || 0)); return en ? aday.filter(r => (say.get(r) || 0) === en) : ep ? aday : [];
+    }
     function itCiz() {
         const kap = $('#gmItGovde'); if (!kap) return; const d = itVeri(), l0 = d.satirlar.filter(x => itUyar(x)), l = l0.filter(itDurumUyar), y = yon();
-        const dep = [...new Set(l0.map(x => x.departman))], cokDep = new Set(d.satirlar.map(x => x.departman)).size > 1, kisiler = [...new Set(dep.flatMap(k => d.kisiler[k] || []))];
+        const secP = (IT.F.personel || []).filter(p => p !== SORUMSUZ), gosterP = new Set([...secP, ...secP.flatMap(itRoller)]);
+        const dep = [...new Set(l0.map(x => x.departman))], cokDep = new Set(d.satirlar.map(x => x.departman)).size > 1, kisiler = [...new Set(dep.flatMap(k => d.kisiler[k] || []))].filter(k => !secP.length || gosterP.has(k)), liste = kisiler.length > 7;   // 9 Ara 2026: Muhasebe = 5 kişi + 2 AI rolü (7 sütun) ✓ matrisi olarak kalsın   // 9 Ara 2026: altıdan çok kişi sütunu Görev Tanımı sütununu eziyordu → adlar tek "Sorumlu Personel" sütununda; departman süzülünce ✓ matrisi geri gelir
         const oto = [...new Set([...(d.otomasyonlar || []), ...l0.map(x => x.otomasyon || '—')])].filter(o => l0.some(x => (x.otomasyon || '—') === o)), yok = l0.filter(x => !x.sorumlular.length).length;
-        if (IT.durum && IT.durum !== SORUMSUZ && !oto.includes(IT.durum)) IT.durum = '';
-        $('#gmItDurum').innerHTML = `<button type="button" class="mzi-asama${IT.durum ? '' : ' secili'}" data-itd=""><b>${l0.length}</b>Tüm Görev Tanımları</button>` + oto.map(o => `<button type="button" class="mzi-asama ${otoRenk(o)}${IT.durum === o ? ' secili' : ''}" data-itd="${esc(o)}"><b>${l0.filter(x => (x.otomasyon || '—') === o).length}</b>${esc(o)}</button>`).join('')
-            + (yok || IT.durum === SORUMSUZ ? `<span class="ayrac"></span><button type="button" class="mzi-asama kirmizi${IT.durum === SORUMSUZ ? ' secili' : ''}" data-itd="${SORUMSUZ}"><b>${yok}</b>${SORUMSUZ}</button>` : '');
-        const bas = ['No', ...(cokDep ? ['Departman'] : []), 'Görev Grubu', 'Görev Tanımı', ...kisiler.map(esc), 'Sorumlu Sayısı', 'Periyot', 'Otomasyon Durumu', ...(y ? ['İşlem'] : [])];
-        kap.innerHTML = d.satirlar.length ? tablo('gmItTablo', bas, l.map(x => `<tr data-it="${x.id}">${td(x.no, x.no)}${cokDep ? `<td>${esc(x.departman)}</td>` : ''}<td>${esc(x.grup)}</td><td class="sol wrap">${esc(x.tanim)}</td>${kisiler.map(k => x.sorumlular.includes(k) ? td(1, '<span class="gm-it-var" title="Sorumlu">✓</span>') : td(0, '<span class="gm-it-yok">—</span>')).join('')}${td(x.sorumlular.length, x.sorumlular.length ? x.sorumlular.length : `<span class="gm-kirmizi">${SORUMSUZ}</span>`)}<td>${esc(x.periyot || '—')}</td><td>${x.otomasyon ? chip(x.otomasyon, otoRenk(x.otomasyon)) : '—'}</td>${y ? '<td class="islem"><button type="button" class="mzi-dgm gm-it-ac">Düzenle</button></td>' : ''}</tr>`).join(''),
-            `<td colspan="${cokDep ? 2 : 1}" class="sol">Toplam · ${l.length} Görev Tanımı</td><td>${new Set(l.map(x => x.grup)).size} Grup</td><td></td>${kisiler.map(k => `<td>${l.filter(x => x.sorumlular.includes(k)).length}</td>`).join('')}<td>${l.filter(x => !x.sorumlular.length).length ? `<span class="gm-kirmizi">${l.filter(x => !x.sorumlular.length).length} ${SORUMSUZ}</span>` : ''}</td><td>${new Set(l.map(x => x.periyot).filter(Boolean)).size} Periyot</td><td>${new Set(l.map(x => x.otomasyon).filter(Boolean)).size} Durum</td>${y ? '<td></td>' : ''}`, `gm-sirali gm-it k${kisiler.length}${cokDep ? ' cok' : ''}${y ? ' yon' : ''}`)
+        // 9 Ara 2026 (kullanıcı: "çok yer kaplıyor"): otomasyon sayaç şeridi kaldırıldı — otomasyon durumu süzgeç çubuğundaki "Otomasyon Durumu", Sorumlu Yok "Sorumlu Personel" süzgecinden seçilir
+        IT.durum = ''; const sayac = $('#gmItDurum'); if (sayac) { sayac.innerHTML = ''; sayac.style.display = 'none'; }
+        const bas = ['No', ...(cokDep ? ['Departman'] : []), 'Görev Grubu', 'Görev Tanımı', ...(liste ? ['Sorumlu Personel'] : kisiler.map(esc)), 'Sorumlu Sayısı', 'Periyot', 'Otomasyon Durumu', ...(y ? ['İşlem'] : [])];
+        kap.innerHTML = d.satirlar.length ? tablo('gmItTablo', bas, l.map(x => `<tr data-it="${x.id}">${td(x.no, x.no)}${cokDep ? `<td>${esc(x.departman)}</td>` : ''}<td>${esc(x.grup)}</td><td class="sol wrap">${esc(x.tanim)}</td>${liste ? `<td class="wrap">${x.sorumlular.length ? x.sorumlular.map(esc).join('<br>') : '<span class="gm-it-yok">—</span>'}</td>` : kisiler.map(k => x.sorumlular.includes(k) ? td(1, '<span class="gm-it-var" title="Sorumlu">✓</span>') : td(0, '<span class="gm-it-yok">—</span>')).join('')}${td(x.sorumlular.length, x.sorumlular.length ? x.sorumlular.length : `<span class="gm-kirmizi">${SORUMSUZ}</span>`)}<td>${esc(x.periyot || '—')}</td><td>${x.otomasyon ? chip(x.otomasyon, otoRenk(x.otomasyon)) : '—'}</td>${y ? '<td class="islem"><button type="button" class="mzi-dgm gm-it-ac">Düzenle</button></td>' : ''}</tr>`).join(''),
+            `<td colspan="${cokDep ? 2 : 1}" class="sol">Toplam · ${l.length} Görev Tanımı</td><td>${new Set(l.map(x => x.grup)).size} Grup</td><td></td>${liste ? `<td>${new Set(l.flatMap(x => x.sorumlular)).size} Kişi</td>` : kisiler.map(k => `<td>${l.filter(x => x.sorumlular.includes(k)).length}</td>`).join('')}<td>${l.reduce((n, x) => n + x.sorumlular.length, 0)}${l.filter(x => !x.sorumlular.length).length ? `<small class="gm-kirmizi">${l.filter(x => !x.sorumlular.length).length} ${SORUMSUZ}</small>` : ''}</td><td>${new Set(l.map(x => x.periyot).filter(Boolean)).size} Periyot</td><td>${new Set(l.map(x => x.otomasyon).filter(Boolean)).size} Durum</td>${y ? '<td></td>' : ''}`, `gm-sirali gm-it k${kisiler.length}${liste ? ' liste' : ''}${cokDep ? ' cok' : ''}${y ? ' yon' : ''}`)
             : `<div class="mzi-bos">Görev Tanımı Yüklenmedi${y ? ' · Excel\'den Yükle İle Departmanın Görev Tanımları Ve Sorumluluk Matrisi Alınır' : ''}</div>`;
     }
     function itKur() {
@@ -583,7 +616,7 @@
     function itAc(id) {
         const d = itVeri(), x = d.satirlar.find(s => s.id === id) || { id: 0, no: 0, departman: (IT.F.departman || [])[0] || Object.keys(d.kisiler)[0] || 'Muhasebe', grup: '', tanim: '', sorumlular: [], periyot: '', otomasyon: '' };
         const ciz = dep => { const aday = [...new Set([...(d.kisiler[dep] || []), ...V().kisiler.filter(k => (k.birim || '').includes(dep)).map(k => k.ad), ...x.sorumlular])], oto = [...new Set([...(d.otomasyonlar || []), ...(x.otomasyon ? [x.otomasyon] : [])])];
-            return `<div class="gm-form dort"><label>No<input type="number" id="gmItNo" min="1" max="9999" value="${x.no || ''}" placeholder="Sıradaki" /></label><label>Departman<select id="gmItDep">${secenek(V().birimler, dep)}</select></label>
+            return `<div class="gm-form dort"><label>No<input type="number" id="gmItNo" min="1" max="9999" value="${x.no || ''}" placeholder="Sıradaki" /></label><label>Departman<select id="gmItDep">${secenek((V().ek.tanimBirimleri || V().birimler), dep)}</select></label>
                 <label>Görev Grubu<input type="text" id="gmItGrup" list="gmItGrupL" maxlength="80" value="${esc(x.grup)}" /><datalist id="gmItGrupL">${[...new Set(d.satirlar.map(s => s.grup))].sort((a, b) => a.localeCompare(b, 'tr')).map(g => `<option value="${esc(g)}"></option>`).join('')}</datalist></label>
                 <label>Otomasyon Durumu<select id="gmItOto">${secenek(oto, x.otomasyon, 'Belirtilmedi')}</select></label>
                 <label class="dort">Görev Tanımı<textarea id="gmItTanim" rows="3" maxlength="1000">${esc(x.tanim)}</textarea></label>
@@ -592,7 +625,7 @@
         GM.pencere({
             genislik: 1040, baslik: `<i class="fas fa-list-check me-1"></i>${x.id ? `Görev Tanımı · ${esc(x.departman)} · ${x.no}` : 'Yeni Görev Tanımı'}`, govde: ciz(x.departman),
             dgm: `${x.id ? '<button type="button" class="mzi-dgm kirmizi" data-itb="sil"><i class="fas fa-trash me-1"></i>Sil</button>' : ''}<button type="button" class="mzi-dgm koyu" data-itb="kaydet"><i class="fas fa-floppy-disk me-1"></i>Görev Tanımını Kaydet</button>`,
-            degisti: e => { if (e.target.id !== 'gmItDep') return; Object.assign(x, { no: +$('#gmItNo').value || 0, grup: $('#gmItGrup').value, tanim: $('#gmItTanim').value, periyot: $('#gmItPer').value, otomasyon: $('#gmItOto').value, sorumlular: $$('[data-its]', $('#gmPencere')).filter(i => i.checked).map(i => i.dataset.its) }); $('#gmPnGovde').innerHTML = ciz(e.target.value); },
+            degisti: e => { if (e.target.id !== 'gmItDep') return; Object.assign(x, { no: +$('#gmItNo').value || 0, grup: $('#gmItGrup').value, tanim: $('#gmItTanim').value, periyot: $('#gmItPer').value, otomasyon: $('#gmItOto').value, sorumlular: $$('[data-its]', $('#gmPencere')).filter(i => i.checked).map(i => i.dataset.its) }); $('#gmPnListeKap').innerHTML = ciz(e.target.value); },
             tikla: async e => {
                 const b = e.target.closest('[data-itb]'); if (!b) return;
                 if (b.dataset.itb === 'sil' && !confirm(`${x.departman} · ${x.no} numaralı görev tanımı silinsin mi?`)) return;
@@ -605,7 +638,7 @@
         const n = dep => itVeri().satirlar.filter(x => x.departman === dep).length;
         GM.pencere({
             genislik: 640, baslik: '<i class="fas fa-file-excel me-1"></i>Görev Tanımlarını Excel\'den Yükle',
-            govde: `<div class="gm-form" style="grid-template-columns: 236px 1fr"><label>Departman<select id="gmIyDep">${secenek(V().birimler, 'Muhasebe')}</select></label><label>Excel Dosyası (.xlsx)<input type="file" id="gmIyDosya" accept=".xlsx" /></label></div>
+            govde: `<div class="gm-form" style="grid-template-columns: 236px 1fr"><label>Departman<select id="gmIyDep">${secenek(V().ek.tanimBirimleri || V().birimler, 'Muhasebe')}</select></label><label>Excel Dosyası (.xlsx)<input type="file" id="gmIyDosya" accept=".xlsx" /></label></div>
                 <small class="gm-it-not">Sütunlar: No · Görev Grubu · Görev Tanımı · Kişi Adları (✓ = Sorumlu) · Periyot · Otomasyon Durumu</small>`,
             dgm: '<button type="button" class="mzi-dgm koyu" data-iy="1"><i class="fas fa-upload me-1"></i>Yükle</button>',
             tikla: async e => {
@@ -668,24 +701,24 @@
         });
     }
     function tanimCiz() {
-        const gorunum = `<span class="gm-etiket">Görünüm</span>${dgmler([['personel', 'Personel Görev Tanımları'], ['is', 'Görev Tanımları Ve Sorumlulukları'], ['sirket', 'Şirket Sorumlulukları'], ['sablon', 'Pozisyon Şablonları']], TN.g, 'tng')}<span class="ayrac"></span>`;
+        const gorunum = `<span class="gm-alt">${dgmler([['personel', 'Personel Görev Tanımları'], ['is', 'Görev Tanımları Ve Sorumlulukları'], ['sirket', 'Şirket Sorumlulukları'], ['sablon', 'Pozisyon Şablonları']], TN.g, 'tng')}</span>`;
         if (TN.g === 'sirket') {
             if ($('#gmSsSuzgec') && $('#gmSsSuzgec').firstChild) { ssCiz(); return; }
-            $('#gmTanim').innerHTML = `<div class="mzi-kart"><div class="mzi-surec gm-secim">${gorunum}${cikti('#gmSsKisi', 'Personel Ve Şirket Sorumlulukları')}</div><div id="gmSsSuzgec"></div><div class="gm-pg" id="gmSsGovde1"></div><div class="mzi-surec" id="gmSsDurum"></div><div class="gm-pg" id="gmSsGovde2"></div></div>`;
+            $('#gmTanim').innerHTML = `<div class="mzi-kart"><div class="mzi-surec gm-secim">${gorunum}<span class="gm-suz">${cikti('#gmSsKisi', 'Personel Ve Şirket Sorumlulukları')}</span></div><div id="gmSsSuzgec"></div><div class="gm-pg" id="gmSsGovde1"></div><div class="mzi-surec" id="gmSsDurum"></div><div class="gm-pg" id="gmSsGovde2"></div></div>`;
             ssKur(); return;
         }
         if (TN.g === 'is') {
             if ($('#gmItSuzgec') && $('#gmItSuzgec').firstChild) { itCiz(); return; }   // süzgeç çubuğu kuruluyken yalnız tablo yenilenir (açık liste / arama odağı kaybolmaz)
-            $('#gmTanim').innerHTML = `<div class="mzi-kart"><div class="mzi-surec gm-secim">${gorunum}${yon() ? '<button type="button" class="mzi-dgm koyu" id="gmItYeni"><i class="fas fa-plus me-1"></i>Yeni Tanım</button><button type="button" class="mzi-dgm" id="gmItYukle"><i class="fas fa-file-excel me-1"></i>Excel\'den Yükle</button>' : ''}${cikti('#gmItTablo', 'Görev Tanımları Ve Sorumlulukları')}</div><div id="gmItSuzgec"></div><div class="mzi-surec" id="gmItDurum"></div><div class="gm-pg" id="gmItGovde"></div></div>`;
+            $('#gmTanim').innerHTML = `<div class="mzi-kart"><div class="mzi-surec gm-secim">${gorunum}<span class="gm-suz">${yon() ? '<button type="button" class="mzi-dgm koyu" id="gmItYeni"><i class="fas fa-plus me-1"></i>Yeni Tanım</button><button type="button" class="mzi-dgm" id="gmItYukle"><i class="fas fa-file-excel me-1"></i>Excel\'den Yükle</button>' : ''}${cikti('#gmItTablo', 'Görev Tanımları Ve Sorumlulukları')}</span></div><div id="gmItSuzgec"></div><div class="mzi-surec" id="gmItDurum"></div><div class="gm-pg" id="gmItGovde"></div></div>`;
             itKur(); return;
         }
         if (TN.g === 'personel') {
             if ($('#gmPnSuzgec') && $('#gmPnSuzgec').firstChild) { pnCiz(); return; }
-            $('#gmTanim').innerHTML = `<div class="mzi-kart"><div class="mzi-surec gm-secim">${gorunum}${cikti('#gmTnTablo', 'Personel Görev Tanımları')}</div><div id="gmPnSuzgec"></div><div class="gm-pg" id="gmPnGovde"></div></div>`;
+            $('#gmTanim').innerHTML = `<div class="mzi-kart"><div class="mzi-surec gm-secim">${gorunum}<span class="gm-suz">${cikti('#gmTnTablo', 'Personel Görev Tanımları')}</span></div><div id="gmPnSuzgec"></div><div class="gm-pg" id="gmPnListeKap"></div></div>`;
             pnKur(); return;
         }
         if ($('#gmItSuzgec') || $('#gmSsSuzgec') || $('#gmPnSuzgec')) $('#gmTanim').innerHTML = '';
-        panelCiz($('#gmTanim'), `${gorunum}<input type="text" id="gmTnAra" placeholder="Pozisyon, Görev Tanımı Ara…" value="${esc(TN.ara)}" />${yon() && TN.g === 'sablon' ? '<button type="button" class="mzi-dgm koyu" id="gmSlYeni"><i class="fas fa-plus me-1"></i>Yeni Pozisyon Şablonu</button>' : ''}${cikti('#gmTnTablo', TN.g === 'sablon' ? 'Pozisyon Şablonları' : 'Personel Görev Tanımları')}`, tanimGovde());
+        panelCiz($('#gmTanim'), `${gorunum}<span class="gm-suz"><input type="text" id="gmTnAra" placeholder="Pozisyon, Görev Tanımı Ara…" value="${esc(TN.ara)}" />${yon() && TN.g === 'sablon' ? '<button type="button" class="mzi-dgm koyu" id="gmSlYeni"><i class="fas fa-plus me-1"></i>Yeni Pozisyon Şablonu</button>' : ''}${cikti('#gmTnTablo', TN.g === 'sablon' ? 'Pozisyon Şablonları' : 'Personel Görev Tanımları')}</span>`, tanimGovde());
     }
     $('#gmTanim').addEventListener('click', async e => {
         const t = e.target, g = t.closest('[data-tng]'), kisi = t.closest('tr[data-kisi]'), poz = t.closest('tr[data-poz]'), itd = t.closest('[data-itd]'), it = t.closest('tr[data-it]'), ssd = t.closest('[data-ssd]'), ss = t.closest('tr[data-ss]');
@@ -693,6 +726,9 @@
         if (itd) { IT.durum = itd.dataset.itd; itCiz(); return; } if (t.closest('#gmItYeni')) { itAc(0); return; } if (t.closest('#gmItYukle')) { itYukleAc(); return; } if (it && t.closest('.gm-it-ac')) { itAc(+it.dataset.it); return; }
         if (g) { if (IT.sz && IT.sz.kapat) IT.sz.kapat(); if (SS.sz && SS.sz.kapat) SS.sz.kapat(); if (PN.sz && PN.sz.kapat) PN.sz.kapat(); TN.g = g.dataset.tng; $('#gmTanim').innerHTML = ''; tanimCiz(); } else if (t.closest('#gmSlYeni')) sablonAc('');
         else if (kisi && t.closest('.gm-tn-ac')) kartAc(kisi.dataset.kisi);
+        // 9 Ara 2026 (kullanıcı: "satıra ve kişinin adına tıkladığımda Görev Tanımları Ve Sorumlulukları kısmına geçip o kişi filtrelenerek açılsın"): Sorumluluk Kartı yalnız kendi düğmesinden açılır
+        else if (kisi && t.closest('.gm-tn-f')) { const f = t.closest('.gm-tn-f'); itKisilerleAc(pnTum().filter(x => x[f.dataset.f] === f.dataset.v).map(x => x.ad)); }
+        else if (kisi) itKisilerleAc([kisi.dataset.kisi]);
         else if (poz && t.closest('.gm-sl-sil')) { if (!confirm(`${poz.dataset.poz} şablonu silinsin mi?`)) return; const d = await ekPost({ Islem: 'sablonSil', Pozisyon: poz.dataset.poz }); mesaj(d.success, d.message); if (d.success) GM.yukle(true); }
         else if (poz && t.closest('.gm-sl-kisi')) { PN_ALAN.forEach(a => { PN.F[a.k] = []; }); PN.F.ara = ''; PN.F.pozisyon = [poz.dataset.poz]; TN.g = 'personel'; $('#gmTanim').innerHTML = ''; tanimCiz(); }
         else if (poz && t.closest('.gm-sl-ac')) sablonAc(poz.dataset.poz);
@@ -704,6 +740,54 @@
         const t = tnBul(ad) || {}; TF = { personel: ad, pozisyon: pozBul(ad, t), yonetici: t.yonetici || '', vekil: t.vekil || '', izinBas: t.izinBas || '', izinBit: t.izinBit || '', gorevTanimi: t.gorevTanimi || '', yetkiler: t.yetkiler || '', raporlar: t.raporlar || '', kriterler: t.kriterler || '', personelKodu: kodBul(ad, t), catiDepartman: catiBul(ad, t), sirketler: new Set(t.sirketler || []), destek: new Set(t.destek || []) };
         kartCiz();
     }
+    // ---------------- PERSONEL GÖREV DOSYASI BAĞI — 9 Ara 2026 (kullanıcı: "Özge İsen için yüklediğimiz dosyayı Görev Merkezi ile entegre et; özellikle Periyodik Raporlar ve Performans") ----------------
+    // İK › Personel Görev Dosyası'na (/PersonelGorevDosya) yüklenen çalışma kitabının sayfaları v.ek.gorevDosya ile gelir; Sorumluluk Kartı ve Performans Karnesi bunları canlı gösterir.
+    // Periyodik Raporlar satırı Sabit Ve Periyodik Görevler kütüphanesindeki aynı adlı tanımla eşlenir (Sabit Görev sütunu).
+    const gdBul = ad => (V().ek.gorevDosya || {})[ad], gdSayfaBul = (ad, sayfa) => { const d = gdBul(ad); return d && d.sayfalar.find(s => s.ad === sayfa); };
+    const gdUst = s => /\p{L}/u.test(s) && s === s.toLocaleUpperCase('tr-TR');
+    function gdBolumle(satirlar) {
+        const cikti = []; let b = []; const dolu = r => r.filter(c => c !== '');
+        const kapat = () => { if (!b.length) return; let n = Math.max(...b.map(r => r.length)); const r = b.map(x => { const y = x.slice(); while (y.length < n) y.push(''); return y; }), ilk = dolu(r[0]), bas = r.length > 1 && ilk.length >= 2 && ilk.every(gdUst); cikti.push(bas ? { bas: r[0], satirlar: r.slice(1), n } : { bas: null, satirlar: r, n }); b = []; };
+        satirlar.forEach((r, i) => { const d = dolu(r), sn = dolu(satirlar[i + 1] || []); if (!d.length) { kapat(); return; } if (d.length === 1 && r[0] !== '' && (!b.length || r[0].length > 60 || (sn.length >= 2 && sn.every(gdUst)))) { kapat(); cikti.push({ metin: r[0] }); return; } b.push(r); });
+        kapat(); return cikti;
+    }
+    function gdSabitDurum(ad, rapor) {
+        const s = (V().ek.sabitler || []).find(x => kucuk(x.ad) === kucuk(rapor)); if (!s) return '<span class="gm-it-yok">—</span>';
+        const k = s.kapsam.filter(z => z.aktif && z.sorumlu === ad); return !s.aktif ? chip('Tanımlı · Pasif', '') : k.length ? chip(`Görev Açılıyor · ${k.length} Şirket`, 'yesil') : chip('Tanımlı · Kapsam Bekliyor', 'sari');
+    }
+    // 9 Ara 2026 (kullanıcı: "toplam satır gibi alt toplamlar da yazsın"): dosya bölümünün alt satırı — kendi TOPLAM satırı olmayan başlıklı tabloda satır sayısı,
+    // ✓ sütununda işaret sayısı, değerleri yinelenen kısa sütunda farklı değer sayısı; Sabit Görev sütununda tanımlı rapor sayısı (Personel Görev Dosyası ekranıyla aynı kural)
+    function gdAlt(x, ad, rc) {
+        if (!x.bas || x.satirlar.some(r => r.some(c => c === 'TOPLAM'))) return '';
+        const n = x.bas.length, h = new Array(n).fill(''), tire = ['', '—', '-', '–'], isr = ['✓', '✔', '☑'];
+        for (let c = 0; c < n; c++) {
+            if (x.bas[c] === 'NO' || x.bas[c] === 'SIRA') continue; const d = x.satirlar.map(r => String(r[c] || '').trim()).filter(v => !tire.includes(v)); if (!d.length) continue;
+            if (d.every(v => isr.includes(v))) { h[c] = String(d.length); continue; }
+            const f = new Set(d.map(kucuk)).size; if (f <= d.length * 0.75 && d.every(v => v.length <= 60 && !/^https?:/i.test(v))) h[c] = `${f} ${x.bas[c].endsWith('PERİYOT') ? 'Periyot' : /GRUBU$|GRUP$/.test(x.bas[c]) ? 'Grup' : x.bas[c] === 'KAYNAK RAPOR' ? 'Kaynak' : (x.bas[c] === 'AI ROLÜ' || x.bas[c] === 'AI POZİSYONU') ? 'Rol' : /DURUMU?$/.test(x.bas[c]) ? 'Durum' : x.bas[c].endsWith('HEDEF') ? 'Hedef' : 'Çeşit'}`;
+        }
+        const bas = n > 1 && (x.bas[0] === 'NO' || x.bas[0] === 'SIRA') ? 2 : 1, tanimli =rc >= 0 ? x.satirlar.filter(r => (V().ek.sabitler || []).some(s => kucuk(s.ad) === kucuk(r[rc]))).length : 0;
+        return `<tfoot><tr><td class="sol gm-gd-ilk"${bas > 1 ? ` colspan="${bas}"` : ''}>${esc([`Toplam · ${x.satirlar.length} Satır`, ...h.slice(0, bas).filter(Boolean)].join(' · '))}</td>${h.slice(bas).map(v => `<td>${esc(v)}</td>`).join('')}${rc >= 0 ? `<td>${tanimli ? tanimli + ' Tanımlı' : ''}</td>` : ''}</tr></tfoot>`;
+    }
+    function gdSayfaHtml(ad, sayfa) {
+        const s = gdSayfaBul(ad, sayfa); if (!s) return '';
+        const govde = gdBolumle(s.satirlar).map(x => {
+            if (x.metin) return `<h6>${esc(x.metin)}</h6>`;
+            const rc = x.bas ? x.bas.findIndex(b => b === 'RAPOR ADI') : -1, top = r => r.some(c => c === 'TOPLAM'), kc = x.bas ? x.bas.findIndex(b => b === 'KAYNAK RAPOR' || b === 'AI ROLÜ' || b === 'AI POZİSYONU') : -1, bu = v => String(v || '').toLocaleUpperCase('tr-TR').trim();
+            if (kc >= 0) { const izin = [ad, ...itRoller(ad)].map(bu), l = x.satirlar.filter(r => izin.includes(bu(r[kc])) || /^HER\s/.test(bu(r[kc])) || bu(r[kc]).split(/\s+\/\s+/).some(p => izin.includes(p))); if (!l.length) return ''; const yan = x.bas.findIndex((b, c) => c > kc && (bu(b) === 'AI ROLÜ' || bu(b) === 'AI POZİSYONU')); x = Object.assign({}, x, yan > kc ? { bas: x.bas.slice(0, yan), n: yan, satirlar: l.map(r => r.slice(0, yan)) } : { satirlar: l }); }   // yan "AI ROLÜ · AĞIRLIK TOPLAMI" tablosu kartta gösterilmez · ortak dosya: yalnız kişinin satırları; adına satır yoksa başkasının satırı gösterilmez
+            else if (x.bas) {   // 10 Ara 2026 (Satınalma › Periyodik Raporlar: "AI YÖNETİCİ · AI KIDEMLİ UZMAN · AI İTHALAT UZMANI" ✓ sütunları): yalnız kişinin rolünün sütunu ve işaretli satırları
+                const rl = itRoller(ad), ai = x.bas.map((_, c) => c).filter(c => /^AI\s/.test(bu(x.bas[c])) && bu(x.bas[c]) !== 'AI ROLÜ' && bu(x.bas[c]) !== 'AI POZİSYONU'), kw = s => itKelime(s), uy = (b, r) => { const a = kw(b), z = kw(r); return a.length > 0 && a.every(w => z.some(q => q.startsWith(w) || w.startsWith(q))); };
+                const tam = ai.filter(c => rl.some(r => bu(r) === bu(x.bas[c]))), benim = tam.length ? tam : ai.filter(c => rl.some(r => uy(x.bas[c], r)));   // önce tam ad, yoksa kısaltılmış başlık
+                if (benim.length && benim.length < ai.length) {
+                    const kal = x.bas.map((_, c) => c).filter(c => !ai.includes(c) || benim.includes(c)), l = x.satirlar.filter(r => top(r) || benim.some(c => !['', '—', '-', '–'].includes(String(r[c] ?? '').trim())));
+                    if (!l.length) return ''; x = Object.assign({}, x, { bas: kal.map(c => x.bas[c]), n: kal.length, satirlar: l.map(r => kal.map(c => r[c] ?? '')) });
+                }
+            }
+            return `<section class="gm-kaydir${x.n <= 4 ? ' dar' : ''}"><table class="mzi-tablo gm-cizgili gm-sar" data-dinamik="kapali">${x.bas ? `<thead><tr>${x.bas.map(b => `<th>${esc(b)}</th>`).join('')}${rc >= 0 ? '<th>Sabit Görev</th>' : ''}</tr></thead>` : ''}<tbody>${x.satirlar.map(r => `<tr${top(r) ? ' class="gm-gd-top"' : ''}>${r.map(c => `<td>${c === '' ? '' : esc(c)}</td>`).join('')}${rc >= 0 ? `<td>${gdSabitDurum(ad, r[rc])}</td>` : ''}</tr>`).join('')}</tbody>${gdAlt(x, ad, rc)}</table></section>`;
+        }).join('');
+        return govde.replace(/<h6>.*?<\/h6>/g, '') === '' ? '' : `<div class="mzi-bolum">Görev Dosyası · ${esc(sayfa)} <b class="mzi-link gm-gd-ac" data-gd="${esc(sayfa)}">Dosyayı Aç</b></div><div class="gm-gd">${govde}</div>`;
+    }
+    const gdAc = (ad, sayfa) => GM.portalAc('Personel Görev Dosyası', '/PersonelGorevDosya?kisi=' + encodeURIComponent(ad) + (sayfa ? '&sayfa=' + encodeURIComponent(sayfa) : ''));
+
     function kartTopla() { const k = $('#gmPencere'); $$('[data-kf]', k).forEach(i => { TF[i.dataset.kf] = i.value; }); TF.sirketler = new Set($$('[data-ksr]', k).filter(i => i.checked).map(i => i.dataset.ksr)); TF.destek = new Set($$('[data-kds]', k).filter(i => i.checked && !TF.sirketler.has(i.dataset.kds)).map(i => i.dataset.kds)); }
     function kartCiz(m, ok) {
         const v = V(), f = TF, ad = f.personel, y = yon(), kap = y ? '' : ' disabled', ks = v.kisiler.find(x => x.ad === ad) || {}, rol = sabitRol(ad), a = isler().filter(g => g.atanan === ad), o = olc(isler().filter(g => (GM.sorumlu(g) || '') === ad), GM.agirlikBul(ad)), it = itKisi(ad);
@@ -720,10 +804,11 @@
                 <div class="mzi-bolum">Sabit Görev Sorumlulukları</div>
                 ${tablo('gmKtTablo', ['Sabit Görev', 'Görev Grubu', 'Şirket', 'Periyot', 'Şirket İçi Termin', 'Yasal Son Tarih', 'Rol'], rol.map(x => `<tr><td class="sol">${esc(x.s.ad)}</td><td>${esc(x.s.grup)}</td><td>${esc(x.k.sirket)}</td><td>${esc(x.s.periyot)}</td><td>${terminYazi(x.s)}</td><td>${yasalYazi(x.s)}</td><td>${chip(x.rol, x.rol === 'Sorumlu' ? 'mavi' : 'sari')}</td></tr>`).join(''), `<td class="sol">Toplam · ${rol.length} Sorumluluk</td><td>${new Set(rol.map(x => x.s.grup)).size} Grup</td><td>${new Set(rol.map(x => x.k.sirket)).size} Şirket</td><td></td><td></td><td>${rol.filter(x => x.s.yasalOfset).length} Yasal Süreli</td><td>${rol.filter(x => x.rol === 'Sorumlu').length} Sorumlu · ${rol.filter(x => x.rol === 'Onaylayan').length} Onaylayan</td>`)}
                 <div class="mzi-bolum">Görev Tanımındaki Sorumluluklar</div>
-                ${tablo('gmKiTablo', ['No', 'Görev Grubu', 'Görev Tanımı', 'Periyot', 'Otomasyon Durumu', 'Birlikte Sorumlu'], it.map(x => `<tr>${td(x.no, x.no)}<td>${esc(x.grup)}</td><td class="sol wrap">${esc(x.tanim)}</td><td>${esc(x.periyot || '—')}</td><td>${x.otomasyon ? chip(x.otomasyon, otoRenk(x.otomasyon)) : '—'}</td><td class="wrap">${x.sorumlular.filter(k => k !== ad).map(esc).join(' · ') || 'Tek Sorumlu'}</td></tr>`).join(''), `<td class="sol" colspan="2">Toplam · ${it.length} Sorumluluk · ${new Set(it.map(x => x.grup)).size} Grup</td><td></td><td>${new Set(it.map(x => x.periyot).filter(Boolean)).size} Periyot</td><td>${new Set(it.map(x => x.otomasyon).filter(Boolean)).size} Durum</td><td>${it.filter(x => x.sorumlular.length === 1).length} Tek Sorumlu</td>`, 'gm-sirali gm-ki')}`,
-            dgm: `<button type="button" class="mzi-dgm" data-kt="gorevler">Görevleri Aç</button><button type="button" class="mzi-dgm" data-kt="karne">Performans Karnesi</button>${y ? '<button type="button" class="mzi-dgm" data-kt="sablon" title="Pozisyon Şablonundaki Metinleri Karta Yazar">Pozisyon Şablonunu Uygula</button><button type="button" class="mzi-dgm koyu" data-kt="kaydet"><i class="fas fa-floppy-disk me-1"></i>Kartı Kaydet</button>' : ''}`,
+                ${tablo('gmKiTablo', ['No', 'Görev Grubu', 'Görev Tanımı', 'Periyot', 'Otomasyon Durumu', 'Birlikte Sorumlu'], it.map(x => `<tr>${td(x.no, x.no)}<td>${esc(x.grup)}</td><td class="sol wrap">${esc(x.tanim)}</td><td>${esc(x.periyot || '—')}</td><td>${x.otomasyon ? chip(x.otomasyon, otoRenk(x.otomasyon)) : '—'}</td><td class="wrap">${x.sorumlular.filter(k => k !== ad).map(esc).join(' · ') || 'Tek Sorumlu'}</td></tr>`).join(''), `<td class="sol" colspan="2">Toplam · ${it.length} Sorumluluk · ${new Set(it.map(x => x.grup)).size} Grup</td><td></td><td>${new Set(it.map(x => x.periyot).filter(Boolean)).size} Periyot</td><td>${new Set(it.map(x => x.otomasyon).filter(Boolean)).size} Durum</td><td>${it.filter(x => x.sorumlular.length === 1).length} Tek Sorumlu</td>`, 'gm-sirali gm-ki')}${gdSayfaHtml(ad, 'Periyodik Raporlar')}${gdSayfaHtml(ad, 'Performans')}`,
+            dgm: `<button type="button" class="mzi-dgm" data-kt="gorevler">Görevleri Aç</button><button type="button" class="mzi-dgm" data-kt="karne">Performans Karnesi</button>${gdBul(ad) ? '<button type="button" class="mzi-dgm" data-kt="dosya">Görev Dosyası</button>' : ''}${y ? '<button type="button" class="mzi-dgm" data-kt="sablon" title="Pozisyon Şablonundaki Metinleri Karta Yazar">Pozisyon Şablonunu Uygula</button><button type="button" class="mzi-dgm koyu" data-kt="kaydet"><i class="fas fa-floppy-disk me-1"></i>Kartı Kaydet</button>' : ''}`,
             tikla: async e => {
-                const b = e.target.closest('[data-kt]'); if (!b) return; kartTopla(); const is = b.dataset.kt;
+                const gd = e.target.closest('.gm-gd-ac'); if (gd) { gdAc(ad, gd.dataset.gd); return; }
+                const b = e.target.closest('[data-kt]'); if (!b) return; kartTopla(); const is = b.dataset.kt; if (is === 'dosya') { gdAc(ad); return; }
                 if (is === 'karne') { karneAc(ad); return; } if (is === 'gorevler') { GM.pencereKapat(); GM.listeAc('tumu', { f: { atanan: [ad] } }); return; }
                 if (is === 'sablon') { const s = (V().ek.sablonlar || []).find(x => x.pozisyon === TF.pozisyon.trim()); if (!s) { GM.pencereSonuc('Bu pozisyon için şablon yok.', false); return; } Object.assign(TF, { gorevTanimi: s.gorevTanimi, yetkiler: s.yetkiler, raporlar: s.raporlar, kriterler: s.kriterler }); kartCiz('Şablon karta yazıldı; kaydetmek için Kartı Kaydet.', true); return; }
                 b.disabled = true; const d = await ekPost({ Islem: 'tanimKaydet', Tanim: { Personel: ad, Sirketler: Array.from(TF.sirketler), DestekSirketler: Array.from(TF.destek), PersonelKodu: TF.personelKodu.trim(), CatiDepartman: TF.catiDepartman.trim(), Pozisyon: TF.pozisyon.trim(), Yonetici: TF.yonetici, Vekil: TF.vekil, IzinBas: TF.izinBas, IzinBit: TF.izinBit, GorevTanimi: TF.gorevTanimi.trim(), Yetkiler: TF.yetkiler.trim(), Raporlar: TF.raporlar.trim(), Kriterler: TF.kriterler.trim() } }); b.disabled = false;

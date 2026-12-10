@@ -43,7 +43,7 @@ namespace WebApplication3.Data
         public decimal RMahsup { get; set; }
         // ---- hesaplanan
         public bool SgkLi => PersonelSira > 0 && !BordroDisi;
-        public string SgkDurumu => SgkLi ? "SGK'lı (R mahsup)" : "SGK'sız (tamamı X)";
+        public string SgkDurumu => SgkLi ? "SGK'lı (R Mahsup)" : "SGK'sız (Tamamı X)";
         public decimal SaatUcreti => GunlukSaat > 0 ? Math.Round(GunlukUcret / GunlukSaat, 2) : 0;
         public decimal HakEdis => BordroParametre.Yuvarla(GunlukUcret * CalisilanGun);
         public decimal FazlaMesaiKazanci => BordroParametre.Yuvarla(FazlaMesaiSaat * SaatUcreti * 1.5m);
@@ -120,7 +120,7 @@ namespace WebApplication3.Data
                 // SGK durumu seçili döneme göre (9 Kas 2026): o dönemde bordro kaydı varsa SGK'lı (R mahsup); bordro dışı kayıt ya da o dönemde kayıt yoksa SGK'sız gösterim (tamamı X) — ör. Kamran Cabbarov Eylül'de SGK'sız, Ekim'de bordrolu
                 var p = u.PersonelSira > 0 ? liste.FirstOrDefault(x => x.Sira == u.PersonelSira) : null;
                 bool sgkli = p != null && !p.SgkDetayYok;
-                d["sgkLi"] = sgkli; d["sgkDurumu"] = sgkli ? "SGK'lı (R mahsup)" : "SGK'sız (tamamı X)";
+                d["sgkLi"] = sgkli; d["sgkDurumu"] = sgkli ? "SGK'lı (R Mahsup)" : "SGK'sız (Tamamı X)";
                 if (sgkli)
                 {   // seçili dönemin bordrosu (tek kaynak): R mahsup = Net-R; yemek / yol / kira / fazla mesai = bordro kaydı R + X (R resmi bordro, sabit); kira mahsupla netleştirilmez, elden X'e eklenir
                     var b = BordroKalemleri(p);
@@ -331,12 +331,12 @@ namespace WebApplication3.Data
         {
             string sirket = string.IsNullOrEmpty(u.FiiliSirket) ? u.FiiliGorevYeri : u.FiiliSirket;
             PmPersonel p;
-            if (ornek != null) { p = ornek.Kopya(); PersonelMaliyetOrnek.TutarlariSifirla(p); p.Not = ((p.Not ?? "") + $" {PersonelMaliyetOrnek.DonemAd(donem)} döneminde bordro kaydı yok: SGK'sız gündelikçi (tutarlar Üretim Personeli satırından, tamamı elden X).").Trim(); }
+            if (ornek != null) { p = ornek.Kopya(); PersonelMaliyetOrnek.TutarlariSifirla(p); p.Not = PersonelMaliyetOrnek.OdemeYokNotta(p.Not) ? "Ödeme Yapılmıyor" : ""; }   // 10 Ara 2026: bilgi notu yazılmaz (Personel Cari Kartı notları temizlendi)
             else p = new PmPersonel
             {
                 AdSoyad = u.AdSoyad, SgkIsvereni = sirket, FiiliGorevYeri = u.FiiliGorevYeri, Unvan = "Personel", Bolum = "Üretim", Gorev = string.IsNullOrWhiteSpace(u.Gorev) ? "Üretim Personeli" : u.Gorev, CatiDepartman = "Üretim",
                 DepartmanKodu = "D30", DepartmanAciklamasi = "Üretim Departmanı", OzelDurum = "Gündelikçi", SicilNo = "", SgkNo = "",
-                Not = "SGK'sız gündelikçi (bordro dışı kişi kaydı, 9 Kas 2026): tutarlar Üretim Personeli satırından gelir (günlük ücret × gün + mesai + tatil + yemek + yol + kira, tamamı elden X) ve her okumada oradan yazılır; kartta girilen tutar korunmaz." + (string.IsNullOrEmpty(u.Not) ? "" : " " + u.Not)
+                Not = ""   // 10 Ara 2026: bilgi notu yazılmaz (SGK'sız gündelikçi kişi kaydı: tutarlar Üretim Personeli satırından, tamamı elden X)
             };
             p.Sira = sira; p.SgkDetayYok = true; p.Ozel = false; p.BankaBlokeli = false; p.OzelDurum = "Gündelikçi";
             p.PrimGun = 0; p.NormalGun = 0; p.HaftaSonuGun = 0; p.ResmiTatilGun = 0; p.BayramGun = 0; p.UcretliIzinGun = 0;

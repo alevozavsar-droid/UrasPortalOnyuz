@@ -278,7 +278,7 @@ namespace WebApplication3.Data
         {
             if (string.IsNullOrEmpty(donem) || donem.Length != 7 || !_mesaiTohumlanan.Add(donem)) return;
             int ay = int.Parse(donem.Substring(5, 2)), yil = int.Parse(donem.Substring(0, 4));
-            var projeler = new[] { "Ay sonu kapanış", "Sevkiyat yoğunluğu", "Hat 2 bakım", "İhracat yüklemesi", "Stok sayımı", "Dolum hattı arıza", "Fuar hazırlığı", "Yıl sonu planlama" };
+            var projeler = new[] { "Ay Sonu Kapanış", "Sevkiyat Yoğunluğu", "Hat 2 Bakım", "İhracat Yüklemesi", "Stok Sayımı", "Dolum Hattı Arıza", "Fuar Hazırlığı", "Yıl Sonu Planlama" };
             foreach (var p in liste)
             {
                 decimal mesai = p.FazlaMesai + p.FazlaMesaiX, su = SaatUcreti(p); if (mesai <= 0 || su <= 0) continue;
@@ -307,7 +307,7 @@ namespace WebApplication3.Data
                 if (p.Avans > 0)
                 {
                     int taksit = 2 + p.Sira % 2; decimal toplam = Math.Round(p.Avans * taksit, 2);
-                    var a = NakitAvansOrnek.SahsiAvansTohumu(NaKisi(p), toplam, "Maaş avansı (şahsi ihtiyaç)", $"{taksit} ay maaştan mahsup edilecek; aylık {p.Avans.ToString("N2", Tr)} ₺.", 40 + p.Sira % 7, 37 + p.Sira % 7);
+                    var a = NakitAvansOrnek.SahsiAvansTohumu(NaKisi(p), toplam, "Maaş Avansı (Şahsi İhtiyaç)", $"{taksit} ay maaştan mahsup edilecek; aylık {p.Avans.ToString("N2", Tr)} ₺.", 40 + p.Sira % 7, 37 + p.Sira % 7);
                     Kesintiler.Add(new PkKesinti { Id = ++_sonId, PersonelSira = p.Sira, AdSoyad = p.AdSoyad, Tur = "Avans Kesintisi", Kaynak = a.No, ToplamTutar = toplam, AylikTaksit = p.Avans, TaksitSayisi = taksit, OdenenTaksit = 1, BaslangicDonem = donem, Aciklama = $"Nakit Avans {a.No} mahsubu; kasa ödemesi {a.IlkTeslim:dd.MM.yyyy}.", Olusturma = a.Tarih, Olusturan = "Sistem (Nakit Avans)" });
                 }
                 if (p.Icra > 0)

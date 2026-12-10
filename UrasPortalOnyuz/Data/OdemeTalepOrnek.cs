@@ -56,7 +56,7 @@ namespace WebApplication3.Data
                 T("URASKIMYA", "İdari İşler", "Canan Su", "Ofis Kirası · Mal Sahibi", "Kira", "KR-2026-11", "Kasım 2026 ofis kirası (stopaj dahil)", 185_000m, "TRY", 19, "Normal", "Havale / EFT", "Onaylandı", "Alev Özavşar", 4, "Gerekmez");
                 T("URASKIMYA", "Lojistik", "Tolga Yaman", "TF Gümrük", "Gümrük", "GB-2026-77412", "İthalat gümrük vergisi + KKDF (beyanname 77412)", 312_900m, "TRY", 2, "Çok Acil", "Havale / EFT", "Onaylandı", "Neslihan Uludağ", 0);
                 T("URASKIMYA", "Üretim", "Mert Doğan", "Onur Kompresör", "Fatura", "FT-2026-70915", "Kompresör acil bakım ve yedek parça", 73_500m, "TRY", 7, "Acil", "Nakit", "Onay Bekliyor", "", 0, "Bekliyor");
-                T("URASKIMYA", "Bilgi Teknolojileri", "Ali Veli", "Microsoft İrlanda", "Fatura", "INV-MS-884120", "Microsoft 365 yıllık lisans yenileme", 14_200m, "USD", 11, "Normal", "Kredi Kartı / Banka Kartı", "Onaylandı", "Özge İsen", 5, "Mutabık");
+                T("URASKIMYA", "Bilgi Teknolojileri", "Alev Özavşar Eren", "Microsoft İrlanda", "Fatura", "INV-MS-884120", "Microsoft 365 yıllık lisans yenileme", 14_200m, "USD", 11, "Normal", "Kredi Kartı / Banka Kartı", "Onaylandı", "Özge İsen", 5, "Mutabık");
                 T("URASKIMYA", "İnsan Kaynakları", "Hülya Er", "Anadolu Sigorta", "Fatura", "PL-2026-55817", "Tamamlayıcı sağlık sigortası Kasım taksidi", 96_800m, "TRY", 15, "Normal", "Havale / EFT", "Onaylandı", "Alev Özavşar", 6, "Mutabık");
                 // Selvi
                 T("SELVI", "Muhasebe", "Nazlı Erdem", "Vergi Dairesi · Gebze", "Vergi", "KDV-2026-10", "Ekim 2026 KDV beyannamesi", 212_400m, "TRY", 13, "Acil", "Havale / EFT", "Onaylandı", "Neslihan Uludağ", 3);

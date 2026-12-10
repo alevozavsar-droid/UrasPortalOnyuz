@@ -160,7 +160,7 @@
 #gmTnTablo td.islem .mzi-dgm { white-space: normal; line-height: 1.15; max-width: 100%; } #gmTnTablo td, #gmTnTablo th { padding-left: 4px; padding-right: 4px; }
 /* Personel Görev Tanımları: süzgeç çubuğu */
 #gmPnSuzgec { margin: 6px 0 2px; flex-wrap: nowrap; } #gmPnSuzgec .sz-ara { flex: 0 1 190px; min-width: 120px; } #gmPnSuzgec .sz-cs { max-width: 178px; padding-left: 8px; gap: 4px; flex: 0 1 auto; } #gmPnSuzgec .sz-tum { padding: 0 8px; } #gmPnSuzgec .sz-cipler { min-width: 0; overflow: hidden; white-space: nowrap; }
-#gmTnTablo.gm-pn td { white-space: normal; } #gmTnTablo.gm-pn td, #gmTnTablo.gm-pn th { padding-left: 3px; padding-right: 3px; } #gmTnTablo.gm-pn td small { display: block; } #gmTnTablo.gm-pn td.gm-tn-izin { min-width: 84px; }
+#gmTnTablo.gm-pn td.gm-no { width: 34px; color: #64748b; font-variant-numeric: tabular-nums; } #gmTnTablo.gm-pn td { white-space: normal; } #gmTnTablo.gm-pn td, #gmTnTablo.gm-pn th { padding-left: 3px; padding-right: 3px; } #gmTnTablo.gm-pn td small { display: block; } #gmTnTablo.gm-pn td.gm-tn-izin { min-width: 84px; }
 /* Görev Durumu şeridi sade (kullanıcı, 8 Ara 2026: "fazla renkli"): düğmeler nötr; renk yalnız sayısı olan Gecikti / Reddedildi / Revize İstendi sayacında */
 #gmDurumlar .mzi-asama { background: #fff; border-color: #e2e8f0; color: #334155; } #gmDurumlar .mzi-asama:hover { background: #f8fafc; } #gmDurumlar .mzi-asama b { background: #f1f5f9; border-color: #e2e8f0; color: #0f172a; }
 #gmDurumlar .mzi-asama.sifir { color: #94a3b8; } #gmDurumlar .mzi-asama.sifir b { color: #94a3b8; background: #fff; } #gmDurumlar .mzi-asama.kirmizi:not(.sifir) b { color: #b91c1c; background: #fef2f2; border-color: #fecaca; }
@@ -169,3 +169,47 @@
 .gm-form .gm-ydosya { font-size: .7rem; font-weight: 500; text-transform: none; letter-spacing: 0; color: #64748b; white-space: normal; } .gm-form .gm-ydosya.gm-kirmizi { color: #b91c1c; font-weight: 700; }
 .gm-form input[type="file"] { padding: 3px 6px; height: 32px; }
 #gmPfTablo td small { display: block; } #gmPfTablo td:nth-child(-n+2) { white-space: normal; } #gmPfTablo th, #gmPfTablo td { padding-left: 3px; padding-right: 3px; }
+
+/* ============================================================
+   9 Ara 2026 — TAHSILAT DUZENI (kullanici: Tahsilat Raporu referans). Sira: sayfa basligi -> suzgecler ve arama -> sekme seridi (tek satir, yatay kaydirma)
+   -> secili sekmenin alt sekmeleri -> tablo. Paneller, kartlari ve arac seritleri "display: contents"; ogeler #gm icinde "order" ile yerlesir (DOM ayni kalir).
+   order: 1 baslik · 2 suzgec cubugu · 3 arac (gm-suz) · 4 durum seridi · 5 sekme seridi · 6 alt sekmeler (gm-alt) · 7 icerik
+   ============================================================ */
+#gm { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; position: relative; padding-top: 4px !important; }
+#gm > *, #gm > .gm-panel > *, #gm > .gm-panel > .mzi-kart > *, #gm > #gmListe > .mzi-kart > * { flex: 0 0 100%; max-width: 100%; min-width: 0; order: 7; margin-bottom: 0; }
+#gm > .gm-panel:not([hidden]), #gm > #gmListe:not([hidden]), #gm > .gm-panel > .mzi-kart, #gm > #gmListe > .mzi-kart, #gm > .gm-panel > .mzi-kart > .mzi-surec.gm-secim { display: contents; }
+#gm > input[type="hidden"], #gm [hidden] { display: none !important; }
+/* 1 — sayfa basligi: Tahsilat ile ayni olcu (30 px simge, 1.05rem / 800) */
+#gm > .gm-ust { order: 1; display: flex; align-items: center; gap: 10px; min-height: 32px; }
+.gm-ust h4 { margin: 0; font-weight: 800; font-size: 1.05rem; color: #0f172a; white-space: nowrap; display: flex; align-items: center; }
+.gm-ust .gm-ikon { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 9px; margin-right: 9px; background: #334155; color: #fff; font-size: .85rem; flex: none; }
+.gm-ust .mzi-serit-sag { margin-left: auto; gap: 6px; } .gm-ust .mzi-dgm { height: 28px; padding: 0 10px; font-size: .74rem; font-weight: 700; border-radius: 8px; display: inline-flex; align-items: center; }
+#gm > .gm-zil-liste { position: absolute; top: 40px; right: 14px; margin-top: 0; flex: none; }
+/* 2-3 — suzgec alani: ortak suzgec cubugu ile sekmenin arac ogeleri ayni satiri paylasir, sigmazsa alt satira iner */
+#gm > .gm-panel > .mzi-kart > [id$="Suzgec"], #gm > #gmListe > .mzi-kart > #gmSuzgec { order: 2; flex: 1 1 560px; }
+#gm .gm-secim > .gm-suz { order: 3; flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+#gm .gm-secim > .gm-suz:empty { display: none; } #gm .gm-suz .ayrac { width: 1px; height: 20px; background: #e2e8f0; margin: 0 4px; }
+#gm .gm-suz .mzi-gorunum { margin-left: 4px; }
+/* 4 — durum seridi (gorev listeleri): cerceve ve bosluk yok */
+#gm > #gmListe > .mzi-kart > #gmDurumlar { order: 4; padding: 3px; border-bottom: 0; gap: 4px; } #gm #gmDurumlar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } #gm #gmDurumlar > * { flex: none; }
+/* 5 — sekme seridi: tablonun hemen ustunde, tek satir, yatay kaydirma (Tahsilat: .78rem / 700) */
+#gm > .gm-serit { order: 5; border-bottom: 2px solid #e2e8f0; margin-top: 2px; }
+#gm > .gm-serit .mzi-sekmeler { flex: none; width: 100%; scrollbar-width: thin; } #gm > .gm-serit .mzi-sekme { padding: 6px 11px; font-size: .78rem; font-weight: 700; margin-bottom: -2px; }
+#gm > .gm-serit .mzi-sekme.aktif { color: #0f172a; border-bottom-color: #0f172a; }
+/* 6 — alt sekmeler: kompakt tek satir */
+#gm .gm-secim > .gm-alt { order: 6; flex: 0 0 100%; display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 3px; }
+#gm .gm-alt .mzi-asama { padding-top: 2px; padding-bottom: 2px; font-size: .72rem; flex: none; }
+/* 7 — icerik: kart cercevesi artik tablonun kabinda */
+#gm > .gm-panel > .mzi-kart > .gm-pg, #gm > #gmListe > .mzi-kart > #gmTabloKap, #gm > #gmListe > .mzi-kart > #gmTakvim { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; overflow-x: auto; }
+#gm > .gm-panel > .mzi-kart > .mzi-surec:not(.gm-secim) { padding: 2px 0; border-bottom: 0; }
+#gm .mzi-ozet, #gm .gm-kpi { margin-bottom: 0; }
+#gmTnTablo.gm-pn tbody tr[data-kisi] { cursor: pointer; } #gmTnTablo.gm-pn tbody tr[data-kisi]:hover td { background: #f8fafc; }
+.gm-it.liste.cok th:nth-child(5), .gm-it.liste:not(.cok) th:nth-child(4) { width: 13%; } .gm-it.liste.cok th:nth-child(2) { width: 8%; } .gm-it.liste.cok th:nth-child(3) { width: 14%; }
+.gm-gd { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; } .gm-gd > section { flex: 0 0 100%; min-width: 0; border: 1px solid #e2e8f0; border-radius: 8px; } .gm-gd > section.dar { flex: 1 1 420px; max-width: 640px; } .gm-gd > h6 { flex: 0 0 100%; margin: 4px 0 -4px; font-size: .74rem; font-weight: 800; color: #0f172a; }
+.gm-gd td, .gm-gd th { text-align: center; white-space: normal; } .gm-gd tr.gm-gd-top td { font-weight: 800; background: #f8fafc; } .mzi-bolum .gm-gd-ac { float: right; font-size: .72rem; font-weight: 700; cursor: pointer; }
+.gm-gd tfoot td.gm-gd-ilk { text-align: left; white-space: nowrap; padding-left: 12px; }
+/* 9 Ara 2026: yedi sorumluluk sütunu (Muhasebe: 5 kişi + 2 AI rolü) — kişi sütunları daralır, Görev Tanımı sütunu ezilmez */
+.gm-it.k7 th:nth-child(n+4) { width: 4.6%; } .gm-it.k7.cok th:nth-child(2) { width: 6%; } .gm-it.k7.cok th:nth-child(3) { width: 8%; } .gm-it.k7.cok th:nth-child(4) { width: auto; }
+.gm-it.k7.yon th:nth-last-child(1) { width: 6%; } .gm-it.k7.yon th:nth-last-child(2) { width: 8.5%; } .gm-it.k7.yon th:nth-last-child(3) { width: 7%; } .gm-it.k7.yon th:nth-last-child(4) { width: 4.5%; }
+.gm-it.k7:not(.yon) th:nth-last-child(1) { width: 8.5%; } .gm-it.k7:not(.yon) th:nth-last-child(2) { width: 7%; } .gm-it.k7:not(.yon) th:nth-last-child(3) { width: 4.5%; }
+.gm-it.k7 th { overflow-wrap: anywhere; font-size: .64rem; }

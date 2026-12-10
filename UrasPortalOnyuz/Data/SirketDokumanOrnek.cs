@@ -119,7 +119,7 @@ namespace WebApplication3.Data
             {
                 if (_tohumlandi) return; _tohumlandi = true;
                 var rnd = new Random(20261030); var bugun = DateTime.Today;
-                string[] kisiler = { "Av. Deniz Arslan", "Ayşe Demir", "Burak Şen", "Serkan Genç", "Kerem Aksoy", "Ali Veli" };
+                string[] kisiler = { "Av. Deniz Arslan", "Ayşe Demir", "Burak Şen", "Serkan Genç", "Kerem Aksoy", "Alev Özavşar Eren" };
                 foreach (var s in Sirketler)
                     foreach (var t in Turler.Where(t => TurGecerli(t, s.Kod)))
                     {

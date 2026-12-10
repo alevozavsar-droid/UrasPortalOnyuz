@@ -1,0 +1,43 @@
+@{
+    ViewData["Title"] = "Personel Görev Dosyası";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+@* ============================================================
+   PERSONEL GÖREV DOSYASI — 9 Ara 2026 (kullanıcı: "İK'ya bir rapor ekle, burada yazan tüm detaylar olsun; sıra ile tüm kişiler için dosya ekleyeceğiz").
+   Kişi başına yüklenen Excel çalışma kitabının bütün sayfaları sekme sekme gösterilir; sayfa adları ve düzeni dosyadan gelir.
+   Düzen (Tahsilat standardı): başlık → süzgeç → sekme şeridi (tek satır) → tablo. Kayıt · yetki: Data/GorevMerkeziDosya.cs; ekran: wwwroot/js/personel-gorev-dosya.js.
+   Adres: /PersonelGorevDosya · ?kisi=Ad Soyad · ?sayfa=Sayfa Adı
+   ============================================================ *@
+@section Styles {
+    <link rel="stylesheet" href="/css/suzgec-cubuk.css?v=2" />
+    <link rel="stylesheet" href="/css/mizan-islem.css?v=23" />
+    <link rel="stylesheet" href="/css/gorev-merkezi.css?v=20" />
+    <link rel="stylesheet" href="/css/personel-gorev-dosya.css?v=7" />
+}
+
+<div class="container-fluid pb-4 pt-2" id="pgd" data-temizle="suzgec">
+    @Html.AntiForgeryToken()
+    <div class="gm-ust">
+        <h4><span class="gm-ikon"><i class="fas fa-folder-open"></i></span>Personel Görev Dosyası</h4>
+        <div class="mzi-serit-sag"><span id="pgdMesaj"></span>
+            <select id="pgdKisi" class="pgd-sec" title="Personel"></select>
+            <button type="button" class="mzi-dgm" id="pgdIndir" hidden><i class="fas fa-download me-1"></i>Dosyayı İndir</button>
+            <button type="button" class="mzi-dgm" id="pgdExcel"><i class="fas fa-file-excel me-1"></i>Excel</button>
+            <input type="file" id="pgdDosya" accept=".xlsx" hidden /></div>
+    </div>
+    <div id="pgdSuzgec"></div>
+    <div class="gm-serit"><div class="mzi-sekmeler" id="pgdSekmeler"></div></div>
+    <div id="pgdGovde"></div>
+    @* 10 Ara 2026: İşlem › Detay penceresi (yükleyen, tarihler, dosya adı, sayfa, sürüm geçmişi). Ayrı Yükle düğmesi yok — ilk yükleme de satırdaki Yenile ile. *@
+    <div class="modal fade mzi-modal" id="pgdDetay" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content">
+        <div class="modal-header"><h5 class="modal-title" id="pgdDetayBaslik">Detay</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button></div>
+        <div class="modal-body" id="pgdDetayGovde"></div>
+        <div class="modal-footer"><button type="button" class="mzi-dgm" id="pgdDetayIndir"><i class="fas fa-download me-1"></i>Dosyayı İndir</button><button type="button" class="mzi-dgm" id="pgdDetayAc"><i class="fas fa-folder-open me-1"></i>Aç</button><button type="button" class="mzi-dgm koyu" id="pgdDetayYenile"><i class="fas fa-rotate me-1"></i>Yenile</button></div>
+    </div></div></div>
+</div>
+
+@section Scripts {
+    <script src="/js/tablo-excel.js?v=16"></script>
+    <script src="/js/suzgec-cubuk.js?v=2"></script>
+    <script src="/js/personel-gorev-dosya.js?v=27"></script>
+}

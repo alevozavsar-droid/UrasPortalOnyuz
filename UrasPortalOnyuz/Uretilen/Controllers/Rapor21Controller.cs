@@ -81,7 +81,7 @@ namespace WebApplication3.Controllers
 
         private readonly List<ApproverViewModel> _approvers = new List<ApproverViewModel>
         {
-            new ApproverViewModel { Code = "IT02", Name = "Ali Veli", Email = "kullanici@ornek.local" },
+            new ApproverViewModel { Code = "IT02", Name = "Alev Özavşar Eren", Email = "kullanici@ornek.local" },
             new ApproverViewModel { Code = "YKB", Name = "Sevgi Ay", Email = "kullanici@ornek.local" },
             new ApproverViewModel { Code = "GK", Name = "Genel Koordinatör", Email = "kullanici@ornek.local" }
         };

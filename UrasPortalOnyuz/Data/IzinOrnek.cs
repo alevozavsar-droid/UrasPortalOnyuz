@@ -450,18 +450,18 @@ namespace WebApplication3.Data
             }
             void Puantaj(IzinTalebi a) { var t = a.Bitis.AddDays(3).AddHours(17); a.PuantajTarihi = t; a.PuantajDonemi = a.Bitis.ToString("yyyy-MM"); a.PuantajGun = a.KullanilanGun; IslenenIslemler.Add("PAY-" + a.Id); Hareket(a, t, $"Bordro: {a.PuantajDonemi} dönemi puantajına {a.PuantajGun:0.#} gün {(a.Tur.Ucretli ? "ücretli izin" : "ücretsiz kesinti")} olarak aktarıldı", "Bordro"); Log(a, t, "LEAVE_PAYROLL", "PAYROLL_STATUS", "Bekliyor", "Aktarıldı", "Sistem", "Event", "Bordro"); a.SonSenkron = t; }
 
-            // Ali Veli (it02): geçmiş yıllık izin (kullanıldı, puantajlandı), yaklaşan onaylı izin, onay bekleyen mazeret, reddedilen, revizyon bekleyen
-            var a1 = T("Ali Veli", "Ali Veli", "YILLIK", -62, -56, "Yaz tatili, aile ziyareti", "Kerem Aksoy", 75, "Yok", "Muğla / Fethiye"); Onayla(a1); Pdks(a1); Puantaj(a1);
-            var a2 = T("Ali Veli", "Ali Veli", "YILLIK", -25, -24, "Kısa tatil", "Kerem Aksoy", 32); Onayla(a2); Pdks(a2); Puantaj(a2);
-            var a3 = T("Ali Veli", "Ali Veli", "YILLIK", 15, 19, "Ekim tatili", "Kerem Aksoy", 4, "Yok", "İstanbul"); Onayla(a3);
-            var a4 = T("Ali Veli", "Ali Veli", "MAZERET", 8, 8, "Çocuğun okul veli toplantısı (öğleden sonra)", "Kerem Aksoy", 1, "Öğleden Sonra");
-            var a5 = T("Ali Veli", "Ali Veli", "YILLIK", -40, -38, "Uzatılmış hafta sonu", "Kerem Aksoy", 48); { var adim = a5.Onaylar.First(x => x.Durum == "Onay Bekliyor"); adim.Durum = "Reddedildi"; adim.Tarih = a5.Tarih.AddHours(2); adim.Not = "Sunucu geçişi haftası; başka tarih önerin."; foreach (var o in a5.Onaylar.Where(o => o.Durum == "Pasif")) o.Durum = "İptal"; Hareket(a5, adim.Tarih.Value, "Yönetici Onayı — reddedildi (" + adim.Not + ")", adim.Kisi); }
-            var a6 = T("Ali Veli", "Ali Veli", "YILLIK", 40, 53, "Yılbaşı öncesi uzun tatil", "Kerem Aksoy", 2, "Yok", "Antalya"); { var adim = a6.Onaylar.First(x => x.Durum == "Onay Bekliyor"); adim.Durum = "Revizyon"; adim.Tarih = a6.Tarih.AddHours(5); adim.Not = "10 iş gününü aşıyor; ikiye bölerek planlayın."; Hareket(a6, adim.Tarih.Value, "Yönetici Onayı — revizyona gönderildi (" + adim.Not + ")", adim.Kisi); }
+            // Alev Özavşar Eren (it02): geçmiş yıllık izin (kullanıldı, puantajlandı), yaklaşan onaylı izin, onay bekleyen mazeret, reddedilen, revizyon bekleyen
+            var a1 = T("Alev Özavşar Eren", "Alev Özavşar Eren", "YILLIK", -62, -56, "Yaz tatili, aile ziyareti", "Kerem Aksoy", 75, "Yok", "Muğla / Fethiye"); Onayla(a1); Pdks(a1); Puantaj(a1);
+            var a2 = T("Alev Özavşar Eren", "Alev Özavşar Eren", "YILLIK", -25, -24, "Kısa tatil", "Kerem Aksoy", 32); Onayla(a2); Pdks(a2); Puantaj(a2);
+            var a3 = T("Alev Özavşar Eren", "Alev Özavşar Eren", "YILLIK", 15, 19, "Ekim tatili", "Kerem Aksoy", 4, "Yok", "İstanbul"); Onayla(a3);
+            var a4 = T("Alev Özavşar Eren", "Alev Özavşar Eren", "MAZERET", 8, 8, "Çocuğun okul veli toplantısı (öğleden sonra)", "Kerem Aksoy", 1, "Öğleden Sonra");
+            var a5 = T("Alev Özavşar Eren", "Alev Özavşar Eren", "YILLIK", -40, -38, "Uzatılmış hafta sonu", "Kerem Aksoy", 48); { var adim = a5.Onaylar.First(x => x.Durum == "Onay Bekliyor"); adim.Durum = "Reddedildi"; adim.Tarih = a5.Tarih.AddHours(2); adim.Not = "Sunucu geçişi haftası; başka tarih önerin."; foreach (var o in a5.Onaylar.Where(o => o.Durum == "Pasif")) o.Durum = "İptal"; Hareket(a5, adim.Tarih.Value, "Yönetici Onayı — reddedildi (" + adim.Not + ")", adim.Kisi); }
+            var a6 = T("Alev Özavşar Eren", "Alev Özavşar Eren", "YILLIK", 40, 53, "Yılbaşı öncesi uzun tatil", "Kerem Aksoy", 2, "Yok", "Antalya"); { var adim = a6.Onaylar.First(x => x.Durum == "Onay Bekliyor"); adim.Durum = "Revizyon"; adim.Tarih = a6.Tarih.AddHours(5); adim.Not = "10 iş gününü aşıyor; ikiye bölerek planlayın."; Hareket(a6, adim.Tarih.Value, "Yönetici Onayı — revizyona gönderildi (" + adim.Not + ")", adim.Kisi); }
             // Konsolide İK Paneli kişileri (9 Kas 2026, "İnsan Kaynakları alt menüsündeki tüm raporlar Konsolide İK Paneli ile senkronize olmalı"): örnek izinler panelin bordrolu, aktif personelinden
             // (özel kişi ve gündelikçi dışı; güncel dönem listesinde olanlar) sıraya göre belirli konumlardan seçilir — deterministik, ad yazılmaz. Yalnız yıllık / mazeret / ücretsiz / idari türler:
-            // gerçek personel için sağlık, doğum, evlilik gibi kişisel durum uydurulmaz. Önceki örnekler (Tolga Yaman, Esra Kaya … örnek kullanıcılar) kaldırıldı; Ali Veli (it02, oturum kullanıcısı) örnekleri yukarıda durur.
+            // gerçek personel için sağlık, doğum, evlilik gibi kişisel durum uydurulmaz. Önceki örnekler (Tolga Yaman, Esra Kaya … örnek kullanıcılar) kaldırıldı; Alev Özavşar Eren (it02, oturum kullanıcısı) örnekleri yukarıda durur.
             var M = IkPersonelMaster.Aktifler().Where(p => !p.Ozel && p.OzelDurum != "Gündelikçi" && !string.IsNullOrEmpty(p.Gorev) && PersonelMaliyetOrnek.Liste.Any(x => x.Sira == p.Sira)).Select(p => p.CariKodu).ToList();
-            string Pk(int i) => M.Count == 0 ? "Ali Veli" : M[i % M.Count];
+            string Pk(int i) => M.Count == 0 ? "Alev Özavşar Eren" : M[i % M.Count];
             // Bugün izinde olanlar (takvim): yıllık izin (başladı), mazeret (yarım gün)
             var a7 = T(Pk(5), Pk(5), "YILLIK", -2, 4, "Yıllık izin", Pk(6), 12, "Yok", "İzmir"); Onayla(a7); Pdks(a7, false);
             var a8 = T(Pk(11), Pk(11), "MAZERET", 0, 0, "Resmi kurum işlemi (öğleden sonra)", null, 1, "Öğleden Sonra"); Onayla(a8);

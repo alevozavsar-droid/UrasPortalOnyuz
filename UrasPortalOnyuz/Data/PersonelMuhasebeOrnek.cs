@@ -369,7 +369,7 @@ namespace WebApplication3.Data
             if (PersonelMaliyetOrnek.ListeDonem(donem) == null) return;
             PmhSimulasyon son; lock (Kilit) son = Simulasyonlar.Where(x => x.Donem == donem && x.Kapsam == "*").OrderByDescending(x => x.Id).FirstOrDefault();
             bool gerek = son == null || son.Durum == "İptal" || son.Durum == "Ters Kayıt Yapıldı" || (!son.Kilitli && !son.Guncel);
-            if (gerek) Olustur(donem, "*", "Sistem (otomatik)", out _);
+            if (gerek) Olustur(donem, "*", "Sistem (Otomatik)", out _);
         }
         /// <summary>Sekme paketi: dönemin simülasyonları (en yenisi detaylı), hesap eşleştirmeleri, hesap planı, şirketler, kullanıcının yetkisi.</summary>
         public static object Paket(string donem, string kullanici, string yetki)
@@ -392,7 +392,7 @@ namespace WebApplication3.Data
         {
             PmhSimulasyon s; lock (Kilit) s = Simulasyonlar.Where(x => x.Donem == donem && x.Durum != "İptal").OrderByDescending(x => x.Id).FirstOrDefault() ?? Simulasyonlar.Where(x => x.Donem == donem).OrderByDescending(x => x.Id).FirstOrDefault();
             List<PmPersonel> k; lock (PersonelMaliyetOrnek.Kilit) k = Kaynak(donem, "*").Where(OdemeYapilmiyor).ToList();
-            var odemeYok = k.Select(p => new { sira = p.Sira, adSoyad = p.AdSoyad, cariKodu = p.CariKodu, sgkIsvereni = p.SgkIsvereni, fiiliGorevYeri = p.FiiliGorevYeri, odemeSirketi = OdemeSirketiRKisi(p), odemeSirketiX = OdemeSirketiX(p), not = p.Not, netR = p.Hesap.NetRBordro, netX = p.Hesap.KalanNetElden }).ToList();
+            var odemeYok = k.Select(p => new { sira = p.Sira, adSoyad = p.AdSoyad, cariKodu = p.CariKodu, sgkIsvereni = p.SgkIsvereni, fiiliGorevYeri = p.FiiliGorevYeri, odemeSirketi = OdemeSirketiRKisi(p), odemeSirketiX = OdemeSirketiX(p), not = PersonelMaliyetOrnek.NotGoster(p.Not), netR = p.Hesap.NetRBordro, netX = p.Hesap.KalanNetElden }).ToList();
             if (s == null) return new { simNo = (string)null, versiyon = 0, durum = "Simülasyon Yok", odenebilir = false, satirlar = new List<PmhOdeme>(), odemeYok };
             var satirlar = s.Fisler.Where(f => f.IslemGrubu == "C" || f.IslemGrubu == "D")
                 .SelectMany(f => f.Satirlar.Where(x => x.KaynakKalem == "Banka" || x.KaynakKalem == "Kasa").Select(x => new PmhOdeme

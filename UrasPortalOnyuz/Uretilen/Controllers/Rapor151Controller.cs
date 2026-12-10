@@ -188,7 +188,7 @@ return View("Index");
             "Özge İsen",
             "Talat Doğrul",
             "Cafer İpek",
-            "Ali Veli",
+            "Alev Özavşar Eren",
             "Personel 10",
             "Azad Shırınov",
             "Esra Kaya",

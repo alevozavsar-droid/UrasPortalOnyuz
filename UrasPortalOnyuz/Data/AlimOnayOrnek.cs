@@ -142,7 +142,7 @@ namespace WebApplication3.Data
             return l;
         }
         private static readonly string[] Sirketler = { "Uras Kimya", "Selvi Kimya", "Avrupa Paper", "Alv Kimya", "Daf Kimya", "Uras Holding" };
-        private static readonly (string Ad, string Birim)[] TalepEdenler = { ("Mehmet Arslan", "Üretim"), ("Ayşe Demir", "Bakım"), ("Fatih Koç", "Depo"), ("Zeynep Uçar", "Kalite"), ("Ali Veli", "Bilgi Teknolojileri"), ("Canan Su", "İdari İşler"), ("Hakan Ayyürek", "Finans"), ("Sedef Yılmaz", "Operasyon") };
+        private static readonly (string Ad, string Birim)[] TalepEdenler = { ("Mehmet Arslan", "Üretim"), ("Ayşe Demir", "Bakım"), ("Fatih Koç", "Depo"), ("Zeynep Uçar", "Kalite"), ("Alev Özavşar Eren", "Bilgi Teknolojileri"), ("Canan Su", "İdari İşler"), ("Hakan Ayyürek", "Finans"), ("Sedef Yılmaz", "Operasyon") };
         private static readonly string[] MasrafMerkezleri = { "CC40 - Üretim", "CC41 - Bakım", "CC42 - Depo", "CC43 - Kalite", "CC10 - Bilgi Teknolojileri", "CC05 - İdari İşler", "CC20 - Finans", "CC30 - Operasyon" };
 
         private static List<AlimFatura> Olustur()

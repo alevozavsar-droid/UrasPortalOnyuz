@@ -14,7 +14,7 @@ namespace WebApplication3.Data
         // ---------------- kullanıcılar ----------------
         public static readonly List<(string Kod, string Ad, string Yetki)> Kullanicilar = new List<(string, string, string)>
         {
-            ("it02", "Ali Veli", "A"), ("fns2", "Kerem Aksoy", "FN"), ("muh36", "Nazlı Erdem", "MUH"), ("sat5", "Tolga Yaman", "ST"),
+            ("it02", "Alev Özavşar Eren", "A"), ("fns2", "Kerem Aksoy", "FN"), ("muh36", "Nazlı Erdem", "MUH"), ("sat5", "Tolga Yaman", "ST"),
             ("sat8", "Gizem Tan", "ST"), ("muh58", "Onur Bal", "MUH"), ("ykb", "Sevgi Ay", "B"), ("muh19", "Hülya Er", "MUH"),
             ("muh45", "Canan Su", "MUH"), ("dns", "Esra Kaya", "T"), ("isg1", "Mert Doğan", "UR"), ("fns1", "Pınar Ak", "FN"),
             ("aoz", "Ahmet Özkan", "FN"), ("bbb", "Berk Berberoğlu", "FN"), // gün sonu mutabakatı: finans sorumlusu (gün içi onay) ve kasa sorumlusu (fiziksel sayım) — Data/GunSonuOrnek.cs
