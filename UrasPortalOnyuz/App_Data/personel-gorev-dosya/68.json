@@ -1,0 +1,302 @@
+[
+  {
+    "Ad": "Görev Matrisi",
+    "Satirlar": [
+      [
+        "NO",
+        "GÖREV GRUBU",
+        "GÖREV TANIMI",
+        "AYŞEGÜL ZENT ULA",
+        "AI TEDARİKÇİ MUTABAKAT UZMANI",
+        "PERİYOT",
+        "OTOMASYON DURUMU"
+      ],
+      [
+        "1",
+        "Tedarikçi Mutabakatı",
+        "Tedarikçilerle cari hesap mutabakatlarının gerçekleştirilmesi ve mutabakat sonuçlarının kayıt altına alınması.",
+        "✓",
+        "✓",
+        "Aylık",
+        "Onay Kontrollü Otomasyon"
+      ],
+      [
+        "2",
+        "Finans Koordinasyonu",
+        "Tedarikçi mutabakat sonuçlarının, bakiye uyuşmazlıklarının ve açık aksiyonların finans birimine bildirilmesi.",
+        "✓",
+        "✓",
+        "Haftalık / İşlem Bazında",
+        "Onay Kontrollü Otomasyon"
+      ],
+      [
+        "3",
+        "Çek Çıkış İşlemleri",
+        "Çek çıkışlarında tedarikçiden alınması gereken imza ve teslim belgelerine ilişkin süreçlerin finans birimiyle birlikte yürütülmesi.",
+        "✓",
+        "✓",
+        "İşlem Bazında",
+        "Kısmi Otomasyon"
+      ],
+      [
+        "4",
+        "Tedarikçi Mutabakatı",
+        "Mutabakata esas cari bakiyelerin, ekstrelerin, dönem ve para birimi bilgilerinin hazırlanması ve kontrol edilmesi.",
+        "—",
+        "✓",
+        "Aylık",
+        "Onay Kontrollü Otomasyon"
+      ],
+      [
+        "5",
+        "Tedarikçi Mutabakatı",
+        "Mutabakat taleplerinin e-posta veya WhatsApp üzerinden gönderilmesi; yanıtların ve açıklamaların sistemde takip edilmesi.",
+        "—",
+        "✓",
+        "Aylık",
+        "Onay Kontrollü Otomasyon"
+      ],
+      [
+        "6",
+        "Tedarikçi Mutabakatı",
+        "Yanıt alınamayan tedarikçiler için hatırlatma yapılması ve sonuçlanmamış mutabakatların takip edilmesi.",
+        "—",
+        "✓",
+        "Haftalık",
+        "Onay Kontrollü Otomasyon"
+      ],
+      [
+        "7",
+        "Fark Analizi",
+        "Tedarikçi ekstreleri ile SAP cari hesap kayıtlarının karşılaştırılması; fatura, ödeme, iade ve virman farklılıklarının tespit edilmesi.",
+        "—",
+        "✓",
+        "İşlem Bazında",
+        "Onay Kontrollü Otomasyon"
+      ],
+      [
+        "8",
+        "Fark Analizi",
+        "Tespit edilen cari hesap farklılıklarının ilgili birimlere iletilmesi; düzeltme taleplerinin ve yeniden mutabakatın takip edilmesi.",
+        "—",
+        "✓",
+        "Haftalık",
+        "Onay Kontrollü Otomasyon"
+      ],
+      [
+        "9",
+        "Finans Koordinasyonu",
+        "Ödeme planına konu tedarikçilerin mutabakat durumlarının, vade ve açık bakiye bilgilerinin finans birimine iletilmesi.",
+        "—",
+        "✓",
+        "Haftalık",
+        "Onay Kontrollü Otomasyon"
+      ],
+      [
+        "10",
+        "Çek Çıkış İşlemleri",
+        "Çek teslimine ilişkin firma, çek numarası, tutar, vade, yetkili teslim alan kişi ve imza bilgilerinin kontrol edilmesi.",
+        "—",
+        "✓",
+        "İşlem Bazında",
+        "Kısmi Otomasyon"
+      ],
+      [
+        "11",
+        "Çek Çıkış İşlemleri",
+        "İmzalı teslim belgelerinin ilgili çek ve tedarikçi kaydıyla eşleştirilmesi, eksik belgelerin takip edilmesi ve arşivlenmesi.",
+        "—",
+        "✓",
+        "İşlem Bazında",
+        "Onay Kontrollü Otomasyon"
+      ],
+      [
+        "12",
+        "İç Kontrol",
+        "Tedarikçi cari hesap, mutabakat ve teslim belgelerindeki eksik veya mükerrer kayıtların tespit edilerek ilgili birimlere bildirilmesi.",
+        "—",
+        "✓",
+        "Haftalık",
+        "Onay Kontrollü Otomasyon"
+      ],
+      [
+        "13",
+        "Raporlama",
+        "Tedarikçi mutabakat sonuçlarının, açık farkların ve çek teslim belge durumlarının konsolide olarak raporlanması.",
+        "—",
+        "✓",
+        "Aylık",
+        "Onay Kontrollü Otomasyon"
+      ]
+    ]
+  },
+  {
+    "Ad": "Rol Ayrımı",
+    "Satirlar": [
+      [
+        "NO",
+        "PERSONEL / AI POZİSYONU",
+        "ÜNVAN",
+        "BÖLÜM",
+        "GÖREV",
+        "ÇATI DEPARTMAN",
+        "ŞİRKET / KAPSAM",
+        "TEMEL SORUMLULUK",
+        "AÇIKLAMA",
+        "GÖREV SAYISI"
+      ],
+      [
+        "1",
+        "Ayşegül Zent Ula",
+        "Uzman",
+        "Finans",
+        "Cari Hesap Uzmanı",
+        "Mali İşler",
+        "ALV Filo, ALV Kimya, Avrupa Paper, DAF Kimya, DRN Global, RGB Tekstil, Selvi Kimya, Uras Baskı, Uras Holding, Uras Kimya, Uras Power, URS Makine",
+        "Tedarikçi mutabakatları, finansın bilgilendirilmesi ve çek çıkışlarında tedarikçi imza süreçlerinin finansla birlikte yürütülmesi.",
+        "Kullanıcı Bildirimi / Organizasyon Raporu",
+        "3"
+      ],
+      [
+        "2",
+        "AI TEDARİKÇİ MUTABAKAT UZMANI",
+        "AI Önerisi",
+        "Finans",
+        "TEDARİKÇİ MUTABAKAT UZMANI",
+        "Mali İşler",
+        "İlgili Şirket Kapsamı",
+        "Tedarikçi cari hesap mutabakatlarının, bakiye farklarının ve çek teslimi imza belgelerinin takibi.",
+        "Ödeme, çek düzenleme ve finansal onay yetkileri finans biriminde kalır.",
+        "13"
+      ]
+    ]
+  },
+  {
+    "Ad": "Periyodik Raporlar",
+    "Satirlar": [
+      [
+        "NO",
+        "RAPOR ADI",
+        "AI POZİSYONU",
+        "PERİYOT",
+        "RAPOR İÇERİĞİ"
+      ],
+      [
+        "1",
+        "Tedarikçi Mutabakat Takibi",
+        "AI TEDARİKÇİ MUTABAKAT UZMANI",
+        "Haftalık / Aylık",
+        "Gönderilen, Mutabık, Mutabık Değil, Yanıt Bekliyor, Fark"
+      ],
+      [
+        "2",
+        "Açık Mutabakat Farkları",
+        "AI TEDARİKÇİ MUTABAKAT UZMANI",
+        "Haftalık",
+        "Tedarikçi, Fark, Neden, Düzeltme Talebi, Termin, Sonuç"
+      ],
+      [
+        "3",
+        "Finans Bilgilendirme Raporu",
+        "AI TEDARİKÇİ MUTABAKAT UZMANI",
+        "Haftalık",
+        "Açık Bakiye, Vade, Mutabakat Durumu, Ödeme Planı İçin Not"
+      ],
+      [
+        "4",
+        "Çek Teslim ve İmza Takibi",
+        "AI TEDARİKÇİ MUTABAKAT UZMANI",
+        "Günlük",
+        "Çek No, Tutar, Vade, Teslim Alan, İmza / Belge Durumu"
+      ]
+    ]
+  },
+  {
+    "Ad": "Performans",
+    "Satirlar": [
+      [
+        "NO",
+        "AI POZİSYONU",
+        "PERFORMANS KRİTERİ",
+        "ÖLÇÜM YÖNTEMİ",
+        "ÖNERİLEN HEDEF",
+        "AĞIRLIK",
+        "DURUM"
+      ],
+      [
+        "1",
+        "AI TEDARİKÇİ MUTABAKAT UZMANI",
+        "Tedarikçi Mutabakat Tamamlama",
+        "Sonuçlandırılan mutabakatlar / dönemde mutabakatı gereken tedarikçiler",
+        "≥ %95",
+        "40%",
+        "Önerilen"
+      ],
+      [
+        "2",
+        "AI TEDARİKÇİ MUTABAKAT UZMANI",
+        "Bakiye Farklarının Sonuçlandırılması",
+        "Termininde sonuçlandırılan kendi sorumluluğundaki farklar / termini gelen farklar",
+        "≥ %95",
+        "30%",
+        "Önerilen"
+      ],
+      [
+        "3",
+        "AI TEDARİKÇİ MUTABAKAT UZMANI",
+        "Çek Teslim ve İmza Belge Uygunluğu",
+        "Eksiksiz imzalı teslim kaydı / belge gereken çek çıkışları",
+        "%100",
+        "30%",
+        "Önerilen"
+      ]
+    ]
+  },
+  {
+    "Ad": "Dinamik Kontrol Alanları",
+    "Satirlar": [
+      [
+        "NO",
+        "KONTROL GRUBU",
+        "GÖREV NO",
+        "DİNAMİK ALANLAR",
+        "TAMAMLANMA KRİTERİ"
+      ],
+      [
+        "1",
+        "Mutabakat",
+        "1,4,5,6",
+        "Şirket; Tedarikçi; Dönem; Para Birimi; Bakiye; Gönderim Tarihi; Kanal; Yanıt; Yanıt Tarihi; Not",
+        "Sonuç veya açık yanıt takibi kayıtlı."
+      ],
+      [
+        "2",
+        "Bakiye Farkı",
+        "7,8,12",
+        "SAP Bakiyesi; Tedarikçi Bakiyesi; Fark; Fatura / Hareket; Talep No; Termin; Sonuç",
+        "Fark nedeni ve aksiyon kayıtlı, çözülmüşse yeniden mutabakat yapılmış."
+      ],
+      [
+        "3",
+        "Finans Bilgilendirme",
+        "2,9",
+        "Tedarikçi; Bakiye; Vade; Mutabakat Durumu; İletim Tarihi; Finans Aksiyonu",
+        "Bilgilendirme kaydı ve açık aksiyon mevcut."
+      ],
+      [
+        "4",
+        "Çek Teslimi",
+        "3,10,11",
+        "Çek No; Tedarikçi; Tutar; Vade; Teslim Tarihi; Teslim Alan; İmza; Belge",
+        "İlgili teslim ve imza belgeleri eşleştirilmiş."
+      ],
+      [
+        "5",
+        "Dönem Raporu",
+        "13",
+        "Dönem; Mutabakat Adetleri; Fark; Eksik İmza; Rapor Tarihi",
+        "Rapor tamamlanmış ve finansa iletilmiş."
+      ]
+    ]
+  }
+]
